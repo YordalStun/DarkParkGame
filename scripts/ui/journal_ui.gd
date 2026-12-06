@@ -287,10 +287,12 @@ func _place() -> void:
 	_book.scale = Vector2.ONE * sc * lerpf(0.86, 1.0, k)
 	_book.rotation = deg_to_rad(lerpf(-9.0, -1.2, k) + sin(_t * 0.9) * 0.25 * k)
 	var centre := Vector2(vs.x * 0.5 + 20.0 * sc, vs.y * 0.5 + 18.0 * sc)
-	var held := centre - Vector2(W * 0.5 + shift, PH * 0.5) * sc
+	# The book scales and tilts about its middle (the pivot), so the middle lands at
+	# position + pivot whatever the scale; only the closed-book shift is scaled.
+	_book.pivot_offset = Vector2(W * 0.5, PH * 0.5)
+	var held := centre - _book.pivot_offset - Vector2(shift, 0.0) * _book.scale.x
 	var down := held + Vector2(60.0 * sc, vs.y * 0.95)
 	_book.position = down.lerp(held, k)
-	_book.pivot_offset = Vector2(W * 0.5, PH * 0.5)
 
 
 func _cover_open_amount() -> float:
