@@ -92,7 +92,7 @@ func _next() -> void:
 	e.background_color = Color(0.2, 0.2, 0.22)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.5, 0.48, 0.45)
-	e.ambient_light_energy = 0.5
+	e.ambient_light_energy = 0.35
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.environment = e
 	vp.add_child(env)
@@ -102,7 +102,7 @@ func _next() -> void:
 	wm.size = Vector2(3, 3)
 	wall.mesh = wm
 	wall.position = Vector3(0, 1.6, -0.7)
-	wall.material_override = MK.mat(Color(0.58, 0.57, 0.52), "concrete", 0.95)
+	wall.material_override = MK.mat(Color(0.42, 0.43, 0.42), "concrete", 0.95)
 	vp.add_child(wall)
 	var person: Node3D = (q[1] as Callable).call()
 	vp.add_child(person)
@@ -117,7 +117,7 @@ func _next() -> void:
 	var flash := OmniLight3D.new()
 	flash.position = Vector3(0.05, 1.7, 0.9)
 	flash.omni_range = 4.0
-	flash.light_energy = 2.4
+	flash.light_energy = 1.25
 	flash.light_color = Color(1.0, 0.97, 0.9)
 	flash.shadow_enabled = true
 	vp.add_child(flash)

@@ -147,7 +147,7 @@ static func set_reading(g: Node3D, on: bool, t := 0.0) -> void:
 	var k := clampf((cyc - 1.9) / 0.5, 0.0, 1.0)
 	flip.rotation.z = lerpf(-0.05, PI - 0.05, k * k * (3.0 - 2.0 * k))
 	flip.visible = k > 0.0 and k < 1.0
-	(r.get_node("Book") as Node3D).position.y = 1.22 + sin(t * 1.7) * 0.006
+	(r.get_node("Book") as Node3D).position.y = 1.29 + sin(t * 1.7) * 0.006
 
 
 static func _build_reading(g: Node3D) -> Node3D:
@@ -160,7 +160,7 @@ static func _build_reading(g: Node3D) -> Node3D:
 	for s in [-1.0, 1.0]:
 		var sh := Vector3(0.29 * s, 1.42, 0.0)
 		var el := Vector3(0.24 * s, 1.12, 0.12)
-		var hd := Vector3(0.13 * s, 1.2, 0.33)
+		var hd := Vector3(0.13 * s, 1.27, 0.32)
 		for seg in [[sh, el, 0.1], [el, hd, 0.09]]:
 			var m := MeshInstance3D.new()
 			var bm := BoxMesh.new()
@@ -176,7 +176,7 @@ static func _build_reading(g: Node3D) -> Node3D:
 	# The notebook: two black covers open in a shallow V, cream pages, tilted up towards the face.
 	var book := Node3D.new()
 	book.name = "Book"
-	book.position = Vector3(0, 1.22, 0.36)
+	book.position = Vector3(0, 1.29, 0.35)
 	book.rotation_degrees = Vector3(-50, 0, 0)
 	r.add_child(book)
 	var black := MK.mat(Color(0.06, 0.055, 0.05), "", 0.6)

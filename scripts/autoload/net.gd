@@ -29,7 +29,7 @@ signal screen_in(from_id: int, which: int, data: PackedByteArray)   ## a picture
 
 const DEFAULT_PORT := 24680
 const MAX_PLAYERS := 4
-const PROTOCOL := 2     ## bump when the messages change, so old builds can't join new ones
+const PROTOCOL := 3     ## bump when the messages change, so old builds can't join new ones
 
 var players := {}       ## id -> {"guard": 0..3}; the host is always id 1, guard 0
 var in_game := false    ## the night has started (no more joining)

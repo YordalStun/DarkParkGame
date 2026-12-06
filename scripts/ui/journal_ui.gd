@@ -168,6 +168,7 @@ func open() -> void:
 	tabs_a = 0.0
 	tab = 0
 	_fill()
+	_apply_alpha()
 	_sound("journal_out", -4.0)
 	if _tw:
 		_tw.kill()
@@ -282,7 +283,7 @@ func _place() -> void:
 	var vs := _root.get_viewport_rect().size
 	var sc := minf(vs.y / 720.0, vs.x / 1280.0) * 0.9
 	var k := rise
-	var shift := -PW * 0.5 * (1.0 - _cover_open_amount())
+	var shift := PW * 0.5 * (1.0 - _cover_open_amount())
 	_book.scale = Vector2.ONE * sc * lerpf(0.86, 1.0, k)
 	_book.rotation = deg_to_rad(lerpf(-9.0, -1.2, k) + sin(_t * 0.9) * 0.25 * k)
 	var centre := Vector2(vs.x * 0.5 + 20.0 * sc, vs.y * 0.5 + 18.0 * sc)
@@ -934,11 +935,13 @@ func _people(list: Array, key: String, title: String, skip_l: bool, skip_r: bool
 	var nm_l := Label.new()
 	nm_l.text = p.name
 	nm_l.add_theme_font_override("font", _script)
-	nm_l.add_theme_font_size_override("font_size", 40)
+	var nfs := 40
+	while nfs > 24 and _script.get_string_size(str(p.name), HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > _right.size.x - 182:
+		nfs -= 2
+	nm_l.add_theme_font_size_override("font_size", nfs)
 	nm_l.add_theme_color_override("font_color", INK)
 	nm_l.position = Vector2(178, 6)
 	nm_l.size = Vector2(_right.size.x - 178, 50)
-	nm_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_right.add_child(nm_l)
 	var row := 0.0
 	if key == "visitors":

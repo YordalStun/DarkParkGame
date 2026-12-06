@@ -358,6 +358,12 @@ func _process(delta: float) -> void:
 	_t += delta
 	# Lights going on and off: drift towards the target, and now and then someone gets up or goes to bed.
 	_toggle_t -= delta
+	# A jump in the clock (a test, a skipped wait): catch up quickly, many windows a frame.
+	var gap := int(_target() * _win_n) - _lit
+	if absi(gap) > _win_n / 12:
+		for k in 40:
+			var j := _rng.randi_range(0, _win_n - 1)
+			_switch(j, gap > 0)
 	if _toggle_t <= 0.0 and _win_n > 0:
 		_toggle_t = _rng.randf_range(0.15, 0.5)
 		var want := int(_target() * _win_n)

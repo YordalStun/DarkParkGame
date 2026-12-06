@@ -11,7 +11,8 @@ Running list for the game. Tick items off as they are done, and add new ones at 
 - [x] Decisions: daily bill costs, and risk values for boots (5-25 each) and hacking.
 - [ ] 5. Play test with a friend (co-op over the internet) using the checklist below, and write down what happened.
 - [ ] 6. Nights four and on: their own arrivals, calls and story beats (at the moment they reuse night three's).
-- [ ] 7. The journal (J): see the Journal section and docs/design/journal.md.
+- [x] 7. The journal (J): see the Journal section and docs/design/journal.md (v0.8.10).
+- [x] 8. The town round the car park: skyline, houses and flats with lights going off through the night, passing traffic, trees, puddles you can splash through (v0.8.10).
 
 ### Play-test checklist (v0.8.9)
 
@@ -180,16 +181,28 @@ Story (in progress, see docs/design/night-three-lore.md):
 
 ## Journal (J) — see docs/design/journal.md
 
-- [ ] Press J to open the journal: the character brings the book up, flicks a few pages, then lands on the Objectives double page. Closing it has a book-closing animation.
-- [ ] Tabs down the left: Objectives (first), Visitors, Guards, Mechanics.
-- [ ] Objectives: story-linked hints that get easier if the player isn't progressing. Mark a mission as main to pin it in the top-right box.
-- [ ] Visitors: an entry per visitor, filled in as they're learned about. Shows if the player has taken or stolen from their car.
-- [ ] Guards: information about the guards.
-- [ ] Visitors and Guards pages: a little picture at the top of each entry (a portrait of the person, like a photo clipped to the page).
-- [ ] Mechanics: explains mechanics as they unlock.
-- [ ] Co-op: the journal is shared. Pinning a mission pins it for everyone. Nobody can add notes to the journal (notes go in the notepad).
-- [ ] Co-op: other players see the character holding the book and flicking pages.
-- [ ] The journal lives in the pocket: it takes no space and can be opened any time.
+- [x] Press J to open the journal: the character brings the book up, flicks a few pages, then lands on the Objectives double page. Closing it has a book-closing animation. (v0.8.10: a worn black pocket notebook with an elastic strap, held in both hands; out of the pocket, strap off, cover opens, five pages flick, lands on Objectives. J / Esc / right click: covers clap shut, strap back on, down. Synthesised sounds for each: tools/gen_journal_sfx.py.)
+- [x] Tabs down the left: Objectives (first), Visitors, Guards, Mechanics. (Click a tab, or Tab / A / D: one page turn.)
+- [x] Objectives: story-linked hints that get easier if the player isn't progressing. Mark a mission as main to pin it in the top-right box. (Jobs: Tonight's shift, The hospital computer, Money on the side, The old hut (co-op), The car in Row C. A "Stuck? Need a nudge..." line only turns up after about 2.5 minutes stuck on a step; two nudges a step, each more direct, in red pen.)
+- [x] Visitors: an entry per visitor, filled in as they're learned about. Shows if the player has taken or stolen from their car. (Met at the window or the fence; what they said in conversation goes on their page; "(boot)" on the list and "Their boot: took ..." in red.)
+- [x] Guards: information about the guards. (Me, the other guards in co-op, and Roy Kessler from the MISSING poster, whose page changes once he's turned up at the window.)
+- [x] Visitors and Guards pages: a little picture at the top of each entry (a portrait of the person, like a photo clipped to the page). (Taped-in Polaroids rendered from their own 3D models with a flash; Roy's is cut from his poster.)
+- [x] Mechanics: explains mechanics as they unlock. (19 pages, each unlocked by the night, a milestone or an upgrade; "New page in your journal" pops up.)
+- [x] Co-op: the journal is shared. Pinning a mission pins it for everyone. Nobody can add notes to the journal (notes go in the notepad).
+- [x] Co-op: other players see the character holding the book and flicking pages.
+- [x] The journal lives in the pocket: it takes no space and can be opened any time. (The world keeps going while it's open.)
+- [ ] Journal: more jobs as the story grows (nights four on), and a page for Dale and the supervisor.
+- [ ] Journal: check the nudge timing (2.5 minutes a step) in the play test.
+
+## The town round the car park (v0.8.10)
+
+- [x] Built up round the lot: the city's towers on the skyline (red lights on the tallest), terraced houses behind the booth and past the far road, blocks of flats east and west (scripts/world/city.gd).
+- [x] Windows light up and go off through the night: about 40% lit at 23:00, down to about 6% by 03:30, a few early risers from 04:00. Some are tellies, flickering blue. Porch lights on some houses.
+- [x] Cars that never come in: a road behind the booth (headlight beams, an engine going by) and one beyond the far fence. Busy at 23:00, a trickle at 03:00, picking up from 05:30.
+- [x] More trees along the roads, round the flats and on the verges.
+- [x] Puddles: seven big ones in the lot (since the flood). Walking or driving through sends out rings of ripples, with a splash (scripts/world/puddles.gd). Guards, the police and visitors' cars all splash.
+- [ ] Performance: check the city (about 2,000 windows in one MultiMesh, 4 street lights, beams on near-road cars) on a low-end machine.
+- [ ] Ideas: a night bus, a drunk walking home, a fox, an ambulance with its lights going past to A&E.
 
 ## Co-op: second hut (multiplayer only)
 
@@ -257,7 +270,7 @@ Story (in progress, see docs/design/night-three-lore.md):
 
 ## Bugs
 
-- [ ] Bug: players can click through the booth to open the door when they are on the wrong side of it. The door should only be usable from the correct side (the booth's door interaction in `scripts/world/booth.gd`, and the leave-booth flow in `scripts/story/shift.gd`).
+- [x] Bug (fixed v0.8.10): players can click through the booth to open the door when they are on the wrong side of it. The door should only be usable from the correct side (the booth's door interaction in `scripts/world/booth.gd`, and the leave-booth flow in `scripts/story/shift.gd`).
 - [x] Bug: the radio's aerial goes through the window sill. The radio sits against the front window (`scripts/world/desk_props.gd` `_build_radio`, position z -0.93), and the aerial passes through the sill board at about y 0.95. Fix by moving the radio back from the sill or leaning the aerial back
 
 ## Web and story hints
