@@ -39,12 +39,14 @@ Notes are not in the journal. Notes go in the notepad.
 
 ## Visitors
 
+- Each entry has a little picture of the person at the top of the page.
 - One entry per visitor, filled in as the player learns about them.
 - Shows what the player has learned, and whether the player has taken or stolen something
   from that person's car.
 
 ## Guards
 
+- Each entry has a little picture of the guard at the top of the page.
 - Information about the guards (for example, the second guard in co-op).
 
 ## Mechanics

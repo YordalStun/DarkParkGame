@@ -185,6 +185,7 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [ ] Objectives: story-linked hints that get easier if the player isn't progressing. Mark a mission as main to pin it in the top-right box.
 - [ ] Visitors: an entry per visitor, filled in as they're learned about. Shows if the player has taken or stolen from their car.
 - [ ] Guards: information about the guards.
+- [ ] Visitors and Guards pages: a little picture at the top of each entry (a portrait of the person, like a photo clipped to the page).
 - [ ] Mechanics: explains mechanics as they unlock.
 - [ ] Co-op: the journal is shared. Pinning a mission pins it for everyone. Nobody can add notes to the journal (notes go in the notepad).
 - [ ] Co-op: other players see the character holding the book and flicking pages.
