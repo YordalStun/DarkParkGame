@@ -9,6 +9,12 @@ uniform float puddle_amount = 0.5;     // 0 = none, 1 = lots
 uniform float puddle_scale = 0.12;
 uniform float dry_roughness = 0.9;
 
+// Puddles that are always there (since the flood), placed by puddles.gd: x, z, radius, 1 = in use.
+uniform vec4 spots[8];
+// Ripples from feet and tyres: x, z, when it started (seconds, `now`'s clock), strength.
+uniform vec4 splashes[16];
+uniform float now = 0.0;
+
 global uniform float rain_amount;
 global uniform float wetness;
 
@@ -59,6 +65,18 @@ void fragment() {
 	float puddle = smoothstep(0.72 - puddle_amount * 0.2, 0.76 - puddle_amount * 0.2, pn) * wet;
 	float damp = smoothstep(0.45, 0.7, pn) * wet;
 
+	// The big puddles: ragged edges, still there (smaller) when it's dry.
+	float spot = 0.0;
+	for (int i = 0; i < 8; i++) {
+		vec4 s = spots[i];
+		if (s.w < 0.5) continue;
+		float d = length(p - s.xy);
+		float edge = s.z * (0.78 + 0.45 * fbm(p * 0.9 + s.xy * 3.1)) * mix(0.75, 1.0, wet);
+		spot = max(spot, smoothstep(edge, edge - 0.18, d));
+	}
+	puddle = max(puddle, spot);
+	damp = max(damp, smoothstep(0.0, 0.6, spot));
+
 	ALBEDO = base * mix(1.0, 0.5, wet) * mix(1.0, 0.45, puddle);
 	ROUGHNESS = mix(dry_roughness, mix(0.45, 0.25, damp), wet);
 	ROUGHNESS = mix(ROUGHNESS, 0.02, puddle);
@@ -66,6 +84,23 @@ void fragment() {
 
 	// Ripples only on puddles and only while it rains.
 	vec2 rip = ripples(p, TIME, 0.25 + rain_amount * 0.7) * puddle * clamp(rain_amount * 1.5, 0.0, 1.0);
+	// Rings spreading out from where someone (or a car) went through.
+	for (int i = 0; i < 16; i++) {
+		vec4 s = splashes[i];
+		float age = now - s.z;
+		if (s.w <= 0.0 || age < 0.0 || age > 2.4) continue;
+		vec2 dv = p - s.xy;
+		float d = length(dv);
+		float fade = (1.0 - age / 2.4) * s.w;
+		for (int k = 0; k < 3; k++) {
+			float r = age * (0.85 - float(k) * 0.22);
+			float ring = sin(clamp((d - r) * 30.0, -3.1416, 3.1416)) * smoothstep(0.16, 0.0, abs(d - r));
+			rip += normalize(dv + 0.0001) * ring * fade * (1.0 - float(k) * 0.3) * spot * 1.6;
+		}
+	}
 	vec3 n_world = normalize(vec3(rip.x * 0.6, 1.0, rip.y * 0.6));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
+	// Standing water catches the light: a sodium sheen at low angles, and the ripples glint.
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	EMISSION = puddle * (vec3(0.05, 0.034, 0.018) * (0.3 + fres * 2.5) + vec3(0.32, 0.22, 0.12) * clamp(length(rip), 0.0, 1.2) * 0.6);
 }

@@ -60,6 +60,8 @@ var HAND_OUT := Vector3(-1.4, 1.22, -0.12)
 func setup(p_world, p_person: Dictionary, bay: Vector3) -> void:
 	world = p_world
 	person = p_person
+	add_to_group("splashers")    # (through the puddles: scripts/world/puddles.gd)
+	add_to_group("splash_car")
 	_model = CarModel.new()
 	_model.paint = person.get("paint", Color(0.4, 0.4, 0.42))
 	_model.style = person.get("style", "saloon")
@@ -399,6 +401,7 @@ func _start_walk() -> void:
 	get_parent().add_child(_walker)
 	var out := global_transform * Vector3(-1.3, 0.0, _model.seat.z)
 	_walker.global_position = Vector3(out.x, G, out.z)
+	_walker.add_to_group("splashers")
 	_driver.visible = false
 	var raining: bool = Weather.rain > 0.1
 	_person = PersonModel.from_arrival(person, raining)

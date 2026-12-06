@@ -31,6 +31,8 @@ func park_at(bay: Vector3) -> void:
 
 
 func _ready() -> void:
+	add_to_group("splashers")
+	add_to_group("splash_car")
 	_model = CarModel.new()
 	_model.paint = paint
 	_model.style = style

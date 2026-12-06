@@ -123,6 +123,10 @@ var _in_call := false
 signal pc_added(station: Node)
 signal test_requested(id: String)   ## co-op: a guest pressed a testing-menu button (main.gd runs it)   ## another computer appeared (the second hut's); main.gd drives it like the booth's
 const ScreenShare := preload("res://scripts/net/screen_share.gd")
+const Journal := preload("res://scripts/story/journal.gd")
+const JournalUI := preload("res://scripts/ui/journal_ui.gd")
+var journal: Node            ## the journal's data (J): jobs, visitors, guards, mechanics
+var journal_ui: CanvasLayer  ## the book on screen
 var share: Node                  ## co-op: shows each PC's screen to everyone
 var hack: Node                ## the hospital side hustle (night three on)
 ## Selectable dialog (night three on). Shared state: in co-op it is the HOST's copy that counts.
@@ -279,6 +283,23 @@ func setup(p_world, p_hud, p_inspect) -> void:
 		events.name = "NightEvents"
 		add_child(events)
 		events.setup(self)
+	journal = Journal.new()
+	journal.name = "Journal"
+	add_child(journal)
+	journal.setup(self)
+	journal.unlocked.connect(func(t): hud.notify_local(t + "  [J]", 4.0))
+	journal_ui = JournalUI.new()
+	journal_ui.name = "JournalUI"
+	add_child(journal_ui)
+	journal_ui.setup(journal, world.ambience)
+	if Net.active():
+		var designs: Array = load("res://scripts/world/player_model.gd").DESIGNS
+		var d: Dictionary = designs[Net.guard_of(local_player_id) % designs.size()]
+		journal_ui.skin = d.spec.skin
+		journal_ui.sleeve = d.spec.top
+	journal_ui.opened_changed.connect(func(o: bool):
+		camera.blocked = o or inspect.is_open
+		hud._hint.visible = not o)
 
 
 ## Which car is in which row-A bay (bay index -> car). A bay is free again once its car has
@@ -562,6 +583,13 @@ var night_flow_done := false   ## the cars and phone calls are over; only 07:00 
 
 
 ## The notepad (N, or the pad on the desk): type anything; shown beside the ID card.
+## J: the journal comes out of the pocket (or goes back).
+func toggle_journal() -> void:
+	if journal_ui == null or ending or inspect.is_open:
+		return
+	journal_ui.toggle()
+
+
 func open_notes() -> void:
 	if _call_done:
 		_notes_opened_since_call = true
@@ -826,6 +854,8 @@ func _apply_effect(e: Dictionary) -> void:
 		add_risk(int(e.risk))
 	if e.has("note"):
 		notes += ("\n" if notes != "" else "") + str(e.note)
+		if journal:
+			journal.learn(str(e.note))
 		list_changed.emit()
 
 
@@ -1064,6 +1094,8 @@ func _visitor(p: Dictionary) -> void:
 			_knock()
 			hud.say("", "(Knock knock on the side window.)", 2.5)
 	_claim_talker(car, _window_opener)
+	if journal and car.state == "waiting":
+		journal.met(p)
 	if car.state == "waiting":
 		await _wait(0.6)
 		for l in p.greet:
@@ -1519,6 +1551,16 @@ func _boot_key(model: CarModel) -> String:
 	return ""
 
 
+## Whose car this is, if it's somebody the journal knows (a visitor tonight).
+func _boot_owner(model: CarModel) -> String:
+	var key := _boot_key(model)
+	if key.begins_with("car:"):
+		var c = net_cars.get(key.substr(4))
+		if c != null and is_instance_valid(c):
+			return str(c.person.get("name", ""))
+	return ""
+
+
 func _boot_model(key: String) -> CarModel:
 	if key.begins_with("lot:"):
 		var i := int(key.substr(4))
@@ -1571,6 +1613,8 @@ func _host_open_boot(model: CarModel, who: int) -> void:
 			hud.tip("van_two", "Vans carry the best stuff, but in co-op it takes two: get another guard to the back of the van with you.")
 		return
 	var first := not model.has_meta("opened")
+	if journal:
+		journal.mark("boot")
 	var ids: Array = []
 	if first:
 		model.set_meta("opened", true)
@@ -1660,6 +1704,8 @@ func _host_take(model: CarModel, i: int, who: int) -> void:
 		return
 	_remove_boot_item(model, i)
 	Net.send("boot_item_gone", [_boot_key(model), i])
+	if journal:
+		journal.took(_boot_owner(model), str(BootItems.ITEMS[id][0]))
 	if who == local_player_id:
 		_took(id)
 	else:
@@ -1967,6 +2013,8 @@ func sell_from_crate(speaker: String, who := -1) -> int:
 	world.booth.show_crate(stash)
 	crate_sync()
 	sales_tonight += total
+	if journal:
+		journal.mark("sold")
 	money += total
 	hud.set_money(money)
 	add_risk(5)
@@ -2094,6 +2142,8 @@ var _remote_window := false
 func remote_action(from: int, what: String, args: Array) -> void:
 	if events and events.remote_action(from, what, args):
 		return
+	if journal and journal.remote_action(from, what, args):
+		return
 	match what:
 		"boot_open":
 			_host_open_boot(_boot_model(str(args[0])), from)
@@ -2178,6 +2228,8 @@ func send_state_to(id: int) -> void:
 	if world.booth.storage_node != null:
 		Net.send_to(id, "n3_crate", [SaveGame.stash(), SaveGame.crate_hidden()])
 	Net.send_to(id, "upgrades", [SaveGame.data.get("upgrades", {})])
+	if journal:
+		journal.send_to(id)
 
 
 ## Host: someone left mid-night. Their guard goes, and whatever they were using is freed.
@@ -2288,6 +2340,8 @@ func _sync_swivel(delta: float) -> void:
 
 func guest_event(what: String, a: Array) -> void:
 	if events and events.guest_event(what, a):
+		return
+	if journal and journal.guest_event(what, a):
 		return
 	match what:
 		"n3_crate":

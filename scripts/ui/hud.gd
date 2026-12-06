@@ -869,15 +869,27 @@ func complete_objective(id: String) -> void:
 			_refresh_objectives()
 
 
+var _main := ""   ## the journal's main job, pinned at the top of the box
+
+
+## The journal's main job (pinned there for everyone in co-op); "" takes it off.
+func set_main(text: String) -> void:
+	_main = text
+	_refresh_objectives()
+
+
 func _refresh_objectives() -> void:
-	var t := "[color=#e8c070]OBJECTIVES[/color]"
+	var t := ""
+	if _main != "":
+		t += "[color=#f0a0a0]MAIN JOB[/color]  [color=#9a9a90](J)[/color]\n[color=#f4dcc0]%s[/color]\n" % _main
+	t += "[color=#e8c070]OBJECTIVES[/color]"
 	for o in _objectives:
 		if o.done:
 			t += "\n[color=#7d8a74][lb]x[rb] [s]%s[/s][/color]" % o.text
 		else:
 			t += "\n[lb]  [rb] %s" % o.text
 	_obj_text.text = t
-	_obj_box.visible = not _objectives.is_empty()
+	_obj_box.visible = not _objectives.is_empty() or _main != ""
 
 
 ## Co-op: while another guard is in a conversation, its lines go in a small feed under the objectives

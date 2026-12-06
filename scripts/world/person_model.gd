@@ -168,9 +168,14 @@ static func build(spec: Dictionary, umbrella := "") -> Node3D:
 
 	# Arms. Left hangs (or carries a bag); right is raised to the umbrella if there is one.
 	var sleeve := coat if kind != "scrubs" else MK.mat(spec.get("cardigan", top_c), "", 0.9)
-	MK.box(p, Vector3(0.1, 0.34, 0.11), Vector3(-0.3, 1.27, 0.0), sleeve, Vector3(0, 0, -4))
-	MK.box(p, Vector3(0.09, 0.3, 0.1), Vector3(-0.32, 0.98, 0.03), sleeve, Vector3(-6, 0, -2))
-	MK.sphere(p, 0.05, Vector3(-0.33, 0.8, 0.05), skin, 6, 4)
+	var arm_l := Node3D.new()   # (grouped so a pose can swap the hanging arms out, e.g. reading)
+	arm_l.name = "ArmL"
+	p.add_child(arm_l)
+	MK.box(arm_l, Vector3(0.1, 0.34, 0.11), Vector3(-0.3, 1.27, 0.0), sleeve, Vector3(0, 0, -4))
+	MK.box(arm_l, Vector3(0.09, 0.3, 0.1), Vector3(-0.32, 0.98, 0.03), sleeve, Vector3(-6, 0, -2))
+	MK.sphere(arm_l, 0.05, Vector3(-0.33, 0.8, 0.05), skin, 6, 4)
+	p.set_meta("sleeve", sleeve)
+	p.set_meta("skin", skin)
 	var bag: String = spec.get("bag", "")
 	if bag == "briefcase":
 		MK.box(p, Vector3(0.07, 0.3, 0.42), Vector3(-0.34, 0.62, 0.05), MK.mat(Color(0.25, 0.14, 0.07), "", 0.5))
@@ -216,9 +221,12 @@ static func build(spec: Dictionary, umbrella := "") -> Node3D:
 		p.set_meta("smoke_arm", [upper, fore, hand])
 		pose_smoke(p, 0.0)
 	else:
-		MK.box(p, Vector3(0.1, 0.34, 0.11), Vector3(0.3, 1.27, 0.0), sleeve, Vector3(0, 0, 4))
-		MK.box(p, Vector3(0.09, 0.3, 0.1), Vector3(0.32, 0.98, 0.03), sleeve, Vector3(-6, 0, 2))
-		MK.sphere(p, 0.05, Vector3(0.33, 0.8, 0.05), skin, 6, 4)
+		var arm_r := Node3D.new()
+		arm_r.name = "ArmR"
+		p.add_child(arm_r)
+		MK.box(arm_r, Vector3(0.1, 0.34, 0.11), Vector3(0.3, 1.27, 0.0), sleeve, Vector3(0, 0, 4))
+		MK.box(arm_r, Vector3(0.09, 0.3, 0.1), Vector3(0.32, 0.98, 0.03), sleeve, Vector3(-6, 0, 2))
+		MK.sphere(arm_r, 0.05, Vector3(0.33, 0.8, 0.05), skin, 6, 4)
 	return p
 
 

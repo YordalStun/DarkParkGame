@@ -630,6 +630,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				Settings.set_graphics("fullscreen", not Settings.graphics.fullscreen)
 			KEY_N:
 				story.open_notes()
+			KEY_J:
+				story.toggle_journal()
 			KEY_G:
 				if story.roam:   # night three on: get up / sit back down
 					story.roam.toggle()
@@ -817,6 +819,23 @@ func _apply_args() -> void:
 		get_tree().create_timer(42.0).timeout.connect(func():
 			var m = world.lot.cars[1]
 			print("HOST boot_open=", m.boot_open, " items=", story._boot_ids(m), " pending=", m.get_meta("pending", -1)))
+	if _args.has("journal") and story.journal:   # testing: a well-thumbed journal, opened after --journal_at seconds
+		_journal_test()
+	if _args.has("traffictest"):   # testing: cars going past on both roads now
+		get_tree().create_timer(float(_args.get("traffic_at", 0.0))).timeout.connect(world.lot.city.test_traffic)
+	if _args.has("puddletest"):   # testing: someone splashing through the puddle in the aisle, every 0.4 s
+		var pd = world.lot.puddles
+		var spot: Vector3 = pd.SPOTS[int(_args.get("puddle", 1))]
+		var k := [0]
+		var tm := Timer.new()
+		tm.wait_time = 0.4
+		tm.autostart = true
+		add_child(tm)
+		tm.timeout.connect(func():
+			k[0] += 1
+			pd.splash(Vector3(spot.x - 0.9 + fmod(k[0] * 0.45, 1.8), 0, spot.y + sin(k[0]) * 0.3), 1.0))
+	if _args.has("readtest"):   # testing: another guard reading the journal, as the other player sees it
+		_read_test()
 	if _args.has("objtest") and story.events:   # testing: night three's task list, and the co-op feed
 		story.events.add_tasks()
 		hud.add_objective("shift", "Stay at your post until 07:00")
@@ -1004,3 +1023,65 @@ func _perf_log() -> void:
 			Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
 			Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 			Engine.get_frames_per_second()])
+
+
+func _journal_test() -> void:
+	var j = story.journal
+	for id in ["boot", "took", "hack_installed", "risk", "nitestop", "police"]:
+		j.mark(id)
+	var arr: Array = story.ARRIVALS
+	for p in arr:
+		if p.name in ["Sandra Pike", "Michael Adeyemi", "Kevin Platt", "Dr Helen Marsh", "Janet Lowe", "Tom Baxter", "R. Kessler"]:
+			j.met(p)
+	j.learn("Kevin Platt: dog = Biscuit")
+	j.learn("Michael Adeyemi: guitar in his boot (gig at 7am)")
+	j.learn("Sandra: grey car in Row C every night, nobody gets out")
+	j.learn("Dr Marsh: husband's camera bag in her boot")
+	j.took("Michael Adeyemi", "Guitar")
+	j.took("Dr Helen Marsh", "Camera bag")
+	j._poll()
+	j.state.pinned = "hack"
+	j.state.ready["hack"] = 2
+	j.state.nudge["hack"] = {"step": "hack:1", "level": 1 if _args.has("jnudge") else 0}
+	j._changed()
+	if _args.has("jpinned"):
+		j.state.pinned = ""
+		j._changed()
+	var at := float(_args.get("journal_at", 1.0))
+	get_tree().create_timer(at).timeout.connect(func():
+		story.journal_ui.open()
+		var tabs: Array = story.journal_ui.TABS
+		var want := str(_args.journal)
+		if tabs.has(want):
+			get_tree().create_timer(2.0).timeout.connect(func():
+				story.journal_ui.turn_to(tabs.find(want))
+				if _args.has("jsel"):
+					story.journal_ui.selected[want] = str(_args.jsel).replace("_", " ")
+					get_tree().create_timer(0.5).timeout.connect(func(): story.journal_ui._fill())))
+	if _args.has("jclose"):
+		get_tree().create_timer(at + float(_args.jclose)).timeout.connect(func(): story.journal_ui.close())
+
+
+## Another guard (P2's look) standing in front of the camera with the journal up, flicking pages.
+func _read_test() -> void:
+	var PM = load("res://scripts/world/player_model.gd")
+	var g: Node3D = PM.build(int(_args.get("readguard", 1)), true)
+	world.add_child(g)
+	var cam: Camera3D = world.camera
+	var fwd := -cam.global_transform.basis.z
+	fwd.y = 0
+	fwd = fwd.normalized()
+	var at := cam.global_position + fwd * float(_args.get("readdist", 1.6))
+	g.global_position = Vector3(at.x, cam.global_position.y - 1.62, at.z) + cam.global_transform.basis.x * float(_args.get("readside", 0.0))
+	g.look_at(Vector3(cam.global_position.x, g.global_position.y, cam.global_position.z), Vector3.UP, true)
+	g.rotate_y(deg_to_rad(float(_args.get("readturn", 20.0))))
+	var t := [0.0]
+	var on := [false]
+	var start := float(_args.get("read_at", 0.5))
+	get_tree().process_frame.connect(func():
+		t[0] += get_process_delta_time()
+		var reading: bool = t[0] > start
+		if reading or on[0]:
+			PM.set_reading(g, reading, t[0] - start)
+			on[0] = reading)
+

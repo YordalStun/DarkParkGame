@@ -121,3 +121,80 @@ static func name_tag(index: int, text := "") -> Label3D:
 	l.no_depth_test = true
 	l.position = Vector3(0, 2.0, 0)
 	return l
+
+
+## The journal in their hands: both arms up, the little black notebook open in front of the chest.
+## Built the first time it's needed; `t` (seconds) flicks a page over now and then.
+static func set_reading(g: Node3D, on: bool, t := 0.0) -> void:
+	var r := g.get_node_or_null("Reading") as Node3D
+	if r == null:
+		if not on or not g.has_meta("sleeve"):
+			return
+		r = _build_reading(g)
+	r.visible = on
+	for n in ["ArmL", "ArmR"]:
+		var a := g.get_node_or_null(n) as Node3D
+		if a:
+			a.visible = not on
+	var torch := g.get_node_or_null("Torch") as Node3D
+	if torch:
+		torch.visible = not on
+	if not on:
+		return
+	# A page lifts and turns every couple of seconds; the book bobs a little as they read.
+	var flip := r.get_node("Book/Flip") as Node3D
+	var cyc := fmod(t, 2.6)
+	var k := clampf((cyc - 1.9) / 0.5, 0.0, 1.0)
+	flip.rotation.z = lerpf(-0.05, PI - 0.05, k * k * (3.0 - 2.0 * k))
+	flip.visible = k > 0.0 and k < 1.0
+	(r.get_node("Book") as Node3D).position.y = 1.22 + sin(t * 1.7) * 0.006
+
+
+static func _build_reading(g: Node3D) -> Node3D:
+	var sleeve: Material = g.get_meta("sleeve", MK.mat(Color(0.13, 0.17, 0.3), "", 0.9))
+	var skin: Material = g.get_meta("skin", MK.mat(Color(0.88, 0.7, 0.58), "", 0.8))
+	var r := Node3D.new()
+	r.name = "Reading"
+	g.add_child(r)
+	# Upper arms down and in, forearms forward and up to the book.
+	for s in [-1.0, 1.0]:
+		var sh := Vector3(0.29 * s, 1.42, 0.0)
+		var el := Vector3(0.24 * s, 1.12, 0.12)
+		var hd := Vector3(0.13 * s, 1.2, 0.33)
+		for seg in [[sh, el, 0.1], [el, hd, 0.09]]:
+			var m := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(seg[2], seg[2], 1.0)
+			m.mesh = bm
+			m.material_override = sleeve
+			r.add_child(m)
+			var a: Vector3 = seg[0]
+			var b: Vector3 = seg[1]
+			var d := b - a
+			m.transform = Transform3D(Basis.looking_at(d, Vector3.UP) * Basis.from_scale(Vector3(1, 1, d.length())), (a + b) * 0.5)
+		MK.sphere(r, 0.045, hd + Vector3(0, -0.01, 0.01), skin, 6, 4)
+	# The notebook: two black covers open in a shallow V, cream pages, tilted up towards the face.
+	var book := Node3D.new()
+	book.name = "Book"
+	book.position = Vector3(0, 1.22, 0.36)
+	book.rotation_degrees = Vector3(-50, 0, 0)
+	r.add_child(book)
+	var black := MK.mat(Color(0.06, 0.055, 0.05), "", 0.6)
+	var paper := MK.mat(Color(0.93, 0.9, 0.8), "", 0.9)
+	for s in [-1.0, 1.0]:
+		var half := Node3D.new()
+		half.rotation_degrees = Vector3(0, 0, -12.0 * s)
+		book.add_child(half)
+		MK.box(half, Vector3(0.105, 0.004, 0.15), Vector3(0.054 * s, 0, 0), black)
+		MK.box(half, Vector3(0.098, 0.008, 0.142), Vector3(0.052 * s, 0.005, 0), paper)
+		for i in 3:   # ruled lines (just a hint at this size)
+			MK.box(half, Vector3(0.08, 0.0005, 0.002), Vector3(0.054 * s, 0.0095, -0.04 + i * 0.03), MK.mat(Color(0.4, 0.5, 0.75), "", 0.9))
+	# The page being turned: hinged on the spine, swings from the right half to the left.
+	var flip := Node3D.new()
+	flip.name = "Flip"
+	flip.position = Vector3(0, 0.011, 0)
+	book.add_child(flip)
+	MK.box(flip, Vector3(0.096, 0.002, 0.14), Vector3(0.05, 0, 0), paper)
+	flip.visible = false
+	return r
+

@@ -16,6 +16,7 @@ const PlayerModel := preload("res://scripts/world/player_model.gd")
 const POSE_RATE := 15.0      ## head positions sent per second
 const SYNC_RATE := 1.0       ## clock / weather / car corrections per second (host)
 const READY_TIMEOUT := 60.0  ## host: how long to wait for everyone to finish loading
+const READING := 8           ## added to the pose state while that guard has the journal up
 
 ## Where each guard starts the night (x, z on the booth floor). P1 is in the desk chair.
 const SPOTS := [
@@ -83,7 +84,7 @@ func _process(delta: float) -> void:
 	_pose_t += delta
 	if _pose_t >= 1.0 / POSE_RATE:
 		_pose_t = 0.0
-		Net.send_pose(camera.global_transform, _my_state())
+		Net.send_pose(camera.global_transform, _my_state() | (READING if story.journal and story.journal.reading else 0))
 	if Net.is_host():
 		_sync_t += delta
 		if _sync_t >= 1.0 / SYNC_RATE:
@@ -109,6 +110,7 @@ func _add_guard(id: int) -> void:
 	var g := Net.guard_of(id)
 	var model := PlayerModel.build(g, true)
 	model.name = "Guard_%d" % id
+	model.add_to_group("splashers")
 	var tag := PlayerModel.name_tag(g)
 	tag.name = "Tag"
 	model.add_child(tag)
@@ -134,6 +136,8 @@ func _on_pose(from: int, xf: Transform3D, state: int) -> void:
 			return
 		_add_guard(from)
 	var was: int = _guards[from].state
+	_guards[from].reading = state & READING != 0
+	state &= READING - 1
 	_guards[from].xf = xf
 	_guards[from].state = state
 	# Going in or out of the booth: the door swings for everyone.
@@ -178,7 +182,12 @@ func _place_guard(g: Dictionary, k: float) -> void:
 		n.rotation.y = lerp_angle(n.rotation.y, yaw, k)
 	var before := n.position
 	n.position = n.position.lerp(feet, k) if n.position != Vector3.ZERO else feet
-	PlayerModel.set_torch(n, g.state == 2)
+	var reading: bool = g.get("reading", false)
+	PlayerModel.set_torch(n, g.state == 2 and not reading)
+	if reading or g.get("was_reading", false):
+		g["read_t"] = float(g.get("read_t", 0.0)) + get_process_delta_time()
+		PlayerModel.set_reading(n, reading, float(g.read_t))
+		g["was_reading"] = reading
 	if seated:
 		for leg in ["LegL", "LegR"]:
 			var lg := n.get_node_or_null(leg) as Node3D

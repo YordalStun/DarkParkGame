@@ -75,6 +75,8 @@ func build() -> void:
 	ambience.name = "Ambience"
 	ambience.world = self
 	add_child(ambience)
+	lot.puddles.ambience = ambience
+	camera.add_to_group("splashers")
 	await _step(0.62, "Warming up the CRT")
 
 

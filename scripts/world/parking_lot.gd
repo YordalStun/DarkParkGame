@@ -9,6 +9,10 @@ const StreetLamp := preload("res://scripts/world/street_lamp.gd")
 const BarrierGate := preload("res://scripts/world/barrier_gate.gd")
 const Store := preload("res://scripts/world/store.gd")
 const Hospital := preload("res://scripts/world/hospital.gd")
+const City := preload("res://scripts/world/city.gd")
+const Puddles := preload("res://scripts/world/puddles.gd")
+var city: Node3D       ## the town round the car park (city.gd)
+var puddles: Node      ## the big puddles you can walk through (puddles.gd)
 
 const G := -0.15  # ground height
 
@@ -61,7 +65,12 @@ func _plane(size: Vector2, pos: Vector3, m: Material, name := "") -> MeshInstanc
 
 
 func _build_ground() -> void:
-	_plane(Vector2(90, 46), Vector3(0, G, -21), _wet("asphalt", 0.22, 0.7, Color(1.35, 1.3, 1.25)), "Asphalt")
+	var asphalt := _wet("asphalt", 0.22, 0.7, Color(1.35, 1.3, 1.25))
+	_plane(Vector2(90, 46), Vector3(0, G, -21), asphalt, "Asphalt")
+	puddles = Puddles.new()
+	puddles.name = "Puddles"
+	add_child(puddles)
+	puddles.add_material(asphalt)
 	# Grass verges and the strip beyond the fence.
 	var grass := _wet("grass", 0.5, 0.0, Color(0.7, 0.75, 0.65))
 	grass.set_shader_parameter("dry_roughness", 0.95)
@@ -267,6 +276,13 @@ func _build_trees() -> void:
 
 
 func _build_distance() -> void:
+	city = City.new()
+	city.name = "City"
+	add_child(city)
+
+
+## (The old town silhouette, before city.gd.)
+func _build_distance_old() -> void:
 	# Town silhouette: dark blocks with a scatter of lit office windows.
 	var brick := MK.mat(Color(0.25, 0.24, 0.24), "brick", 0.9, 3.0)
 	var win := StandardMaterial3D.new()

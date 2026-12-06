@@ -473,6 +473,8 @@ func baxter_talk(who: int) -> void:
 	if _baxter_busy or not is_instance_valid(baxter):
 		return
 	_baxter_busy = true
+	if story.journal:
+		story.journal.met(NightThree.baxter(story.ARRIVALS))
 	var me: bool = who == story.local_player_id
 	if me:
 		story.camera.blocked = true
@@ -508,6 +510,7 @@ func police_walk() -> void:
 		"shoes": Color(0.03, 0.03, 0.03), "skin": Color(0.86, 0.7, 0.6), "hair": Color(0.2, 0.15, 0.1),
 		"hair_style": "cap", "cap": Color(0.04, 0.05, 0.1), "vest": Color(0.75, 0.8, 0.2)}, "")
 	police.name = "Police"
+	police.add_to_group("splashers")
 	world.add_child(police)
 	_path = POLICE_PATH.duplicate()
 	police.global_position = _path.pop_front()
@@ -709,6 +712,8 @@ var _shopping := false
 func _on_shop() -> void:
 	if story.roam == null or not story.roam.outside or _shopping:
 		return
+	if story.journal:
+		story.journal.mark("nitestop")
 	var items := []
 	if not SaveGame.has_upgrade("pick_lock"):
 		items.append(["lock", "Pick lock  -  %d coins  (opens padlocks; it can snap)" % PICK_LOCK_COST])
