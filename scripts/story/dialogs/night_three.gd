@@ -1,7 +1,10 @@
 extends RefCounted
-## Night three (Sunday 15th October 1989): the regulars, each with their own conversation at the side
-## window (dialog format: ../dialog.gd). No ward call tonight. Kevin Platt is on the printed list now,
-## and Mick Doyle finally turns up, in the wrong car.
+## Night three (Sunday 15th October 1989) and on: the regulars, each with their own conversation at the
+## side window (dialog format: ../dialog.gd). The ward rings to add Doris. Kevin Platt is on the printed
+## list now, and Mick Doyle finally turns up, in the wrong car.
+##
+## Night four on uses the same people, but they know Dave by now: `arrivals(.., night)` swaps in their
+## "again" lines (LATER), Dale's call changes (dale_call(night)), and each night has its own date.
 ##
 ## NPC knowledge for the boots: Michael has a guitar in his (a gig after his shift), Dr Marsh's husband's
 ## camera bag is in hers. The hacking clue: Kevin's dog is called Biscuit (the hospital password).
@@ -35,7 +38,75 @@ const POOL := ["Sandra Pike", "Michael Adeyemi", "Dr Helen Marsh", "Janet Lowe",
 const FROM_POOL := 4
 
 
-static func arrivals(night_one: Array) -> Array:
+## What they say as they pull up (their night-one lines are about Friday the 13th, and Kevin "hadn't met"
+## Dave). Night three, then night four on.
+const GREET := {
+	"Sandra Pike": [["Evening, Dave. Sunday night. The ward's already heaving, and I'm not even in."],
+		["Evening, Dave. Another one. I've forgotten what daylight looks like."]],
+	"Michael Adeyemi": [["Alright Dave? Night six of the swimming pool. They'll give us gondolas soon."],
+		["Alright Dave? Same face, same car. Still raining, in case you hadn't noticed."]],
+	"Kevin Platt": [["Evening, Dave. Me again. Kevin."],
+		["Evening, Dave."]],
+	"Dr Helen Marsh": [["Hello again. Marsh, A&E."],
+		["Evening. Marsh. Before you ask: my own car."]],
+	"Janet Lowe": [["Hiya Dave. Only me."],
+		["Hiya Dave. Only me again."]],
+}
+## Kessler: a little worse every night (night three first).
+const KESSLER := [
+	["...", "It's raining in here, Dave.", "You know me. I used to sit where you're sitting."],
+	["...", "Still here, Dave. Still cold.", "Did Margaret ring you? Don't tell her where I am."],
+	["...", "You can't see the lines in Row C any more. The water's come up.", "Let me in. Just to get warm."],
+	["...", "They took my coat off the hook, didn't they? No. It's still there.", "Row C, Dave. You know the way."],
+]
+## Night four on: their opening line at the window (and any reply that only made sense the first time).
+const LATER := {
+	"n3_sandra": {"a": "Another night on Ward 7. Nobody wants it, Dave. Nobody."},
+	"n3_michael": {"a": "Alright Dave. Still somebody going through boots in here, you know. It's all anyone talks about at break.",
+		"e": "Another gig after my shift! Guitar's in the boot again. Seven o'clock, the Red Lion. You never come."},
+	"n3_kevin": {"a": "Me again. Biscuit had me up at five again, before you ask.",
+		"c": "Dog. Biscuit. Spaniel. Up at five, every day. Daft as a brush.",
+		"d": "Mick's back on, so it's two of us now. Thank God."},
+	"n3_helen": {"a": "My own car again, you'll be pleased to hear.",
+		"c": "It's fine now. And my husband's camera bag is still in the boot. He'll never learn."},
+	"n3_janet": {"a": "Me again. Pharmacy's still open, before you ask.",
+		"c": "Water under the bridge, love. Lots of water."},
+	"n3_mick": {"a": "Mick Doyle. Still my brother's car, before you start. Mine's still off the road."},
+	"doris_window": {"a": "Hello again, Dave love! Still raining, I see. Did you read my newsletter?",
+		"b": "Here's my card. And have another newsletter, they keep printing two. Don't ask me why.",
+		"c": "Everyone and their dog, love. Here, another newsletter. The printer keeps doing two.",
+		"d": "Christmas, I'm finished! Not long now. Here, another newsletter, the printer keeps doing two."},
+}
+
+
+## A night's date: night three is Sunday 15th October 1989, and every night after is the next day.
+## Returns [long text with the shift times, short "MON 16 OCT 1989"].
+static func date_for(night: int) -> Array:
+	var t := Time.get_unix_time_from_datetime_dict({"year": 1989, "month": 10, "day": 15, "hour": 12}) + (night - 3) * 86400
+	var d := Time.get_datetime_dict_from_unix_time(t)
+	var days := ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+	var months := ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+	var day: int = d.day
+	var th := "th"
+	if day % 100 < 11 or day % 100 > 13:
+		th = ["th", "st", "nd", "rd", "th", "th", "th", "th", "th", "th"][day % 10]
+	var wd: String = days[d.weekday]
+	var mo: String = months[d.month - 1]
+	return ["%s %d%s %s %d  -  23:00 to 07:00" % [wd, day, th, mo, d.year],
+		"%s %d %s %d" % [wd.substr(0, 3).to_upper(), day, mo.substr(0, 3).to_upper(), d.year]]
+
+
+## Night four on: what changed in a conversation now they all know Dave.
+static func later(convo: Dictionary) -> Dictionary:
+	var c: Dictionary = convo.duplicate(true)
+	var swap: Dictionary = LATER.get(c.id, {})
+	for k in swap:
+		if c.nodes.has(k):
+			c.nodes[k].text = swap[k]
+	return c
+
+
+static func arrivals(night_one: Array, night := 3) -> Array:
 	var pool := POOL.duplicate()
 	pool.shuffle()
 	var tonight: Array = pool.slice(0, FROM_POOL) + ["Kevin Platt", "R. Kessler"]
@@ -61,10 +132,18 @@ static func arrivals(night_one: Array) -> Array:
 			"Janet Lowe":
 				d.admit = true
 				d.convo = janet()
+			"R. Kessler":
+				d.greet = KESSLER[mini(night - 3, KESSLER.size() - 1)].duplicate()
+		if GREET.has(d.name):
+			d.greet = GREET[d.name][0 if night <= 3 else 1].duplicate()
+		if d.has("convo") and night >= 4:
+			d.convo = later(d.convo)
 		out.append(d)
 	if tonight.has("Mick Doyle"):
 		var m: Dictionary = MICK.duplicate(true)
-		m.convo = mick()
+		m.convo = mick() if night <= 3 else later(mick())
+		if night >= 4:
+			m.greet = ["Evening, Dave. Mick. Don't start."]
 		out.insert(out.size() - 1, m)   # before the 3am car
 	return out
 
@@ -93,7 +172,13 @@ static func baxter(night_one: Array) -> Dictionary:
 const ADDED := {"name": "FENN, Doris", "staff_no": "40021", "dept": "Ward Clerk - Ward 7", "reg": "B377 OWF"}
 
 
-static func ward_call() -> Array:
+static func ward_call(night := 3) -> Array:
+	if night >= 4:
+		return [
+			["Ward 7", "Hello, car park? Ward Seven, Sister Okafor again."],
+			["Ward 7", "Doris Fenn's covering for us again tonight. FENN, Doris, four-oh-oh-two-one. Same little blue Metro."],
+			["Ward 7", "I know, I know. Put her on your list, love. Thank you."],
+		]
 	return [
 		["Ward 7", "Hello? Is that the car park? Ward Seven here, Sister Okafor."],
 		["Ward 7", "Can you add one to your list for tonight? FENN, Doris. Our ward clerk. She's coming in to cover."],
@@ -102,7 +187,20 @@ static func ward_call() -> Array:
 	]
 
 
-static func dale_call() -> Array:
+static func dale_call(night := 3) -> Array:
+	if night >= 4:
+		var wd: String = date_for(night)[0].split(" ")[0]
+		var out := [["Dale", "Dave. %s. Same drill: list, card, plate." % wd]]
+		if night == 4:
+			out.append(["Dale", "Good news: payroll's sorted. You're getting paid again from tonight. Last night's is gone, mind. Head office."])
+		var mid := [
+			["Dale", "Police are still doing their walk-rounds. More boots done over in town. Keep your eyes open."],
+			["Dale", "Facilities say the main car park's another week. At least. So it's still you."],
+			["Dale", "Ward Seven'll ring if there's changes. You know the drill. Write it down."],
+		]
+		out.append(mid[night % mid.size()])
+		out.append(["Dale", "Right. Bed."])
+		return out
 	return [
 		["Dale", "Dave. Sunday. Same drill: name on the list, card in date, plate matches."],
 		["Dale", "Kevin Platt's on the list proper now. And Mick Doyle's back, supposedly."],

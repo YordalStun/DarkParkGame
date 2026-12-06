@@ -385,6 +385,15 @@ static func dialup(os: Node, cb: Callable) -> void:
 	if os.net_connected:
 		cb.call(true)
 		return
+	if os.offline:
+		msgbox(os, "Connect To", "No dial tone.\n\nThere's no phone line on this computer.", "error")
+		cb.call(false)
+		return
+	if os.link_slow > 1.0:   # the old hut's PC: over the radio link, no dialling
+		os.net_connected = true
+		os.set_modem_icon(true)
+		cb.call(true)
+		return
 	var win := make(os, "Connect To", "modem", Vector2(318, 214))
 	var c: Control = win.client
 	var ic := TextureRect.new()

@@ -153,20 +153,25 @@ func _pid() -> int:
 	return story.local_player_id
 
 
+## This window is on the old hut's PC (co-op), not the booth's: it goes over the radio link.
+func _hut() -> bool:
+	return story.events != null and story.events.hut_pc != null and os == story.events.hut_pc.desktop
+
+
 func _on_connect() -> void:
-	_msg.text = hack.connect_to(_ip.text, _pid()).msg
+	_msg.text = hack.connect_to(_ip.text, _pid(), _hut()).msg
 	_refresh()
 
 
 func _on_login() -> void:
-	var r: Dictionary = hack.login(_user.text, _pass.text, _pid())
+	var r: Dictionary = hack.login(_user.text, _pass.text, _pid(), _hut())
 	_msg.text = r.msg
 	_pass.text = ""
 	_refresh()
 
 
 func _on_download(id: String) -> void:
-	_msg.text = hack.start_download(id, _pid()).msg
+	_msg.text = hack.start_download(id, _pid(), _hut()).msg
 	_refresh()
 
 

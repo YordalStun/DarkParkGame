@@ -50,23 +50,38 @@ const JOBS := {
 		["", "Got hospital files on the PC. Somebody out there will want these. (More to come.)", "", ""]]},
 	"side": {"title": "Money on the side", "steps": [
 		["boot", "Nobody checks the cars once they're parked. Nobody but me.",
-			"Get up (G), go out of the door at the back of the booth, and have a look at the parked cars.",
-			"Walk up to the back of a parked car and click its boot. Click again to look in, click a thing to take it, E to shut the boot. Then walk away."],
-		["took", "There's stuff in the boots. Bring it back to the crate in the hut before somebody sees.",
+			"Get up (G), go out of the door at the back of the booth, and have a look at the parked cars. They're locked, though: you'd need something to get a boot open.",
+			"Buy a boot wedge on the end-of-shift screen (2 coins); it's there the next night. Then walk up to the back of a parked car and click its boot. Click again to look in, click a thing to take it, E to shut the boot. Then walk away."],
+		["took", "There's stuff in the boots. Bring it back to the crate in the booth before somebody sees.",
 			"Click something in an open boot to pick it up. You can carry a couple of things.",
-			"Take it in through the hut door and click the storage crate under the desk to put it in."],
+			"Go back in through the booth's back door and click the storage crate under the desk to put it in. (Once the old hut's open, there's a second box in there too.)"],
 		["sold", "I need somebody who'll buy it, no questions asked.",
 			"When a car alarm goes off, go and look at that car. Somebody's been leaving notes.",
-			"After you've read the note on the alarm car, Tom Baxter (Medical Records) waits by the back fence. Look for the glow of his cigarette, walk up and talk to him."],
+			"Once you've read the note on the alarm car, Tom Baxter (Medical Records) comes to the window later that night: bring the note up. Then he waits by the back fence. Look for the glow of his cigarette, walk up and talk to him."],
 		["", "Baxter buys. Keep the crate hidden when the supervisor or the police come round.", "", ""]]},
-	"hut": {"title": "The old hut", "coop": true, "steps": [
+	"hut": {"title": "The old hut", "steps": [
+		["pick_lock", "There's an old hut at the back right of the car park, padlocked. Nobody's been in it for years.",
+			"Somebody round here must sell something for padlocks.",
+			"Walk over to the Nite Stop and buy a pick lock (2 coins). It's ready to use the night after."],
+		["hut_open", "I've got a pick lock. Now for that padlock.",
+			"Pick locks can snap. If it does, buy another.",
+			"Walk to the hut's door at the back right of the lot and click it."],
+		["", "The old hut is open. Nobody comes back here: there's a big box for keeping things in. Shut the door behind me, or the police will notice.", "", ""]]},
+	## Co-op: the old hut's PC, and the radio link to the booth (night_events.gd, "the radio link").
+	"hut_coop": {"title": "The old hut", "steps": [
 		["pick_lock", "There's an old hut at the back right of the car park, padlocked. Something's still plugged in in there.",
 			"Somebody round here must sell something for padlocks.",
 			"Walk over to the Nite Stop and buy a pick lock (2 coins). It's ready to use the night after."],
 		["hut_open", "I've got a pick lock. Now for that padlock.",
 			"Pick locks can snap. If it does, buy another.",
 			"Walk to the hut's door at the back right of the lot and click it."],
-		["", "The old hut is open, and its PC works. Getting it talking to the booth's will take radios and aerials. (More to come.)", "", ""]]},
+		["masts", "The old PC works, but it's on no network at all: just games. Two huts, no cable between them... a radio link? A CB set and an aerial on each hut.",
+			"CB sets aren't cheap new. Has anybody round here got one going spare? Look at the cars' roofs, too.",
+			"The Nite Stop has a second-hand CB set (5 coins, from night four). From night six one parked car a night has a CB aerial on its roof, and a set in its boot. Carry one to the back of the booth and one to the left side of the old hut, and click the wall."],
+		["radio_link", "Both masts are up. The old PC should find the radio.",
+			"Turn the old PC on and see what it says.",
+			"Turn on the old PC in the hut and click \"Set up link\". It takes a couple of minutes, and it carries on if you walk away."],
+		["", "The radio link is up. The old PC can get online and use NightLink: slower than the booth's, but it can sit there downloading on its own, and the trace goes back to a hut nobody uses (half the risk).", "", ""]]},
 	"rowc": {"title": "The car in Row C", "steps": [
 		["", "Someone sits in a grey car in Row C every night since the flood, and nobody ever gets out. Keep an eye on it.", "", ""]]},
 }
@@ -98,7 +113,8 @@ const MECH := {
 	"roam": ["Getting up", "G (or the button) gets me out of the chair. WASD to walk, the mouse to look. The door at the back goes out into the car park. G sits back down.", "night:3"],
 	"risk": ["Risk", "Everything dodgy I do pushes the risk up: the hospital computer, the boots, what I say to people. Too much and somebody notices.", "ms:risk"],
 	"boots": ["Car boots", "Click a boot to open it, click again to look in, click a thing to take it, E to shut it. Then walk away and see if I get away clean.\n\nThe more I take, the less likely. A boot left open: the owner rings in. Vans carry the best stuff, and in co-op they need two of us.", "ms:boot"],
-	"crate": ["The crate", "The storage crate under the desk in the hut. Put what I've taken in it, and hide it before anybody checks. Big things (2 spaces) won't hide.", "ms:took"],
+	"hutbox": ["The old hut's box", "A second box, in the old hut. The police don't search it... unless they see the door standing open. Then they look, and anything stolen in there is the end of the night. Baxter only buys from the booth's crate.", "ms:hut_open"],
+	"crate": ["The crate", "The storage crate under the desk in the booth. Put what I've taken in it, and hide it before anybody checks. Big things (2 spaces) won't hide.", "ms:took"],
 	"selling": ["Selling", "Baxter buys what's in the crate, at the back fence. A fixed price for each thing, and it adds a bit of risk.", "ms:sold"],
 	"nitestop": ["The Nite Stop", "The little shop across the lot. Pick locks for padlocks, and a BootScan that shows what's worth taking in a boot.", "ms:nitestop"],
 	"picklock": ["The pick lock", "Opens padlocks, the night after I buy it. It can snap (3 in 10). Then I buy another.", "up:pick_lock"],
@@ -147,6 +163,11 @@ func _poll() -> void:
 		mark("pick_lock")
 	if SaveGame.story("hut_open"):
 		mark("hut_open")
+	if story.events and Net.active():
+		if story.events.radio.booth and story.events.radio.hut:
+			mark("masts")
+		if story.events.radio.linked:
+			mark("radio_link")
 	if story.hack:
 		if story.hack.installed:
 			mark("hack_installed")
@@ -355,7 +376,7 @@ func jobs() -> Array:
 		if id == "tonight":
 			out.append(_tonight())
 			continue
-		var d: Dictionary = JOBS[id]
+		var d: Dictionary = JOBS["hut_coop" if id == "hut" and Net.active() else id]
 		if d.get("coop", false) and not Net.active():
 			continue
 		match id:

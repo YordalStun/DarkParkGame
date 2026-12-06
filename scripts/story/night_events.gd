@@ -7,7 +7,8 @@ extends Node
 ##   - The police walk-round with a torch, after the second or third car. You can talk to them.
 ##     From night four, if they pass a car with its boot open, they come and look in the hut.
 ##   - The Nite Stop sells a pick lock (2 coins, it can break).
-##   - Co-op only: the old second hut at the back of the lot, locked until you've got a pick lock.
+##   - The old hut at the back of the lot, locked until you've got a pick lock. Inside: a box to keep
+##     things in (everyone), and in co-op an old PC. Leave its door open and the police notice.
 ## The host runs all of it; guests get what they need to see through guest_event, and ask the host
 ## through remote_action.
 
@@ -21,7 +22,12 @@ const HUT_BLOCK := Rect2(14.3, -40.6, 2.6, 2.4)
 ## Once it's open you can walk in: just its walls (with the doorway) and the desk are in the way.
 const HUT_WALLS := [Rect2(14.3, -40.6, 2.6, 0.25), Rect2(14.3, -40.6, 0.25, 2.3), Rect2(16.65, -40.6, 0.25, 2.3),
 	Rect2(14.3, -38.45, 0.85, 0.2), Rect2(16.1, -38.45, 0.8, 0.2), Rect2(14.9, -40.45, 1.4, 0.7)]
+## The doorway, when the door's shut behind you.
+const HUT_DOORWAY := Rect2(15.15, -38.45, 0.95, 0.2)
+## The box in the hut (by the right-hand wall).
+const HUT_BOX_BLOCK := Rect2(16.0, -39.33, 0.6, 0.45)
 const PCStation := preload("res://scripts/world/pc_station.gd")
+const Dialogs := preload("res://scripts/desktop/dialogs.gd")
 const BAXTER_SPOT := Vector3(11.2, G, -41.8)   ## where Baxter waits: the back of the lot, near the old hut
 const POLICE_PATH := [Vector3(-4.4, G, 6.0), Vector3(-4.4, G, -16.8), Vector3(17.0, G, -16.8), Vector3(17.0, G, -34.0),
 	Vector3(-6.0, G, -34.0), Vector3(-6.0, G, -16.8), Vector3(-4.4, G, -16.8), Vector3(-4.4, G, 6.0)]
@@ -49,8 +55,8 @@ func setup(p_story) -> void:
 	if SaveGame.story("dealer_note"):
 		story.flags["dealer_note"] = true
 	_build_shop()
-	if Net.active():
-		_build_hut()
+	_build_hut()
+	_setup_radio()
 
 
 func task_open(id: String) -> bool:
@@ -61,7 +67,7 @@ func add_tasks() -> void:
 	for t in TASKS:
 		if task_open(t[0]):
 			hud.add_objective(t[0], t[1])
-	if Net.active() and task_open("t_hut"):
+	if task_open("t_hut"):
 		hud.add_objective("t_hut", "Look round the old hut at the back of the lot")
 
 
@@ -74,6 +80,7 @@ func task_done(id: String) -> void:
 
 
 func _process(delta: float) -> void:
+	_radio_frame(delta)
 	_alarm_frame(delta)
 	_smoke_frame(delta)
 	_police_frame(delta)
@@ -563,7 +570,10 @@ func _police_frame(delta: float) -> void:
 	if to.length() < 0.2:
 		_path.pop_front()
 		if _path.is_empty() and _diverted and not story.guest:
-			_police_search()
+			if _search_hut:
+				_police_search_hut()
+			else:
+				_police_search()
 		return
 	var dir := _steer(p, to.normalized())
 	if dir == Vector3.ZERO:   # boxed in: wait a moment, then give up on this waypoint
@@ -588,9 +598,20 @@ func _police_frame(delta: float) -> void:
 		_diverted = true
 		Net.send("n3_police_divert")
 		_divert()
+	# The old hut, standing open (it's been picked): he goes and has a look.
+	if not story.guest and not _diverted and not _hut_checked and SaveGame.story("hut_open") and not SaveGame.story("hut_shut") \
+			and Vector2(p.x - HUT_POS.x, p.z - HUT_POS.z).length() < 9.0:
+		_hut_checked = true
+		_diverted = true
+		_search_hut = true
+		_path = [Vector3(15.65, G, -36.4), Vector3(15.65, G, -37.9)]
+		Net.send("n3_police_hut")
+		hud.notify("The officer's spotted the old hut's door standing open. He's going to look inside.", 6.0)
 
 
 var _stuck := 0.0
+var _hut_checked := false   ## he only looks in the hut once a night
+var _search_hut := false    ## where he's diverted to: the old hut (true) or the booth
 
 
 ## Walk round things instead of through them: try the straight line first, then fan out either side
@@ -690,6 +711,28 @@ func _police_search() -> void:
 	story.lose_night("CAUGHT RED-HANDED", "The police found it in the hut. The night starts again.")
 
 
+## Host: the officer looks inside the old hut (its door was open). Stolen things in the box: caught.
+## An empty box: he puts a new padlock on it, and someone's going to ask who broke in.
+func _police_search_hut() -> void:
+	_police_wait = true
+	world.ambience.play_at("door_open_close", HUT_POS + Vector3(0, 1, 1), -6.0, "Outside", 3.0)
+	await hud.say("Officer", "Padlock's been done on this. Let's have a look...", 3.5)
+	var hot := SaveGame.hut_stash().filter(func(id): return not BootItems.is_story(id))
+	if not hot.is_empty():
+		await hud.say("Officer", "Well, well. A %s, in a hut nobody's opened in years. Whose is this, then? ...Right. The gatehouse first." % story._bare(str(BootItems.info(hot[0])[0])), 5.0)
+		story.lose_night("CAUGHT RED-HANDED", "The police found stolen things in the old hut, and it all came back to the gatehouse. The night starts again.")
+		return
+	await hud.say("Officer", "Nothing. Kids, probably. I'll put one of ours on it.", 3.5)
+	_relock_hut()
+	story.add_risk(8)
+	hud.notify("He's put a new padlock on the old hut. You'll need the pick lock again. (+8% risk: somebody's asking who broke in.)", 7.0)
+	_search_hut = false
+	_path = [Vector3(17.0, G, -34.0), Vector3(-6.0, G, -34.0), Vector3(-6.0, G, -16.8), Vector3(-4.4, G, -16.8), Vector3(-4.4, G, 6.0)]
+	_diverted = false
+	_police_wait = false
+	Net.send("n3_police_leave_hut")
+
+
 # ------------------------------------------------------------------ the Nite Stop
 var _shop_it: Interactable
 
@@ -719,6 +762,8 @@ func _on_shop() -> void:
 		items.append(["lock", "Pick lock  -  %d coins  (opens padlocks; it can snap)" % PICK_LOCK_COST])
 	if not SaveGame.has_upgrade("boot_scanner"):
 		items.append(["scanner", "BootScan  -  %d coins  (shows what things in a boot are worth)" % SCANNER_COST])
+	if Net.active() and story.night >= RADIO_SHOP_NIGHT and kits_needed() > 0:
+		items.append(["radio", "Second-hand CB radio and aerial  -  %d coins  (from the card in the window)" % RADIO_COST])
 	if items.is_empty():
 		hud.notify_local("\"That's all we've got, love. Come back when we've had a delivery.\"", 4.0)
 		return
@@ -734,10 +779,15 @@ func _on_shop() -> void:
 	if pick < 0 or pick >= items.size():
 		return
 	var what: String = items[pick][0]
+	if what == "radio" and story.CARRY_SLOTS - story._slots(story.carrying) < 2:
+		hud.notify_local("Your hands are full. A CB set's a two-handed job: put something down first.", 4.5)
+		return
 	if story.guest:
 		Net.request("n3_buy", [what])
 	elif what == "lock":
 		buy_lock()
+	elif what == "radio":
+		buy_radio(story.local_player_id)
 	else:
 		buy_scanner()
 
@@ -851,15 +901,20 @@ func _build_hut() -> void:
 	MK.box(hut, Vector3(1.2, 0.05, 0.6), Vector3(0, 0.75, -0.65), wood)
 	MK.box(hut, Vector3(0.05, 0.73, 0.55), Vector3(-0.55, 0.37, -0.65), wood)
 	MK.box(hut, Vector3(0.05, 0.73, 0.55), Vector3(0.55, 0.37, -0.65), wood)
-	hut_pc = PCStation.new()
-	hut_pc.name = "HutPC"
-	hut_pc.shared_web = world.props.desktop.web
-	hut.add_child(hut_pc)
-	hut_pc.position = Vector3(0, 0.775, -0.82)
-	hut_pc.desktop.away_changed.connect(func(away: bool): _hut_pc_use(not away))
-	hut_pc.desktop.state_changed.connect(func(on: bool):
-		if not on:
-			_hut_pc_use(false))
+	if Net.active():   # the old PC (co-op): two guards, two computers
+		hut_pc = PCStation.new()
+		hut_pc.name = "HutPC"
+		hut_pc.shared_web = world.props.desktop.web
+		hut.add_child(hut_pc)
+		hut_pc.position = Vector3(0, 0.775, -0.82)
+		hut_pc.desktop.away_changed.connect(func(away: bool): _hut_pc_use(not away))
+		hut_pc.desktop.state_changed.connect(func(on: bool):
+			if not on:
+				_hut_pc_use(false))
+	else:   # solo: an empty desk, a dead kettle and a calendar from 1986
+		MK.box(hut, Vector3(0.16, 0.2, 0.16), Vector3(0.35, 0.875, -0.7), MK.mat(Color(0.78, 0.78, 0.74), "metal", 0.4, 1.0, 0.5))
+		MK.box(hut, Vector3(0.3, 0.42, 0.01), Vector3(-0.3, 1.5, -1.04), MK.mat(Color(0.85, 0.82, 0.72), "", 0.9))
+	_build_hut_box()
 	_hut_lamp = OmniLight3D.new()
 	_hut_lamp.light_color = Color(1.0, 0.85, 0.6)
 	_hut_lamp.omni_range = 3.2
@@ -867,7 +922,8 @@ func _build_hut() -> void:
 	_hut_lamp.position = Vector3(0, 2.1, 0)
 	hut.add_child(_hut_lamp)
 	MK.box(hut, Vector3(0.08, 0.1, 0.08), Vector3(0, 2.22, 0), MK.emissive(Color(1.0, 0.85, 0.6), 1.5))
-	story.pc_added.emit(hut_pc)
+	if hut_pc:
+		story.pc_added.emit(hut_pc)
 	# The door, hinged on its left, with a padlock.
 	_hut_door = Node3D.new()
 	hut.add_child(_hut_door)
@@ -884,10 +940,12 @@ func _build_hut() -> void:
 	_hut_prompt()
 	if story.roam:
 		story.roam.extra_blockers.append(HUT_BLOCK)
-	if story.share:
+	if story.share and hut_pc:
 		story.share.add_pc(hut_pc, func(): return hut_pc_owner)
 	if SaveGame.story("hut_open"):
 		_open_hut(false)
+		if SaveGame.story("hut_shut"):
+			_set_hut_door(true, false)
 
 
 func _on_hut_door() -> void:
@@ -899,9 +957,13 @@ func _on_hut_door() -> void:
 		hut_door(story.local_player_id)
 
 
-## Host: someone tries the hut door.
+## Host: someone tries the hut door. Once it's been picked, it just opens and shuts.
 func hut_door(who: int) -> void:
 	if SaveGame.story("hut_open"):
+		var shut := not bool(SaveGame.story("hut_shut"))
+		SaveGame.set_story("hut_shut", shut)
+		_set_hut_door(shut, true)
+		Net.send("n3_hut_shut", [shut])
 		return
 	if not SaveGame.has_upgrade("pick_lock"):
 		story._tell(who, "Padlocked. You'd need a pick lock (the Nite Stop has them, %d coins)." % PICK_LOCK_COST, 4.5)
@@ -921,21 +983,390 @@ func hut_door(who: int) -> void:
 	SaveGame.set_story("hut_open")
 	_open_hut(true)
 	Net.send("n3_hut_open")
-	hud.notify("You're in. One dusty desk and an old PC. No power, no phone line. Yet.", 6.0)
+	SaveGame.set_story("hut_shut", false)
+	if hut_pc:
+		hud.notify("You're in. One dusty desk, an old PC and a metal box. No network, no phone line. Yet.", 6.0)
+	else:
+		hud.notify("You're in. One dusty desk and a big metal box. Nobody's been back here for years: somewhere to keep things.", 6.0)
+	hud.tip("hut_door", "Shut the hut's door behind you (click it). If the police see it standing open on their walk-round, they'll come and look inside.")
 
 
 func _open_hut(animate: bool) -> void:
-	_hut_it.enabled = false
+	_hut_it.enabled = true
+	_hut_it.prompt = "Shut the hut door"
 	_hut_lamp.light_energy = 0.8
 	if story.roam:   # walk in: only the walls and the desk are in the way now
 		story.roam.extra_blockers.erase(HUT_BLOCK)
-		for r in HUT_WALLS:
+		for r in HUT_WALLS + [HUT_BOX_BLOCK]:
 			if not story.roam.extra_blockers.has(r):
 				story.roam.extra_blockers.append(r)
 	if animate:
 		create_tween().tween_property(_hut_door, "rotation_degrees:y", -100.0, 1.2).set_trans(Tween.TRANS_SINE)
 	else:
 		_hut_door.rotation_degrees.y = -100.0
+
+
+## Everyone: the (unlocked) hut door swings shut or open. Shut, it's in the way like a wall.
+func _set_hut_door(shut: bool, animate: bool) -> void:
+	if _hut_door == null:
+		return
+	var to := 0.0 if shut else -100.0
+	if animate:
+		create_tween().tween_property(_hut_door, "rotation_degrees:y", to, 0.8).set_trans(Tween.TRANS_SINE)
+		world.ambience.play_at("door_open_close", hut.global_position + Vector3(0, 1, 1), -8.0, "Outside", 3.0)
+	else:
+		_hut_door.rotation_degrees.y = to
+	_hut_it.prompt = "Open the hut door" if shut else "Shut the hut door"
+	if story.roam:
+		if shut and not story.roam.extra_blockers.has(HUT_DOORWAY):
+			story.roam.extra_blockers.append(HUT_DOORWAY)
+		elif not shut:
+			story.roam.extra_blockers.erase(HUT_DOORWAY)
+
+
+## Host: the police have found the hut standing open with nothing in it. New padlock: locked again.
+func _relock_hut() -> void:
+	SaveGame.set_story("hut_open", false)
+	SaveGame.set_story("hut_shut", false)
+	_relock_local()
+	Net.send("n3_hut_relock")
+
+
+func _relock_local() -> void:
+	_hut_door.rotation_degrees.y = 0.0
+	_hut_lamp.light_energy = 0.0
+	if story.roam:
+		story.roam.extra_blockers.erase(HUT_DOORWAY)
+		for r in HUT_WALLS:
+			story.roam.extra_blockers.erase(r)
+		story.roam.extra_blockers.erase(HUT_BOX_BLOCK)
+		if not story.roam.extra_blockers.has(HUT_BLOCK):
+			story.roam.extra_blockers.append(HUT_BLOCK)
+	_hut_prompt()
+
+
+# ------------------------------------------------------------------ the hut's box
+var _hut_box: Node3D
+
+
+func _build_hut_box() -> void:
+	_hut_box = Node3D.new()
+	_hut_box.name = "HutBox"
+	hut.add_child(_hut_box)
+	_hut_box.position = Vector3(0.7, 0, 0.3)
+	_hut_box.rotation_degrees.y = -90.0
+	var green := MK.mat(Color(0.2, 0.26, 0.2), "metal", 0.55, 1.0, 0.45)
+	var edge := MK.mat(Color(0.12, 0.14, 0.12), "metal", 0.5, 1.0, 0.6)
+	MK.box(_hut_box, Vector3(0.6, 0.36, 0.42), Vector3(0, 0.2, 0), green)       # an old army footlocker
+	MK.box(_hut_box, Vector3(0.62, 0.05, 0.44), Vector3(0, 0.4, 0), edge)
+	for x in [-0.22, 0.22]:
+		MK.box(_hut_box, Vector3(0.05, 0.38, 0.44), Vector3(x, 0.2, 0), edge)
+	MK.box(_hut_box, Vector3(0.07, 0.06, 0.02), Vector3(0, 0.33, 0.215), MK.mat(Color(0.6, 0.55, 0.3), "metal", 0.3, 1.0, 0.8))
+	var it := Interactable.new()
+	it.outdoor = true
+	it.prompt = "The old hut's box"
+	it.add_box(Vector3(0.66, 0.5, 0.5), Vector3(0, 0.22, 0))
+	_hut_box.add_child(it)
+	it.activated.connect(func(): story.open_hut_box())
+	show_hut_box(SaveGame.hut_stash())
+
+
+## Show what's in the box (lid's open a crack: a few things on top).
+func show_hut_box(ids: Array) -> void:
+	if _hut_box == null:
+		return
+	for c in _hut_box.get_children():
+		if c.name.begins_with("Item_"):
+			c.queue_free()
+	for i in mini(ids.size(), 6):
+		var m := BootItems.make(ids[i])
+		m.name = "Item_%d" % i
+		m.scale = Vector3.ONE * 0.4
+		_hut_box.add_child(m)
+		m.position = Vector3(-0.18 + (i % 3) * 0.18, 0.43, -0.08 + (i / 3) * 0.14)
+		m.rotation_degrees.y = (i * 53) % 360
+
+
+# ------------------------------------------------------------------ the radio link (co-op)
+## The old hut's PC has no network: just games. Put a radio mast up on the booth and another on the old
+## hut, then set the link up from the old PC (a long transfer you can leave running). After that the old
+## PC reaches everything the booth's does, more slowly, and NightLink from it adds about half the risk.
+##
+## The radio sets: one parked car a night has one in its boot from night six (it has a CB aerial on its
+## roof), or the Nite Stop has a second-hand one (from the card in its window) from night four.
+const RADIO_COST := 5
+const RADIO_SHOP_NIGHT := 4
+const RADIO_BOOT_NIGHT := 6
+const LINK_SECONDS := 150.0          ## the first set-up transfer (real seconds; it carries on with nobody watching)
+## Where the masts go: on the booth's back wall (booth space) and the old hut's left side (hut space).
+const MAST_BOOTH := Vector3(-1.45, 0, 1.72)
+const MAST_HUT := Vector3(-1.32, 0, 0.55)
+
+var radio := {"booth": false, "hut": false, "progress": 0.0, "linked": false, "started": false}
+var _mast_its := {}                  ## "booth"/"hut" -> Interactable
+var _masts := {}                     ## "booth"/"hut" -> Node3D
+var _radio_send_t := 0.0
+var _link_win: Control               ## the set-up window on the old PC's screen
+var _link_bar: ProgressBar
+var _link_lbl: Label
+var radio_car: CarModel              ## tonight's car with a CB set in its boot (night six on)
+
+
+func radio_linked() -> bool:
+	return bool(radio.linked)
+
+
+## How many radio sets the team still needs (one for each mast not up, less any being carried or stored).
+func kits_needed() -> int:
+	var need: int = (0 if radio.booth else 1) + (0 if radio.hut else 1)
+	var have := 0
+	for list in [story.carrying, SaveGame.stash(), SaveGame.hut_stash()]:
+		for id in list:
+			if id == "radio_kit":
+				have += 1
+	return maxi(0, need - have)
+
+
+func _setup_radio() -> void:
+	if not Net.active():
+		return
+	if not story.guest:
+		radio.booth = bool(SaveGame.story("mast_booth"))
+		radio.hut = bool(SaveGame.story("mast_hut"))
+		radio.linked = bool(SaveGame.story("radio_link"))
+		radio.progress = float(SaveGame.story("link_progress", 0.0))
+		radio.started = radio.progress > 0.0 or radio.linked
+	# The masts' spots (only clickable while you carry a radio set).
+	for which in ["booth", "hut"]:
+		var it := Interactable.new()
+		it.outdoor = true
+		it.prompt = "Put the radio mast up"
+		it.add_box(Vector3(0.6, 2.2, 0.6), Vector3(0, 1.1, 0))
+		var parent: Node3D = world.booth if which == "booth" else hut
+		parent.add_child(it)
+		it.position = MAST_BOOTH if which == "booth" else MAST_HUT
+		it.activated.connect(_on_mast.bind(which))
+		_mast_its[which] = it
+	_pick_radio_car()
+	_radio_apply()
+
+
+## Night six on, while a set's still needed: one parked car (the same on every machine) has a CB aerial.
+func _pick_radio_car() -> void:
+	if story.night < RADIO_BOOT_NIGHT or (radio.booth and radio.hut):
+		return
+	var cars := []
+	for c in world.lot.cars:
+		if c is CarModel and not c.is_van():
+			cars.append(c)
+	if cars.is_empty():
+		return
+	radio_car = cars[(story.night * 7919) % cars.size()]
+	var z: float = radio_car.S.g0 + 0.15
+	var roof_y: float = radio_car._roof(z)
+	var chrome := MK.mat(Color(0.75, 0.76, 0.78), "metal", 0.25, 1.0, 0.9)
+	MK.cyl(radio_car, 0.03, 0.035, 0.03, Vector3(-0.35, roof_y + 0.015, z), MK.mat(Color(0.05, 0.05, 0.05), "", 0.5), 8)
+	var whip := MK.cyl(radio_car, 0.004, 0.006, 1.3, Vector3(-0.35, roof_y + 0.65, z - 0.08), chrome, 5)
+	whip.rotation_degrees.x = -8.0
+
+
+## Shift: what's in this car's boot gets a CB set added if it's tonight's radio car.
+func boot_extra(model: CarModel) -> Array:
+	if model == radio_car and kits_needed() > 0:
+		return ["radio_kit"]
+	return []
+
+
+## Host: the Nite Stop's second-hand CB set, straight into the buyer's hands.
+func buy_radio(who: int) -> void:
+	if story.money < RADIO_COST:
+		story._tell(who, "The CB set's %d coins. You haven't got enough." % RADIO_COST, 4.0)
+		return
+	story.money -= RADIO_COST
+	story.spent_tonight += RADIO_COST
+	hud.set_money(story.money)
+	world.ambience.play_at("ding", world.lot.store.global_position, -8.0, "Outside", 4.0)
+	if who == story.local_player_id:
+		story.carrying.append("radio_kit")
+		story._update_carry()
+	else:
+		Net.send_to(who, "n3_give", ["radio_kit"])
+	story._tell(who, "\"Bloke brought it in last week. Works, he says. No refunds.\" (-%d) A CB radio and aerial: one for each hut." % RADIO_COST, 6.0)
+
+
+func _on_mast(which: String) -> void:
+	if story.roam == null or not story.roam.outside or radio[which]:
+		return
+	if not story.carrying.has("radio_kit"):
+		hud.notify_local("You'd need a radio set and an aerial for up here.", 3.5)
+		return
+	story.carrying.erase("radio_kit")
+	story._update_carry()
+	await _black(true)
+	world.ambience.play_ui("click2", -10.0)
+	if story.guest:
+		Net.request("n3_mast", [which])
+	else:
+		put_up_mast(which, story.local_player_id)
+	await story._wait(1.2)
+	await _black(false)
+
+
+## Host: a mast goes up.
+func put_up_mast(which: String, who: int) -> void:
+	if radio[which]:
+		return
+	radio[which] = true
+	SaveGame.set_story("mast_" + which)
+	_radio_apply()
+	_radio_send()
+	if radio.booth and radio.hut:
+		story._tell(who, "Both masts are up. The old PC in the hut should find the radio now: turn it on.", 6.0)
+	else:
+		story._tell(who, "The mast's up on the %s. Now the other one, on the %s." % [which if which == "hut" else "booth", "old hut" if which == "booth" else "booth"], 6.0)
+
+
+## Host (or anyone, through the host): the old PC starts the link set-up.
+func start_link() -> void:
+	if story.guest:
+		Net.request("n3_link_start")
+		return
+	if radio.started or not (radio.booth and radio.hut):
+		return
+	radio.started = true
+	_radio_send()
+
+
+func _radio_frame(delta: float) -> void:
+	if not Net.active():
+		return
+	if not story.guest and radio.started and not radio.linked:
+		radio.progress = minf(1.0, float(radio.progress) + delta / LINK_SECONDS)
+		if radio.progress >= 1.0:
+			radio.linked = true
+			SaveGame.set_story("radio_link")
+			hud.notify("The radio link's up. The old PC in the hut can reach everything now (slowly).", 6.0)
+			if story.journal:
+				story.journal.mark("radio_link")
+			_radio_send()
+		_radio_send_t -= delta
+		if _radio_send_t <= 0.0:
+			_radio_send_t = 2.0
+			SaveGame.set_story("link_progress", radio.progress)
+			_radio_send()
+	_link_ui()
+
+
+func _radio_send() -> void:
+	if not story.guest:
+		Net.send("n3_radio", [radio])
+
+
+func _radio_in(r: Dictionary) -> void:
+	radio = r
+	_radio_apply()
+
+
+## Everyone: masts, the spots you can click, and the old PC's network.
+func _radio_apply() -> void:
+	for which in ["booth", "hut"]:
+		if radio[which] and not _masts.has(which):
+			_masts[which] = _build_mast(world.booth if which == "booth" else hut, MAST_BOOTH if which == "booth" else MAST_HUT)
+		if _mast_its.has(which):
+			_mast_its[which].enabled = not radio[which]
+	if hut_pc:
+		var os = hut_pc.desktop
+		os.offline = not radio.linked
+		os.link_slow = 2.2 if radio.linked else 1.0
+
+
+## A scaffold pole up the wall, a grey box (the CB set) at head height, and the aerial on top.
+func _build_mast(parent: Node3D, at: Vector3) -> Node3D:
+	var m := Node3D.new()
+	m.name = "RadioMast"
+	parent.add_child(m)
+	m.position = at
+	var galv := MK.mat(Color(0.55, 0.57, 0.58), "metal", 0.4, 1.0, 0.7)
+	var grey := MK.mat(Color(0.35, 0.36, 0.38), "metal", 0.6, 1.0, 0.4)
+	var chrome := MK.mat(Color(0.8, 0.81, 0.83), "metal", 0.2, 1.0, 0.95)
+	MK.cyl(m, 0.04, 0.04, 3.6, Vector3(0, 1.8, 0), galv, 8)
+	MK.box(m, Vector3(0.05, 0.05, 0.05), Vector3(0, 3.63, 0), MK.emissive(Color(1.0, 0.12, 0.08), 3.0))   # a red tip light
+	for y in [0.9, 2.2]:   # brackets to the wall
+		MK.box(m, Vector3(0.05, 0.05, 0.16), Vector3(0, y, 0.0), galv)
+	MK.box(m, Vector3(0.22, 0.12, 0.14), Vector3(0.0, 1.45, 0.1), grey)
+	MK.box(m, Vector3(0.03, 0.02, 0.005), Vector3(0.05, 1.47, 0.172), MK.emissive(Color(1.0, 0.3, 0.1), 2.0))
+	var whip := MK.cyl(m, 0.006, 0.01, 1.6, Vector3(0, 4.4, 0), chrome, 6)
+	whip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in 3:   # ground plane radials
+		var r := MK.cyl(m, 0.005, 0.005, 0.5, Vector3(0, 3.6, 0), chrome, 4)
+		r.rotation_degrees = Vector3(55, i * 120.0, 0)
+	return m
+
+
+## The set-up window on the old PC (each machine's own copy of its screen).
+func _link_ui() -> void:
+	if hut_pc == null:
+		return
+	var os = hut_pc.desktop
+	var want: bool = radio.booth and radio.hut and not radio.linked and os.state == "running"
+	if not want:
+		if is_instance_valid(_link_win):
+			os.close_dialog(_link_win)
+		_link_win = null
+		return
+	if not is_instance_valid(_link_win):
+		_link_win = Dialogs.make(os, "New Hardware Found", "modem", Vector2(330, 190))
+		var c: Control = _link_win.client
+		_link_lbl = Label.new()
+		_link_lbl.position = Vector2(14, 12)
+		_link_lbl.size = Vector2(300, 80)
+		_link_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		c.add_child(_link_lbl)
+		_link_bar = ProgressBar.new()
+		_link_bar.position = Vector2(14, 100)
+		_link_bar.size = Vector2(300, 18)
+		_link_bar.show_percentage = false
+		c.add_child(_link_bar)
+		var b: Button = os.button("Set up link")
+		b.name = "Go"
+		b.position = Vector2(118, 128)
+		b.size = Vector2(100, 23)
+		b.pressed.connect(func(): start_link())
+		c.add_child(b)
+		os.show_dialog(_link_win, false)
+	_link_bar.value = float(radio.progress) * 100.0
+	var go: Button = _link_win.client.get_node_or_null("Go")
+	if go:
+		go.visible = not radio.started
+	if not radio.started:
+		_link_lbl.text = "NightWin has found new hardware:\nCB RADIO MODEM (COM2)\n\nIt can see another computer: BOOTH2-PC."
+	else:
+		var left := int((1.0 - float(radio.progress)) * LINK_SECONDS)
+		_link_lbl.text = "Copying drivers from BOOTH2-PC over the radio...\nSetting up the link. You can leave this running.\n\nAbout %d:%02d left." % [left / 60, left % 60]
+
+
+var _black_rect: ColorRect
+
+
+func _black(on: bool) -> void:
+	if _black_rect == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 30
+		add_child(layer)
+		_black_rect = ColorRect.new()
+		_black_rect.color = Color(0, 0, 0, 0)
+		_black_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_black_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(_black_rect)
+	var tw := create_tween()
+	tw.tween_property(_black_rect, "color:a", 1.0 if on else 0.0, 0.6)
+	await tw.finished
+
+
+## Co-op: a guest joining mid-night gets the radio state.
+func send_to(id: int) -> void:
+	if Net.active() and not story.guest:
+		Net.send_to(id, "n3_radio", [radio])
 
 
 # ------------------------------------------------------------------ co-op
@@ -957,6 +1388,12 @@ func guest_event(what: String, a: Array) -> bool:
 		"n3_police_divert":
 			if is_instance_valid(police):
 				_divert()
+		"n3_police_hut":
+			_diverted = true
+			_path = [Vector3(15.65, G, -36.4), Vector3(15.65, G, -37.9)]
+		"n3_police_leave_hut":
+			_diverted = false
+			_path = [Vector3(17.0, G, -34.0), Vector3(-6.0, G, -34.0), Vector3(-6.0, G, -16.8), Vector3(-4.4, G, -16.8), Vector3(-4.4, G, 6.0)]
 		"n3_police_leave":
 			_path = [Vector3(-4.4, G, 3.2), Vector3(-4.4, G, 6.0)]
 			_diverted = false
@@ -974,6 +1411,17 @@ func guest_event(what: String, a: Array) -> bool:
 		"n3_hut_open":
 			if hut:
 				_open_hut(true)
+		"n3_hut_shut":
+			if hut:
+				_set_hut_door(bool(a[0]), true)
+		"n3_radio":
+			_radio_in(a[0])
+		"n3_give":
+			story.carrying.append(str(a[0]))
+			story._update_carry()
+		"n3_hut_relock":
+			if hut:
+				_relock_local()
 		"n3_hutpc_owner":
 			hut_pc_owner = int(a[0])
 			if hut_pc_owner != 0 and hut_pc_owner != story.local_player_id and story.camera.focus == hut_pc.crt_interact:
@@ -1004,8 +1452,14 @@ func remote_action(from: int, what: String, _args: Array) -> bool:
 		"n3_buy":
 			if str(_args[0]) == "lock":
 				buy_lock()
+			elif str(_args[0]) == "radio":
+				buy_radio(from)
 			else:
 				buy_scanner()
+		"n3_mast":
+			put_up_mast(str(_args[0]), from)
+		"n3_link_start":
+			start_link()
 		"n3_hut_door":
 			hut_door(from)
 		"hut_seen":

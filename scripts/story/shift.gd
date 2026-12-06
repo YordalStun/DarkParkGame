@@ -177,14 +177,17 @@ func setup(p_world, p_hud, p_inspect) -> void:
 		arrivals = ARRIVALS.duplicate(true)
 		list_now = LIST.duplicate(true)
 	if night >= 3:   # night three's own people and conversations (dialogs/night_three.gd)
-		arrivals = NightThree.arrivals(ARRIVALS)
+		arrivals = NightThree.arrivals(ARRIVALS, night)
 		list_now = NightThree.LIST.duplicate(true)
-	if night >= 3:   # night three is the Sunday (it used to borrow night two's date)
-		date_text = "Sunday 15th October 1989  -  23:00 to 07:00"
-		date_short = "SUN 15 OCT 1989"
+	if night >= 3:   # night three is Sunday 15th; every night after is the next day
+		var dd: Array = NightThree.date_for(night)
+		date_text = dd[0]
+		date_short = dd[1]
 	if night >= 3:   # Doris Fenn, Ward 7's clerk, who hands over the staff newsletter (the hospital's address)
 		var d: Dictionary = Doris.ARRIVAL.duplicate(true)
-		d["convo"] = Doris.window()
+		d["convo"] = Doris.window() if night <= 3 else NightThree.later(Doris.window())
+		if night >= 4:
+			d["greet"] = ["Evening, love! Me again."]
 		d["after_call"] = true   # the ward rings to add her to the list
 		arrivals.append(d)
 		world.props.newsletter_interact.activated.connect(_read_newsletter)
@@ -412,7 +415,7 @@ func start() -> void:
 	hud.set_night(night, date_text.split("  -  ")[0])
 	hud.set_objectives([["phone", "Answer the phone (click it)"] if night >= 2 else ["phone", "Answer the phone"]])
 	await _wait(5.0)
-	var opening: Array = NightThree.dale_call() if night >= 3 else (NightTwo.dale_call() if night >= 2 else _dale_call())
+	var opening: Array = NightThree.dale_call(night) if night >= 3 else (NightTwo.dale_call() if night >= 2 else _dale_call())
 	var boots := _dale_boots_lines()
 	if not boots.is_empty() and opening.size() > 1:   # before his sign-off
 		opening = opening.slice(0, -1) + boots + [opening[-1]]
@@ -554,7 +557,7 @@ func _ward_call() -> void:
 	var notes_before_call := notes
 	_notes_opened_since_call = false
 	hud.add_objective("ward", "Answer the phone: the ward is ringing")
-	await _phone_call(NightThree.ward_call() if night >= 3 else NightTwo.ward_call())
+	await _phone_call(NightThree.ward_call(night) if night >= 3 else NightTwo.ward_call())
 	hud.complete_objective("ward")
 	if events:
 		events.task_done("t_calls")
@@ -1503,6 +1506,8 @@ func _boot_contents(model: CarModel) -> Array:
 		var id: String = ids[rng.randi() % ids.size()]
 		if not out.has(id):
 			out.append(id)
+	if events:   # the radio car (co-op, night six on): a CB set in the boot
+		out = (out.slice(0, 3) if events.boot_extra(model).size() > 0 else out) + events.boot_extra(model)
 	return out
 
 
@@ -1519,7 +1524,7 @@ func _update_carry() -> void:
 		return
 	var names := []
 	for id in carrying:
-		names.append(_bare(str(BootItems.ITEMS[id][0])))
+		names.append(_bare(str(BootItems.info(id)[0])))
 	hud.set_carry("CARRYING: %s  (%d/%d)" % [", ".join(names), _slots(carrying), CARRY_SLOTS])
 
 
@@ -1874,15 +1879,31 @@ func _setup_crate() -> void:
 
 
 func _open_crate() -> void:
-	if _crate_busy or _stash_ui == null:
-		return
 	if roam and roam.outside:
+		return
+	await _use_box(false)
+
+
+## The old hut's box (from the car park, once you're in the hut).
+func open_hut_box() -> void:
+	if roam == null or not roam.outside:
+		return
+	await _use_box(true)
+
+
+## Take things out of / put things in the booth's crate (`hut` false) or the old hut's box.
+func _use_box(hut: bool) -> void:
+	if _crate_busy or _stash_ui == null:
 		return
 	_crate_busy = true
 	camera.blocked = true
 	while true:
-		var stash: Array = SaveGame.stash().duplicate()
-		var a: Dictionary = await _stash_ui.crate(stash, carrying, world.booth.crate_hidden, CARRY_SLOTS - _slots(carrying))
+		var stash: Array = (SaveGame.hut_stash() if hut else SaveGame.stash()).duplicate()
+		var a: Dictionary
+		if hut:
+			a = await _stash_ui.crate(stash, carrying, false, CARRY_SLOTS - _slots(carrying), "THE OLD HUT'S BOX", false)
+		else:
+			a = await _stash_ui.crate(stash, carrying, world.booth.crate_hidden, CARRY_SLOTS - _slots(carrying))
 		match str(a.act):
 			"take":
 				carrying.append(stash[a.i])
@@ -1902,13 +1923,33 @@ func _open_crate() -> void:
 				world.ambience.play_at("window_slide", world.booth.storage_node.global_position, -14.0)
 			_:
 				break
-		SaveGame.set_stash(stash)
-		world.booth.show_crate(stash)
-		crate_sync()
+		if hut:
+			SaveGame.set_hut_stash(stash)
+			if events:
+				events.show_hut_box(stash)
+			hut_box_sync()
+		else:
+			SaveGame.set_stash(stash)
+			world.booth.show_crate(stash)
+			crate_sync()
 		_update_carry()
 		world.ambience.play_ui("click2", -14.0)
 	camera.blocked = false
 	_crate_busy = false
+
+
+## Co-op: the hut's box is the team's too (the host's save).
+func hut_box_sync() -> void:
+	if guest:
+		Net.request("hutbox_set", [SaveGame.hut_stash()])
+	elif Net.active():
+		Net.send("n3_hutbox", [SaveGame.hut_stash()])
+
+
+func _hut_box_in(stash: Array) -> void:
+	SaveGame.set_hut_stash(stash)
+	if events:
+		events.show_hut_box(stash)
 
 
 ## Co-op: what the team has bought (boot wedge, pick lock, vehicle log...) is the host's; everyone has it.
@@ -1964,12 +2005,15 @@ func _stash_carried() -> void:
 
 ## The buyer turns up at the payphone some nights (night three on) and waits a few minutes.
 func _run_buyer() -> void:
-	if night < 4 or Net.active() and not Net.is_host() or not SaveGame.story("baxter_deal"):
+	# Once you've talked to him at the window he's out by the back fence on later nights: selling if
+	# you've done a deal, or still waiting to hear you out if you missed him (or told him to forget it).
+	var deal: bool = SaveGame.story("baxter_deal")
+	if night < 4 or Net.active() and not Net.is_host() or not (deal or SaveGame.story("baxter_met")):
 		return
 	await _wait(randf_range(150.0, 330.0))
 	if ending:
 		return
-	events.baxter_outside(true)
+	events.baxter_outside(deal)
 
 
 ## Sell from the crate (Baxter). `who` picks what to sell: in co-op the crate is the team's (the host's),
@@ -2163,6 +2207,9 @@ func remote_action(from: int, what: String, args: Array) -> void:
 		"crate_set":   # a guest used the crate: it's the team's, so everyone gets the new contents
 			_crate_in(args[0], bool(args[1]))
 			crate_sync()
+		"hutbox_set":
+			_hut_box_in(args[0])
+			hut_box_sync()
 		"phone":
 			_on_phone(from)
 		"window":
@@ -2204,11 +2251,11 @@ func remote_action(from: int, what: String, args: Array) -> void:
 			var r := {}
 			match str(args[0]):
 				"connect":
-					r = hack.connect_to(str(args[1]), from)
+					r = hack.connect_to(str(args[1]), from, args.size() > 2 and bool(args[2]))
 				"login":
-					r = hack.login(str(args[1]), str(args[2]), from)
+					r = hack.login(str(args[1]), str(args[2]), from, args.size() > 3 and bool(args[3]))
 				"download":
-					r = hack.start_download(str(args[1]), from)
+					r = hack.start_download(str(args[1]), from, args.size() > 2 and bool(args[2]))
 				"install":
 					r = hack.install(from)
 				"hang_up":
@@ -2227,9 +2274,12 @@ func send_state_to(id: int) -> void:
 	Net.send_to(id, "gate", [world.lot.gate.is_open])
 	if world.booth.storage_node != null:
 		Net.send_to(id, "n3_crate", [SaveGame.stash(), SaveGame.crate_hidden()])
+		Net.send_to(id, "n3_hutbox", [SaveGame.hut_stash()])
 	Net.send_to(id, "upgrades", [SaveGame.data.get("upgrades", {})])
 	if journal:
 		journal.send_to(id)
+	if events:
+		events.send_to(id)
 
 
 ## Host: someone left mid-night. Their guard goes, and whatever they were using is freed.
@@ -2346,6 +2396,8 @@ func guest_event(what: String, a: Array) -> void:
 	match what:
 		"n3_crate":
 			_crate_in(a[0], bool(a[1]))
+		"n3_hutbox":
+			_hut_box_in(a[0])
 		"boot_open":
 			var bm := _boot_model(str(a[0]))
 			if bm:

@@ -219,6 +219,17 @@ func set_stash(ids: Array) -> void:
 		_write()
 
 
+## The second box, in the old hut at the back of the lot (once you've broken in). Same size.
+func hut_stash() -> Array:
+	return data.get("hut_stash", [])
+
+
+func set_hut_stash(ids: Array) -> void:
+	data["hut_stash"] = ids.slice(0, CRATE_SIZE)
+	if slot != 0:
+		_write()
+
+
 func crate_hidden() -> bool:
 	return bool(data.get("crate_hidden", false))
 

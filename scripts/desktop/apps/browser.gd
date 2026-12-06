@@ -397,7 +397,7 @@ func _fake_fetch(url: String, g: int) -> void:
 	progress.value = 0
 	status.text = "Web site found. Waiting for reply..."
 	var steps := 10
-	var delay := randf_range(0.5, 1.3) / steps
+	var delay := randf_range(0.5, 1.3) / steps * float(os.link_slow)
 	for i in steps:
 		await get_tree().create_timer(delay).timeout
 		if g != _gen:

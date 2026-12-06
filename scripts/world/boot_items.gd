@@ -43,10 +43,20 @@ const STORY := {
 }
 
 
+## Gear for the old hut's radio link (co-op): a second-hand CB set with its aerial. Never in a random
+## boot (one car a night carries one from night six: you can spot its roof aerial), or the Nite Stop.
+## Baxter will still buy one.
+const GEAR := {
+	"radio_kit": ["a CB radio and aerial", 3, 10, 2],
+}
+
+
 ## [name, value, risk, slots] for a boot item or a story item.
 static func info(id: String) -> Array:
 	if ITEMS.has(id):
 		return ITEMS[id]
+	if GEAR.has(id):
+		return GEAR[id]
 	return STORY.get(id, [id, 0, 0, 1])
 
 
@@ -58,6 +68,7 @@ static func make(id: String) -> Node3D:
 	var n := Node3D.new()
 	n.name = "Item_" + id
 	match id:
+		"radio_kit": _radio_kit(n)
 		"guitar": _guitar(n)
 		"radio": _radio(n)
 		"camera": _camera(n)
@@ -303,3 +314,17 @@ static func _cigs(n: Node3D) -> void:
 	MK.box(n, Vector3(0.27, 0.05, 0.1), Vector3(0, 0.025, 0), white)
 	MK.box(n, Vector3(0.27, 0.051, 0.04), Vector3(0, 0.025, 0.02), red)
 	MK.box(n, Vector3(0.1, 0.003, 0.03), Vector3(-0.06, 0.051, -0.02), MK.mat(Color(0.8, 0.7, 0.3), "", 0.4))
+
+
+## A CB rig in a cardboard box: the radio on top, the aerial's whip and coil of cable beside it.
+static func _radio_kit(n: Node3D) -> void:
+	var card := MK.mat(Color(0.62, 0.5, 0.34), "", 0.9)
+	var black := MK.mat(Color(0.08, 0.08, 0.09), "", 0.5)
+	var chrome := MK.mat(Color(0.75, 0.76, 0.78), "metal", 0.25, 1.0, 0.9)
+	MK.box(n, Vector3(0.42, 0.16, 0.3), Vector3(0, 0.08, 0), card)
+	MK.box(n, Vector3(0.2, 0.06, 0.16), Vector3(-0.06, 0.19, 0.0), black)
+	MK.box(n, Vector3(0.05, 0.03, 0.005), Vector3(-0.02, 0.2, 0.082), MK.emissive(Color(1.0, 0.45, 0.1), 1.2))
+	MK.box(n, Vector3(0.04, 0.06, 0.025), Vector3(0.09, 0.2, 0.05), black)   # the mic
+	var whip := MK.cyl(n, 0.006, 0.006, 0.9, Vector3(0.16, 0.12, -0.08), chrome, 6)
+	whip.rotation_degrees = Vector3(0, 0, 80)
+	MK.cyl(n, 0.07, 0.07, 0.04, Vector3(0.14, 0.18, 0.06), black, 10)   # coil of cable

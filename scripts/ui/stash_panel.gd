@@ -94,17 +94,17 @@ func _close() -> void:
 
 
 ## The crate: what's in it (take out), what's in your hands (put in), and hiding it.
-func crate(stash: Array, carrying: Array, hidden: bool, slots_free: int) -> Dictionary:
+func crate(stash: Array, carrying: Array, hidden: bool, slots_free: int, title := "STORAGE CRATE", can_hide := true) -> Dictionary:
 	var used := 0   # spaces: big things take two
 	for id in stash:
 		used += int(BootItems.info(id)[3])
 	var room: int = SaveGame.CRATE_SIZE - used
-	var v := _frame("STORAGE CRATE   %d/%d spaces" % [used, SaveGame.CRATE_SIZE])
+	var v := _frame("%s   %d/%d spaces" % [title, used, SaveGame.CRATE_SIZE])
 	var picked := [{}]
 	if hidden:
 		_label("It's pushed under the desk, out of sight. Pull it out to use it.", 24, Color(0.75, 0.75, 0.7), v)
 	else:
-		_label("IN THE CRATE", 24, Color(0.91, 0.75, 0.44), v)
+		_label("IN THE CRATE" if can_hide else "IN THE BOX", 24, Color(0.91, 0.75, 0.44), v)
 		if stash.is_empty():
 			_label("  (empty)", 22, Color(0.55, 0.55, 0.5), v)
 		for i in stash.size():
@@ -134,10 +134,13 @@ func crate(stash: Array, carrying: Array, hidden: bool, slots_free: int) -> Dict
 		all.pressed.connect(func(): picked[0] = {"act": "put_all"})
 	_spacer(bottom)
 	var big_in := stash.any(func(id): return BootItems.is_big(id))
-	if not hidden and big_in:
+	if can_hide and not hidden and big_in:
 		_label("Big things won't fit under the desk: hide the crate and they'll still be in plain sight.", 20, Color(1.0, 0.6, 0.4), v)
-	var hb := _button("PULL IT OUT" if hidden else "HIDE IT UNDER THE DESK", bottom)
-	hb.pressed.connect(func(): picked[0] = {"act": "unhide" if hidden else "hide"})
+	if can_hide:
+		var hb := _button("PULL IT OUT" if hidden else "HIDE IT UNDER THE DESK", bottom)
+		hb.pressed.connect(func(): picked[0] = {"act": "unhide" if hidden else "hide"})
+	else:
+		_label("Nobody comes back here. Just shut the door behind you.", 20, Color(0.75, 0.75, 0.7), v)
 	var c := _button("CLOSE", bottom)
 	c.pressed.connect(func(): picked[0] = {"act": "close"})
 	while picked[0].is_empty():

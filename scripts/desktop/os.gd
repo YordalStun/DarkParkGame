@@ -46,6 +46,8 @@ var away := true             ## the player is not leaned in to the screen
 var web: Node                ## Chromium web engine (web_engine.gd), shared by browser windows
 var vfs := VFS.new()
 var net_connected := false
+var offline := false          ## no phone line and no link (the old hut's PC, until the radio link's up)
+var link_slow := 1.0          ## pages take this many times longer (the radio link)
 var windows: Array = []
 var active_window: Control
 var busy := false
@@ -608,6 +610,9 @@ func _task_clicked(w: Control) -> void:
 # ================================================================= windows
 func open_app(id: String, args := {}) -> Control:
 	if not APPS.has(id):
+		return null
+	if offline and id in ["browser", "mail", "remote"]:
+		Dialogs.msgbox(self, "Network", "There's no network on this computer.\n\nNo modem line, no cable. Just games.", "error")
 		return null
 	if id == "remote" and not hack_installed():
 		Dialogs.msgbox(self, "NightLink", "NightLink is not installed.", "error")

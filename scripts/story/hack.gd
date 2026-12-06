@@ -36,7 +36,7 @@ const FILES := {
 var story
 var state := {
 	"connected": false, "logged_in": false, "wrong": 0, "lock_left": 0.0, "dead": false,
-	"downloading": "", "progress": 0.0, "downloaded": [], "log": [],
+	"downloading": "", "progress": 0.0, "downloaded": [], "log": [], "via_hut": false,
 }
 var pc_owner := 0                   ## the player using the PC (0 = nobody); set by the story
 ## Co-op guest: the host runs the real gateway. Actions are sent to it, and `state` is what it sends back.
@@ -83,21 +83,34 @@ func _log(text: String) -> void:
 
 
 ## Checks that this player may use the PC right now.
-func _allowed(player_id: int) -> String:
+## The old hut's PC (co-op), over the radio link: slower, but the trace goes back to a hut nobody
+## uses, so every action adds about half the risk. It has its own owner, so it doesn't fight the booth's.
+const HUT_SPEED := 0.6
+
+
+func _allowed(player_id: int, hut := false) -> String:
 	if state.dead:
 		return "The gateway is not answering. Try again tomorrow."
+	if hut:
+		if story.events == null or not story.events.radio_linked():
+			return "No connection. This PC isn't on any network."
+		var ho: int = story.events.hut_pc_owner
+		if ho != 0 and player_id != ho:
+			return "The old PC is being used by P%d." % ho
+		return ""
 	if pc_owner != 0 and player_id != pc_owner:
 		return "The PC is being used by P%d." % pc_owner
 	return ""
 
 
-func connect_to(ip: String, player_id: int) -> Dictionary:
+func connect_to(ip: String, player_id: int, hut := false) -> Dictionary:
 	if remote:
-		return _ask_host(["connect", ip], "Dialling %s..." % ip.strip_edges())
-	var why := _allowed(player_id)
+		return _ask_host(["connect", ip, hut], "Dialling %s..." % ip.strip_edges())
+	var why := _allowed(player_id, hut)
 	if why != "":
 		return {"ok": false, "msg": why}
-	story.add_risk(2)
+	state.via_hut = hut
+	story.add_risk(1 if hut else 2)
 	if ip.strip_edges() != GATEWAY_IP:
 		_log("DIAL %s - NO ANSWER" % ip.strip_edges())
 		return {"ok": false, "msg": "No answer from %s." % ip.strip_edges()}
@@ -106,10 +119,10 @@ func connect_to(ip: String, player_id: int) -> Dictionary:
 	return {"ok": true, "msg": "CONNECT 2400. Ashford General Hospital remote gateway."}
 
 
-func login(user: String, password: String, player_id: int) -> Dictionary:
+func login(user: String, password: String, player_id: int, hut := false) -> Dictionary:
 	if remote:
-		return _ask_host(["login", user, password], "Checking...")
-	var why := _allowed(player_id)
+		return _ask_host(["login", user, password, hut], "Checking...")
+	var why := _allowed(player_id, hut)
 	if why != "":
 		return {"ok": false, "msg": why}
 	if not state.connected:
@@ -132,10 +145,10 @@ func login(user: String, password: String, player_id: int) -> Dictionary:
 	return {"ok": false, "msg": "ACCESS DENIED. %d tries left." % (MAX_WRONG - state.wrong)}
 
 
-func start_download(file_id: String, player_id: int) -> Dictionary:
+func start_download(file_id: String, player_id: int, hut := false) -> Dictionary:
 	if remote:
-		return _ask_host(["download", file_id], "Requesting the file...")
-	var why := _allowed(player_id)
+		return _ask_host(["download", file_id, hut], "Requesting the file...")
+	var why := _allowed(player_id, hut)
 	if why != "":
 		return {"ok": false, "msg": why}
 	if not state.logged_in or not FILES.has(file_id):
@@ -146,7 +159,8 @@ func start_download(file_id: String, player_id: int) -> Dictionary:
 		return {"ok": false, "msg": "You already have that file."}
 	state.downloading = file_id
 	state.progress = 0.0
-	story.add_risk(int(FILES[file_id].risk))
+	state.via_hut = hut
+	story.add_risk(int(ceil(int(FILES[file_id].risk) * (0.5 if hut else 1.0))))
 	_log("DOWNLOAD %s" % FILES[file_id].name)
 	return {"ok": true, "msg": "Transfer started."}
 
@@ -178,7 +192,8 @@ func _process(delta: float) -> void:
 		state.lock_left = maxf(0.0, state.lock_left - delta)
 	if state.downloading != "":
 		var f: Dictionary = FILES[state.downloading]
-		state.progress = minf(1.0, state.progress + delta / float(f.seconds))
+		var k := HUT_SPEED if state.get("via_hut", false) else 1.0
+		state.progress = minf(1.0, state.progress + delta * k / float(f.seconds))
 		if state.progress >= 1.0:
 			var id: String = state.downloading
 			state.downloaded.append(id)

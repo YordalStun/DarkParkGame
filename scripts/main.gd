@@ -852,6 +852,23 @@ func _apply_args() -> void:
 		story.events.baxter_outside(_args.has("deal"))
 	if _args.has("hut") and story.events and story.events.hut == null:   # testing: the co-op hut
 		story.events._build_hut()
+	if _args.has("hutopen") and story.events:   # testing: the old hut picked, with things in its box
+		story.events.debug_unlock_hut()
+		SaveGame.set_hut_stash(["tv", "camera", "records"])
+		story.events.show_hut_box(SaveGame.hut_stash())
+		if _args.has("hutshut"):
+			story.events.hut_door(story.local_player_id)
+	if _args.has("radiotest") and story.events:   # testing (co-op): --radiotest=masts|link|linked|kit
+		var rt := str(_args.radiotest)
+		if rt == "kit":
+			story.carrying.append("radio_kit")
+			story._update_carry()
+		else:
+			story.events.put_up_mast("booth", 1)
+			story.events.put_up_mast("hut", 1)
+			if rt in ["link", "linked"]:
+				story.events.start_link()
+				story.events.radio.progress = 0.38 if rt == "link" else 1.0
 	if _args.has("inspecttest"):   # testing: the supervisor drops in with the crate out
 		SaveGame.set_stash(["guitar", "newsletter"])
 		world.booth.show_crate(SaveGame.stash())
