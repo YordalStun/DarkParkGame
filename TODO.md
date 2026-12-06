@@ -11,8 +11,9 @@ Running list for the game. Tick items off as they are done, and add new ones at 
 - [x] Decisions: daily bill costs, and risk values for boots (5-25 each) and hacking.
 - [ ] 5. Play test with a friend (co-op over the internet) using the checklist below, and write down what happened.
 - [ ] 6. Nights four and on: their own arrivals, calls and story beats (at the moment they reuse night three's).
+- [ ] 7. The journal (J): see the Journal section and docs/design/journal.md.
 
-### Play-test checklist (v0.8.4)
+### Play-test checklist (v0.8.9)
 
 Watch for these, and note anything that was confusing, boring or broken:
 - [ ] Joining over the internet (not the same machine): does the guest connect, does the night start for both, any lag?
@@ -26,6 +27,12 @@ Watch for these, and note anything that was confusing, boring or broken:
 - [ ] The quota: is missing it on night three fair, or just annoying?
 - [ ] How long does a night feel? Where is it slow?
 - [ ] Any crashes, stuck moments, or things that don't match between your two screens?
+- [ ] Boots (v0.8.7+): open one, click it again to look in, take something, E to close it, walk away. Did you "get away clean"? Do both of you see the lid and the same things inside?
+- [ ] The van: does it really need two of you at the back? Is the risk worth it?
+- [ ] Big things in the crate: hide the crate with a guitar in it and let the supervisor or the police find it.
+- [ ] The Nite Stop menu and the BootScan price tags.
+- [ ] Baxter at the back fence: can you find him in the dark (the cigarette), talk to him, press E for his ID?
+- [ ] The second hut's PC and the shared screens: can you each use a PC and watch the other's screen?
 
 Story (in progress, see docs/design/night-three-lore.md):
 - [x] Night three's beats: Doris's newsletter, Kevin's dog, the alarm car, Baxter, the police.
@@ -103,7 +110,7 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] Co-op: everyone sees the PC's screen. Whoever is using a PC sends a small picture of it a few times a second (scripts/net/screen_share.gd); works for the booth's PC and the second hut's.
 - [ ] Co-op: more arrivals per extra guard (the risk meter already rises faster; numbers still to tune)
 - [ ] Co-op: guests' notepads are their own (dialog "note" effects only reach the host's)
-- [ ] Co-op: test over a real LAN / the internet (so far tested with two copies on one machine)
+- [ ] Co-op: test over a real LAN / the internet (so far tested with two copies on one machine; port 24680, or Hamachi/ZeroTier)
 
 ## Night 3 objectives and set pieces (see docs/design/night-three-lore.md)
 
@@ -150,12 +157,11 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] (v0.8.8) Drivers fit their cars: every style's seat is set so the driver's head, hair and hats stay 8 cm+ under the roof lining and their knees clear the dash (the van's driver was in the dashboard).
 - [x] (v0.8.8) Alarm: a new four-part 80s siren (whoops, warble, wail, horn) with the lights in time, much brighter. Police walk round cars, the booth and the rest instead of through them.
 - [x] (v0.8.8) Van rear doors swing outwards (they opened into the van).
-- [x] (v0.8.9) Co-op: boots go through the host. Whoever opens, closes or takes from a boot, everyone sees it; the things inside are the same for everyone; the risk is the team's; "walking away" waits until every guard has left the car; anyone caught looking in by the police loses the night for everyone. (Was: boots opened by a guest only open on their screen (sync the lid, the items and the risk through the host).
+- [x] (v0.8.9) Co-op: boots go through the host. Whoever opens, closes or takes from a boot, everyone sees it; the things inside are the same for everyone; the risk is the team's; "walking away" waits until every guard has left the car; anyone caught looking in by the police loses the night for everyone. (Before, boots opened by a guest only opened on their screen.)
 - [x] Co-op: no rent, food or heat. The end screen shows the team quota (a target: keep every coin) and things to buy.
 - [x] Co-op: the other guard's walk animation follows how fast they're really moving (it barely moved before).
 - [x] Co-op: what the team has bought (boot wedge, pick lock...) is everyone's.
 - [x] Testing menu: Boot wedge (free).
-- [ ] Co-op: a guest opening a boot only opens it on their own screen (the others don't see the lid up), and its risk is only counted there.
 
 ## Core loop: staying alive (see docs/design/core-loop.md)
 
@@ -166,10 +172,10 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] Forgiveness: one report is forgiven every two days.
 - [x] Risk meter for hacking and stealing: 100% = caught by the police (game over). Each action adds to it; it drops about 20% a day. (Saved per slot. Boot items add 5-25; hacking's own values unchanged.)
 - [ ] Protection: a VPN helps with small hacks; a separate PC is needed for big hacks. Big hacks can catch Dave instantly without protection. Other ideas to consider: IP hiding, fake names, a contact.
-- [ ] Police: they walk through the lot and catch Dave red-handed (game over).
+- [x] Police: they walk through the lot and catch Dave red-handed. (Night lost and replayed, not game over: looking into a boot as they pass, or, from night 4, stolen goods or a PC download in the hut after they spot an open boot.)
 - [x] Restart after being caught: the night restarts, but suspicion carries over. (Risk 100 at the end of the night = CAUGHT: the same night restarts, reports kept, risk set to 50.)
 - [x] Suspicion carries from night to night and takes time to reduce.
-- [ ] Multiplayer quota: 4 coins a day shared across the guards, getting harder every 3 days. If the team misses it, the whole team loses.
+- [x] Multiplayer quota: 4 coins a night shared across the guards, +2 every 3 nights. It's a target (coins are kept); missing it replays the night for everyone. Shown on the end screen instead of bills.
 - [x] NPC knowledge: the player learns about NPCs (e.g. who has a guitar in their boot) so they can target items instead of stealing from everyone. (Night three: Tom's guitar, Dr Marsh's camera bag; notes go in the notepad. More people to come.)
 
 ## Journal (J) — see docs/design/journal.md
@@ -186,9 +192,9 @@ Story (in progress, see docs/design/night-three-lore.md):
 
 ## Co-op: second hut (multiplayer only)
 
-- [ ] Build a second hut for co-op only. It is super basic and has to be broken into. The only thing inside is a second PC.
-- [ ] Second PC starts with no internet and no connection to the main hut. Once connected, it can download files, surf the web and log things. Nothing else in the new hut.
-- [ ] Hut access: walk to the second hut across the lot. Breaking in needs a tool or a lock to pick (exact method still to decide).
+- [x] Build a second hut for co-op only. It is super basic and has to be broken into. The only thing inside is a second PC. (v0.8.3-v0.8.5: back right of the lot, padlocked, lamp inside, a working separate PC.)
+- [ ] Second PC starts with no internet and no connection to the main hut. (For now it's a full working PC with internet, for testing; cut it off until the radio link is built.) Once connected, it can download files, surf the web and log things. Nothing else in the new hut.
+- [x] Hut access: walk to the second hut across the lot. Break in with a pick lock (Nite Stop, 2 coins, 30% chance to snap), the night after buying it.
 - [ ] Link between the huts: radio link. It is weaker in heavy rain, so the link can get worse in storms.
 - [ ] Link parts: two radios and an aerial each (one set for each hut). Too expensive for Dave to buy new, so there are two ways to get them without stealing:
   - Buy them from the weird guy who buys stolen goods (he also has a shop). Ties in with the stolen-goods buyer.
@@ -205,7 +211,7 @@ Story (in progress, see docs/design/night-three-lore.md):
 
 ## Night 3 people and dialog
 
-- [x] Write night three's people, each with their own side-window dialog (scripts/story/dialogs/night_three.gd): Sandra, Michael, Kevin, Dr Marsh, Tom, Janet, Doris, and Mick Doyle (wrong car: turn away). Dale's own night-three call. (Desk phone and patrol conversations still to write.)
+- [x] Write night three's people, each with their own side-window dialog (scripts/story/dialogs/night_three.gd): Sandra, Michael, Kevin, Dr Marsh, Janet, Doris, and Mick Doyle (wrong car: turn away), plus Tom Baxter (now the dealer, after the note). Michael has the guitar now. Dale's own night-three call. (Desk phone and patrol conversations still to write.)
 - [x] Dialog options for every night three conversation, with the safe option and the 2-4 numbered choices.
 - [x] Hacking clue: Kevin Platt's dog Biscuit (the hospital password), from his night-three window chat. NPC knowledge for boots: Tom's guitar, Dr Marsh's husband's camera bag.
 - [x] Hacking clue: the printed paper with the hospital's IP is handed to the guard by an old, friendly staff member: Doris Fenn (64, Ward 7 clerk), a new night-three arrival, hands over the staff newsletter (scripts/story/dialogs/doris.gd).
@@ -241,7 +247,8 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] Area supervisor spot checks: a van warning, then if the crate is out (or you're carrying stolen goods) he takes it all, reports you twice and adds risk.
 - [ ] Buyer (Baxter): haggling over the price (for now he pays a fixed price for each item).
 - [ ] Buyer: sell radio parts for the second hut's link (see "Co-op: second hut").
-- [ ] Buyer: give him his own lines and a name, and have him come back on later nights with different moods.
+- [x] Buyer: his own name and lines (Tom Baxter, Medical Records, unwell), and he comes back on later nights once you've made a deal.
+- [ ] Buyer: different moods on different nights (nervous, greedy, desperate), changing his prices.
 - [x] Co-op: the guards share one crate (the host's).
 - [ ] Co-op: supervisor spot checks are single player only for now; decide how they work with several guards.
 - [ ] Spot checks (night 4 on): let the player stop him at the door with a dialog (stall him while someone hides the crate).
