@@ -178,7 +178,7 @@ func _physics_process(_delta: float) -> void:
 			break
 		var c = hit.collider
 		if c is Interactable and c.enabled and c != cur_focus and (c.requires_focus == null or c.requires_focus == cur_focus) \
-				and (c.outdoor or not outside):
+				and (c.outdoor or not outside) and c.usable_at(global_position):
 			it = c
 			break
 		skip.append(hit.rid)

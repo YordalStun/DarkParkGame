@@ -21,6 +21,13 @@ var enabled := true
 var requires_focus: Interactable
 ## Can be used from outside the booth (the door, car boots). Everything else only works from inside.
 var outdoor := false
+## Optional: (camera position) -> bool. False when the player is on the wrong side of it (the door
+## seen through the booth's walls), so it can't be pointed at from there.
+var usable_from: Callable
+
+
+func usable_at(p: Vector3) -> bool:
+	return not usable_from.is_valid() or usable_from.call(p)
 
 
 func _init() -> void:

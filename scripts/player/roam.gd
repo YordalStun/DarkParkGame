@@ -75,6 +75,11 @@ func setup(p_story) -> void:
 	door.outdoor = true
 	door.activated.connect(_on_door)
 	door.key_used.connect(_on_door)
+	# Only from your own side of the back wall: inside the booth when you're in, behind it when you're out
+	# (the hit area is seen through the walls, so from the front of the booth you could click it).
+	door.usable_from = func(p: Vector3) -> bool:
+		var z: float = world.booth.to_local(p).z
+		return z > world.booth.BACK_Z + 0.05 if outside else z < world.booth.BACK_Z - 0.05
 	camera.zoom_changed.connect(func(_z): _refresh())
 	# A torch for the dark: on whenever you're outside.
 	_torch = SpotLight3D.new()
@@ -168,6 +173,8 @@ func _sit() -> void:
 
 func _on_door() -> void:
 	if not enabled or _busy or not standing():
+		return
+	if not world.booth.door_interact.usable_at(camera.global_position):
 		return
 	_busy = true
 	var booth = world.booth
