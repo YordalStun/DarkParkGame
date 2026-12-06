@@ -20,6 +20,7 @@ var walk_bounds := Rect2(-1.6, -0.25, 3.2, 1.62)   ## x, z of the walkable floor
 var _wyaw := PI
 var _wpitch := 0.0
 var _bob := 0.0
+var _walk_amt := 0.0
 var _step_acc := 0.0
 signal footstep
 ## Out in the car park (night three on): only `outdoor` things can be used, and `free_fn` (if set)
@@ -283,17 +284,21 @@ func _update_walk(delta: float) -> void:
 		var nz := p + Vector2(0, step.y)
 		if _free(nz):
 			p = nz
-		_bob += delta * 9.0
-		_step_acc += delta
-		if _step_acc > 0.48:
-			_step_acc = 0.0
+		# One step every PI of _bob (0.48 s); the footstep lands at the bottom of each dip.
+		var before := floori(_bob / PI)
+		_bob += delta * PI / 0.48
+		_walk_amt = minf(1.0, _walk_amt + delta * 4.0)
+		if floori(_bob / PI) != before:
 			footstep.emit()
 	else:
-		_bob = lerpf(_bob, round(_bob / PI) * PI, 1.0 - exp(-delta * 6.0))
+		_walk_amt = maxf(0.0, _walk_amt - delta * 3.0)
 	var sk := _sway_k()
-	var bob_y := (sin(_bob) * 0.022 if moving else sin(_bob) * 0.01) * sk
-	position = Vector3(p.x, floor_y + EYE + bob_y + sin(_t * 1.1) * 0.003 * sk, p.y)
-	rotation = Vector3(_wpitch, _wyaw, sin(_bob * 0.5) * 0.004 * sk)
+	# Head dips as each foot lands and rises over it; it drifts side to side over each stride.
+	var bob_y := (absf(sin(_bob)) - 0.6) * 0.034 * _walk_amt * sk
+	var side := cos(_bob) * 0.014 * _walk_amt * sk
+	var right := Vector2(cos(_wyaw), -sin(_wyaw))
+	position = Vector3(p.x + right.x * side, floor_y + EYE + bob_y + sin(_t * 1.1) * 0.003 * sk, p.y + right.y * side)
+	rotation = Vector3(_wpitch + absf(sin(_bob)) * 0.004 * _walk_amt * sk, _wyaw, cos(_bob) * 0.006 * _walk_amt * sk)
 
 
 func _free(p: Vector2) -> bool:

@@ -1,4 +1,6 @@
 extends RefCounted
+
+const Gait := preload("res://scripts/world/gait.gd")
 ## The four guards a player can be. From night three up to four people can share the shift, so each
 ## has a different look and a colour (armband, cap or beanie, name tag) to tell them apart at a
 ## glance, even from a distance in the dark.
@@ -48,8 +50,10 @@ static func build(index: int, with_torch := true) -> Node3D:
 	MK.box(g, Vector3(0.015, 0.015, 0.01), Vector3(-0.13, 1.42, 0.155), glow)
 	MK.box(g, Vector3(0.05, 0.06, 0.012), Vector3(0.13, 1.35, 0.135), MK.mat(Color(0.85, 0.7, 0.2), "", 0.3, 1.0, 0.6))
 	# Armbands (both upper arms) and an accent stripe down the trouser leg: the colour code.
-	MK.box(g, Vector3(0.115, 0.07, 0.125), Vector3(-0.3, 1.3, 0.0), acc, Vector3(0, 0, -4))
-	MK.box(g, Vector3(0.115, 0.07, 0.125), Vector3(0.3, 1.3, 0.0), acc, Vector3(0, 0, 4))
+	for an in ["ArmL", "ArmR"]:
+		var arm := g.get_node_or_null(an) as Node3D
+		if arm:
+			MK.box(arm, Vector3(0.115, 0.07, 0.125), Vector3(0, -0.12, 0.0), acc, Vector3(0, 0, -4 if an == "ArmL" else 4))
 	for leg in ["LegL", "LegR"]:
 		var lg := g.get_node(leg) as Node3D
 		MK.box(lg, Vector3(0.012, 0.5, 0.04), Vector3(0.056 * (-1.0 if leg == "LegL" else 1.0), -0.45, 0.0), acc)
@@ -101,10 +105,11 @@ static func set_torch(g: Node3D, on: bool) -> void:
 
 ## Swings the legs. Call every frame with a steadily increasing time; moving=false stands still.
 static func walk(g: Node3D, t: float, moving: bool) -> void:
-	var swing := sin(t * 8.0) * 0.5 if moving else 0.0
-	(g.get_node("LegL") as Node3D).rotation.x = swing
-	(g.get_node("LegR") as Node3D).rotation.x = -swing
-	g.position.y = absf(swing) * 0.06
+	if moving:
+		g.position.y = Gait.walk(g, t * 8.0)
+	else:
+		Gait.stand(g)
+		g.position.y = 0.0
 
 
 ## A floating label for other players to see, e.g. "P2" in their colour. Add it as a child.

@@ -56,6 +56,7 @@ const SPECS := {
 		"lamps": "rect", "lamp_y": 0.72},
 }
 
+var wheel_nodes: Array = []   ## hub pivots, turned by roll_wheels()
 var paint := Color(0.4, 0.4, 0.42)
 var style := "saloon"
 var driver_window_open := false
@@ -488,9 +489,11 @@ func _wheels() -> void:
 	var alloy: bool = S.get("alloys", false)
 	var steel := MK.mat(Color(0.62, 0.63, 0.63) if alloy else Color(0.5, 0.51, 0.51), "", 0.3, 1.0, 0.8)
 	var hub := MK.mat(Color(0.2, 0.2, 0.21), "", 0.4, 1.0, 0.6)
+	wheel_nodes.clear()
 	for zc in S.axles:
 		for sgn in [-1.0, 1.0]:
 			var x: float = sgn * (S.w - 0.1)
+			var before := get_child_count()
 			MK.cyl(self, wr, wr, 0.19, Vector3(x, wr, zc), tyre, 18, Vector3(0, 0, 90))
 			MK.cyl(self, wr * 0.63, wr * 0.63, 0.012, Vector3(x + sgn * 0.093, wr, zc), steel, 16, Vector3(0, 0, 90))
 			MK.cyl(self, wr * 0.23, wr * 0.23, 0.016, Vector3(x + sgn * 0.097, wr, zc), hub, 10, Vector3(0, 0, 90))
@@ -501,6 +504,26 @@ func _wheels() -> void:
 					_bar(Vector3(x + sgn * 0.1, wr, zc), Vector3(x + sgn * 0.1, wr + sin(a) * wr * 0.58, zc + cos(a) * wr * 0.58), Vector2(0.012, 0.05), hub)
 				else:
 					MK.box(self, Vector3(0.01, 0.022, 0.022), Vector3(x + sgn * 0.1, wr + sin(a) * wr * 0.43, zc + cos(a) * wr * 0.43), hub)
+			# Gather this wheel's parts under a hub pivot so it can turn as the car rolls.
+			var pivot := Node3D.new()
+			pivot.name = "Wheel"
+			pivot.position = Vector3(x, wr, zc)
+			var parts: Array[Node] = []
+			for c in range(before, get_child_count()):
+				parts.append(get_child(c))
+			add_child(pivot)
+			for part in parts:
+				remove_child(part)
+				(part as Node3D).position -= pivot.position
+				pivot.add_child(part)
+			wheel_nodes.append(pivot)
+
+
+## Turn the wheels for `dist` metres rolled (negative going backwards).
+func roll_wheels(dist: float) -> void:
+	var wr := _wr()
+	for w in wheel_nodes:
+		(w as Node3D).rotate_x(dist / wr)
 
 
 func _lights() -> void:

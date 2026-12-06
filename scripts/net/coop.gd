@@ -1,4 +1,6 @@
 extends Node
+
+const Gait := preload("res://scripts/world/gait.gd")
 ## Co-op during a night (see docs/design/coop-notes.md). Main adds this when a co-op game is running.
 ##
 ## HOST: the story runs as normal. This node passes on what happens (HUD lines, objectives, the clock,
@@ -188,11 +190,21 @@ func _place_guard(g: Dictionary, k: float) -> void:
 		g["read_t"] = float(g.get("read_t", 0.0)) + get_process_delta_time()
 		PlayerModel.set_reading(n, reading, float(g.read_t))
 		g["was_reading"] = reading
-	if seated:
+	if seated:   # hips at 90 degrees, knees bent back down to the floor, hands in the lap
 		for leg in ["LegL", "LegR"]:
 			var lg := n.get_node_or_null(leg) as Node3D
 			if lg:
 				lg.rotation.x = -1.4
+				var kn := lg.get_node_or_null("Knee" + leg.substr(3)) as Node3D
+				if kn:
+					kn.rotation.x = 1.35
+		for arm in ["ArmL", "ArmR"]:
+			var a := n.get_node_or_null(arm) as Node3D
+			if a:
+				a.rotation.x = -0.35
+				var el := a.get_node_or_null("Elbow") as Node3D
+				if el:
+					el.rotation.x = -0.9
 	else:
 		# Walking: swing the legs from how fast they're really moving (their position comes about
 		# 15 times a second, so judge it from the smoothed movement, and ease the stride in and out).
@@ -206,9 +218,7 @@ func _place_guard(g: Dictionary, k: float) -> void:
 		g["amp"] = move_toward(float(g.get("amp", 0.0)), 1.0 if moving else 0.0, dt * 5.0)
 		if moving:
 			g.t += dt * clampf(speed / 1.6, 0.7, 1.6)
-		var swing := sin(g.t * 8.0) * 0.55 * float(g.amp)
-		(n.get_node("LegL") as Node3D).rotation.x = swing
-		(n.get_node("LegR") as Node3D).rotation.x = -swing
+		Gait.walk(n, g.t * 8.0, float(g.amp))
 	# Never draw a guard inside your own head.
 	var me: Vector3 = camera.global_position
 	var dist := Vector2(n.global_position.x - me.x, n.global_position.z - me.z).length()

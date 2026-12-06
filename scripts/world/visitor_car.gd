@@ -35,6 +35,10 @@ var _curve: Curve3D
 var _dist := 0.0
 var _target := 0.0
 var _speed := 0.0
+var _vel_now := 0.0
+var _vel_prev := 0.0
+var _pitch := 0.0
+var _pitch_v := 0.0
 var _dir := 1.0
 var _stop_dist := 0.0
 var _model: CarModel
@@ -138,7 +142,9 @@ func _place() -> void:
 
 
 func _process(delta: float) -> void:
+	_vel_now = 0.0
 	_drive(delta)
+	_settle(delta)
 	_update_arm(delta)
 	_update_lights()
 	if _walker:
@@ -160,7 +166,10 @@ func _drive(delta: float) -> void:
 		_speed = minf(want, _speed + ACCEL * delta)
 	else:
 		_speed = want
+	var d0 := _dist
 	_dist = move_toward(_dist, _target, _speed * delta)
+	_model.roll_wheels(_dist - d0)
+	_vel_now = (_dist - d0) / maxf(delta, 0.001)
 	_place()
 	_engine.pitch_scale = 0.9 + _speed * 0.11
 	_engine.volume_db = ENGINE_DB + _speed * 0.6 + Settings.mix_db("cars")
@@ -413,6 +422,9 @@ func _start_walk() -> void:
 
 var _walk_path: Array = []
 var _person: Node3D
+var _walk_phase := 0.0
+var _walk_amt := 0.0
+const Gait := preload("res://scripts/world/gait.gd")
 
 
 func _walk(delta: float) -> void:
@@ -429,7 +441,20 @@ func _walk(delta: float) -> void:
 	var dir := to.normalized()
 	_walker.global_position += dir * 1.45 * delta
 	_walker.basis = Basis.looking_at(-dir, Vector3.UP)
-	var phase := Time.get_ticks_msec() * 0.008
-	_person.position.y = absf(sin(phase)) * 0.03
-	(_person.get_node("LegL") as Node3D).rotation.x = sin(phase) * 0.5
-	(_person.get_node("LegR") as Node3D).rotation.x = -sin(phase) * 0.5
+	_walk_phase += delta * 1.45 / 0.72 * PI   # one stride (two steps) every ~1.45 m
+	_walk_amt = minf(1.0, _walk_amt + delta * 3.0)
+	_person.position.y = Gait.walk(_person, _walk_phase, _walk_amt)
+
+
+## The body leans on its springs: the nose dips under braking and squats when pulling away,
+## then rocks back level when the car stops.
+func _settle(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var acc := (_vel_now - _vel_prev) / delta
+	_vel_prev = _vel_now
+	var want := clampf(-acc * 0.012, -0.025, 0.035)
+	# A damped spring towards the lean we want.
+	_pitch_v += ((want - _pitch) * 90.0 - _pitch_v * 11.0) * delta
+	_pitch += _pitch_v * delta
+	_model.rotation.x = _pitch

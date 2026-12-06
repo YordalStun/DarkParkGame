@@ -134,7 +134,9 @@ func _process(delta: float) -> void:
 	var vmax := MAX_SPEED if _dist > gate_d else 2.8
 	var want := minf(vmax, sqrt(2.0 * 2.8 * remaining))
 	_speed = move_toward(_speed, want, (2.4 if _speed < want else 6.0) * delta)
+	var d0 := _dist
 	_dist = minf(_dist + _speed * delta, length)
+	_model.roll_wheels(_dist - d0)
 	var a := _curve.sample_baked(clampf(_dist - 0.6, 0.0, length))
 	var b := _curve.sample_baked(clampf(_dist + 0.6, 0.0, length))
 	var fwd := b - a

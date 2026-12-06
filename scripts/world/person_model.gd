@@ -71,14 +71,20 @@ static func build(spec: Dictionary, umbrella := "") -> Node3D:
 	var kind: String = spec.get("coat", "jacket")
 
 	# Legs and shoes, each hanging from a hip pivot so a walker can swing them.
-	for side in [["LegL", -0.085], ["LegR", 0.085]]:
+	# Each leg has a knee (Gait bends it as the leg swings through).
+	for side in [["LegL", -0.085, "KneeL"], ["LegR", 0.085, "KneeR"]]:
 		var leg := Node3D.new()
 		leg.name = side[0]
 		leg.position = Vector3(side[1], 0.9, 0)
 		p.add_child(leg)
-		MK.cyl(leg, 0.052, 0.062, 0.8, Vector3(0, -0.43, 0), trousers, 7)
-		MK.box(leg, Vector3(0.1, 0.07, 0.25), Vector3(0, -0.865, 0.05), shoes)
-		MK.box(leg, Vector3(0.1, 0.035, 0.1), Vector3(0, -0.825, 0.12), shoes)
+		MK.cyl(leg, 0.056, 0.064, 0.44, Vector3(0, -0.22, 0), trousers, 7)
+		var knee := Node3D.new()
+		knee.name = side[2]
+		knee.position = Vector3(0, -0.43, 0)
+		leg.add_child(knee)
+		MK.cyl(knee, 0.05, 0.056, 0.4, Vector3(0, -0.2, 0), trousers, 7)
+		MK.box(knee, Vector3(0.1, 0.07, 0.25), Vector3(0, -0.435, 0.05), shoes)
+		MK.box(knee, Vector3(0.1, 0.035, 0.1), Vector3(0, -0.395, 0.12), shoes)
 
 	# Body: hips, then the coat or tunic, then the shoulders.
 	var hem: float = {"jacket": 0.72, "mid": 0.52, "long": 0.32, "scrubs": 0.62}[kind]
@@ -168,12 +174,7 @@ static func build(spec: Dictionary, umbrella := "") -> Node3D:
 
 	# Arms. Left hangs (or carries a bag); right is raised to the umbrella if there is one.
 	var sleeve := coat if kind != "scrubs" else MK.mat(spec.get("cardigan", top_c), "", 0.9)
-	var arm_l := Node3D.new()   # (grouped so a pose can swap the hanging arms out, e.g. reading)
-	arm_l.name = "ArmL"
-	p.add_child(arm_l)
-	MK.box(arm_l, Vector3(0.1, 0.34, 0.11), Vector3(-0.3, 1.27, 0.0), sleeve, Vector3(0, 0, -4))
-	MK.box(arm_l, Vector3(0.09, 0.3, 0.1), Vector3(-0.32, 0.98, 0.03), sleeve, Vector3(-6, 0, -2))
-	MK.sphere(arm_l, 0.05, Vector3(-0.33, 0.8, 0.05), skin, 6, 4)
+	_arm(p, "ArmL", -1.0, sleeve, skin)   # (a pose can swap the hanging arms out, e.g. reading)
 	p.set_meta("sleeve", sleeve)
 	p.set_meta("skin", skin)
 	var bag: String = spec.get("bag", "")
@@ -221,13 +222,24 @@ static func build(spec: Dictionary, umbrella := "") -> Node3D:
 		p.set_meta("smoke_arm", [upper, fore, hand])
 		pose_smoke(p, 0.0)
 	else:
-		var arm_r := Node3D.new()
-		arm_r.name = "ArmR"
-		p.add_child(arm_r)
-		MK.box(arm_r, Vector3(0.1, 0.34, 0.11), Vector3(0.3, 1.27, 0.0), sleeve, Vector3(0, 0, 4))
-		MK.box(arm_r, Vector3(0.09, 0.3, 0.1), Vector3(0.32, 0.98, 0.03), sleeve, Vector3(-6, 0, 2))
-		MK.sphere(arm_r, 0.05, Vector3(0.33, 0.8, 0.05), skin, 6, 4)
+		_arm(p, "ArmR", 1.0, sleeve, skin)
 	return p
+
+
+## A hanging arm on a shoulder pivot ("ArmL"/"ArmR"), with an elbow ("Elbow") so Gait can swing it.
+static func _arm(p: Node3D, nm: String, side: float, sleeve: Material, skin: Material) -> Node3D:
+	var arm := Node3D.new()
+	arm.name = nm
+	arm.position = Vector3(0.3 * side, 1.42, 0.0)
+	p.add_child(arm)
+	MK.box(arm, Vector3(0.1, 0.34, 0.11), Vector3(0.0, -0.15, 0.0), sleeve, Vector3(0, 0, 4 * side))
+	var elbow := Node3D.new()
+	elbow.name = "Elbow"
+	elbow.position = Vector3(0.012 * side, -0.31, 0.0)
+	arm.add_child(elbow)
+	MK.box(elbow, Vector3(0.09, 0.3, 0.1), Vector3(0.008 * side, -0.13, 0.03), sleeve, Vector3(-6, 0, 2 * side))
+	MK.sphere(elbow, 0.05, Vector3(0.018 * side, -0.31, 0.05), skin, 6, 4)
+	return arm
 
 
 ## Moves a smoker's arm: t = 0 hanging at the side (cigarette held low), 1 = the cigarette at the lips.

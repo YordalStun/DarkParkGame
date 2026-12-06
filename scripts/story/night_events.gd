@@ -586,11 +586,8 @@ func _police_frame(delta: float) -> void:
 	police.global_position += dir * 1.2 * delta
 	police.basis = police.basis.slerp(Basis.looking_at(-dir, Vector3.UP), minf(1.0, delta * 6.0))
 	var phase := Time.get_ticks_msec() * 0.007
-	var ll := police.get_node_or_null("LegL") as Node3D
-	var lr := police.get_node_or_null("LegR") as Node3D
-	if ll and lr:
-		ll.rotation.x = sin(phase) * 0.45
-		lr.rotation.x = -sin(phase) * 0.45
+	_police_phase += delta * 1.2 / 0.7 * PI
+	Gait.walk(police, _police_phase, 0.85)
 	# The torch sweeps from side to side.
 	_police_torch.rotation_degrees.y = 180.0 + sin(phase * 0.23) * 25.0
 	# Night four on: an open boot nearby brings him over to the hut.
@@ -610,6 +607,8 @@ func _police_frame(delta: float) -> void:
 
 
 var _stuck := 0.0
+var _police_phase := 0.0
+const Gait := preload("res://scripts/world/gait.gd")
 var _hut_checked := false   ## he only looks in the hut once a night
 var _search_hut := false    ## where he's diverted to: the old hut (true) or the booth
 

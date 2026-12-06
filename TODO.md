@@ -10,7 +10,8 @@ Running list for the game. Tick items off as they are done, and add new ones at 
 - [x] 4. Night three's people and dialog, the dog and printed-IP clues (v0.8.1 - v0.8.3).
 - [x] Decisions: daily bill costs, and risk values for boots (5-25 each) and hacking.
 - [ ] 5. Play test with a friend (co-op over the internet) using the checklist below, and write down what happened.
-- [ ] 6. Nights four and on: their own arrivals, calls and story beats (at the moment they reuse night three's).
+- [ ] 6. Nights four and on: their own arrivals, calls and story beats. (v0.8.11: each night has its own date, regulars have 'again' greetings, Dale and Doris have later-night lines, and Kessler gets worse each night. New arrivals and story beats are still to come.)
+- [ ] Story questions for the owner: who buys the hospital files; does Roy Kessler's Ward 7 visit lead anywhere (is Roy alive?); a payoff for the grey car in Row C; is there a final night (the flood clears and the main car park reopens?).
 - [x] 7. The journal (J): see the Journal section and docs/design/journal.md (v0.8.10).
 - [x] 8. The town round the car park: skyline, houses and flats with lights going off through the night, passing traffic, trees, puddles you can splash through (v0.8.10).
 
@@ -202,21 +203,39 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] More trees along the roads, round the flats and on the verges.
 - [x] Puddles: seven big ones in the lot (since the flood). Walking or driving through sends out rings of ripples, with a splash (scripts/world/puddles.gd). Guards, the police and visitors' cars all splash.
 - [ ] Performance: check the city (about 2,000 windows in one MultiMesh, 4 street lights, beams on near-road cars) on a low-end machine.
-- [ ] Ideas: a night bus, a drunk walking home, a fox, an ambulance with its lights going past to A&E.
+- [x] A parade of eight shops across the far road (chippy, video shop, bookies, launderette, curry house, offy, hairdresser, newsagent) with signs, lit windows, shelves, awnings and street lamps. They shut one by one through the night; one sign flickers (v0.8.11).
+- [x] A night bus (N29) now and then, a railway viaduct with a lit train every few minutes (none 01:30 to 05:00), a floodlit church spire, a tower crane with red lights, and the town's glow on the cloud (v0.8.11).
+- [x] People on the pavements: someone home from the pub, a dog walker, someone under an umbrella (v0.8.11).
+- [x] Passing cars rebuilt: tapered bonnets, bumpers, plates and turning wheels (v0.8.11).
+- [ ] Ideas: a fox, an ambulance with its lights going past to A&E.
+
+## Animations (v0.8.11)
+
+- [x] One walk cycle for everyone (scripts/world/gait.gd): legs with knees, arms with elbows, hips drop at full stride. Used by visitors, the police, co-op guards and pavement walkers.
+- [x] Co-op guards: walk with the new cycle; sitting has bent knees and forearms on the desk.
+- [x] Visitor and leaving cars: wheels turn as they roll; the body dips under braking and rocks back when it stops.
+- [x] First person: the head dips as each foot lands (footstep sound in time) and sways a little side to side.
+- [ ] Doors on visitors' cars when the driver gets out (they climb out through a closed door at the moment).
+
+## The old hut (solo and co-op)
+
+- [x] Solo: the hut is there to break into and use as a store. It has a kettle and a calendar, and an army footlocker for a second storage box (v0.8.11).
+- [x] Click the door to shut it behind you. Left open, the police on their walk-round notice and look in: stolen things in the box lose the night; an empty box gets a new padlock and you have to pick it again (v0.8.11).
+- [x] The hut PC is co-op only.
 
 ## Co-op: second hut (multiplayer only)
 
 - [x] Build a second hut for co-op only. It is super basic and has to be broken into. The only thing inside is a second PC. (v0.8.3-v0.8.5: back right of the lot, padlocked, lamp inside, a working separate PC.)
-- [ ] Second PC starts with no internet and no connection to the main hut. (For now it's a full working PC with internet, for testing; cut it off until the radio link is built.) Once connected, it can download files, surf the web and log things. Nothing else in the new hut.
+- [x] Second PC starts with no internet and no connection to the main hut (v0.8.11: games only until the radio link). (For now it's a full working PC with internet, for testing; cut it off until the radio link is built.) Once connected, it can download files, surf the web and log things. Nothing else in the new hut.
 - [x] Hut access: walk to the second hut across the lot. Break in with a pick lock (Nite Stop, 2 coins, 30% chance to snap), the night after buying it.
-- [ ] Link between the huts: radio link. It is weaker in heavy rain, so the link can get worse in storms.
-- [ ] Link parts: two radios and an aerial each (one set for each hut). Too expensive for Dave to buy new, so there are two ways to get them without stealing:
+- [x] Link between the huts: radio link (v0.8.11). (Still to do: weaker in heavy rain.) It is weaker in heavy rain, so the link can get worse in storms.
+- [x] Link parts (v0.8.11: a CB set in one parked car's boot each night from night 6, or 5 coins second-hand at the Nite Stop from night 4). Original plan: two radios and an aerial each (one set for each hut). Too expensive for Dave to buy new, so there are two ways to get them without stealing:
   - Buy them from the weird guy who buys stolen goods (he also has a shop). Ties in with the stolen-goods buyer.
   - Buy second-hand from an online shop on the PC (a fallback for players who don't want the shop option). Cheaper than new, but it still costs coins and takes a day to deliver, like the boot wedge.
   - Stealing them from a car is still possible as a riskier option.
-- [ ] Installing the link: look up at the right point on each hut and click it. The prompt says "Install radio mast". The screen fades to black and comes back with the radio mast installed on the side of the hut. Do this for both huts.
-- [ ] After both radios are installed, the PC gets new software. The player uses it to connect the two PCs.
-- [ ] Setup takes a few minutes in game.
+- [x] Installing the link (v0.8.11, booth back wall and the hut): look up at the right point on each hut and click it. The prompt says "Install radio mast". The screen fades to black and comes back with the radio mast installed on the side of the hut. Do this for both huts.
+- [x] After both radios are installed, the PC gets new software. The player uses it to connect the two PCs.
+- [x] Setup takes a few minutes in game (about 2.5 minutes, and you can walk away).
 - [ ] Visibility: the main hut's PC logs each connection and file transfer, so the main player can see what the second hut is doing.
 - [ ] Second PC uses: download, browse, log, and transfer files from PC to PC between the two huts. The transfer is much faster than the internet but still slow.
 - [ ] Once connected, share the main hut's internet with the second hut. The link can be turned on and off from the main hut.

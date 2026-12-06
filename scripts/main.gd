@@ -821,6 +821,20 @@ func _apply_args() -> void:
 			print("HOST boot_open=", m.boot_open, " items=", story._boot_ids(m), " pending=", m.get_meta("pending", -1)))
 	if _args.has("journal") and story.journal:   # testing: a well-thumbed journal, opened after --journal_at seconds
 		_journal_test()
+	if _args.has("towntest"):   # testing: --towntest=train|walkers|bus
+		var tt := str(_args.towntest)
+		var c = world.lot.city
+		if tt == "train":
+			c.test_train()
+		elif tt == "walkers":
+			c.test_walkers()
+		elif tt == "bus":
+			get_tree().create_timer(float(_args.get("traffic_at", 0.0))).timeout.connect(func():
+				var b: Node3D = c._make_bus()
+				b.position = Vector3(-40.0, c.G, c.FAR_ROAD_Z + 1.8)
+				b.rotation.y = PI * 0.5
+				c.add_child(b)
+				c._cars.append({"node": b, "dir": 1.0, "speed": 9.0}))
 	if _args.has("traffictest"):   # testing: cars going past on both roads now
 		get_tree().create_timer(float(_args.get("traffic_at", 0.0))).timeout.connect(world.lot.city.test_traffic)
 	if _args.has("puddletest"):   # testing: someone splashing through the puddle in the aisle, every 0.4 s

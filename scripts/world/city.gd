@@ -41,6 +41,9 @@ func _ready() -> void:
 	_build_flats()
 	_build_roads()
 	_build_trees()
+	_build_parade()
+	_build_landmarks()
+	_build_viaduct()
 	_finish_windows()
 
 
@@ -138,6 +141,9 @@ func _build_terraces() -> void:
 		var face: float = row[1]   # +1: the front faces -z (towards the lot); -1: faces +z
 		var x: float = row[2]
 		while x < row[3]:
+			if face < 0.0 and x > PARADE_X.x - 8.0 and x < PARADE_X.y:   # the shops go here
+				x = PARADE_X.y + 6.0
+				continue
 			var n := _rng.randi_range(4, 7)          # houses in this terrace
 			var hw := 5.2
 			var w := n * hw
@@ -392,6 +398,9 @@ func _process(delta: float) -> void:
 		var on := fmod(_t + float(b[1]), 1.6) < 0.25
 		(b[0] as Node3D).visible = on
 	_traffic(delta)
+	_shops_frame(delta)
+	_train_frame(delta)
+	_walkers_frame(delta)
 
 
 # ------------------------------------------------------------------ traffic
@@ -419,6 +428,8 @@ func _traffic(delta: float) -> void:
 	for c in _cars.duplicate():
 		var n: Node3D = c.node
 		n.position.x += c.dir * c.speed * delta
+		for w in n.get_meta("wheels", []):
+			(w as Node3D).rotation.x += c.speed * delta / 0.32
 		if absf(n.position.x) > 210.0:
 			n.queue_free()
 			_cars.erase(c)
@@ -428,11 +439,13 @@ func _spawn(near: bool, at_x := NAN, dir := 0.0) -> void:
 	if dir == 0.0:
 		dir = 1.0 if _rng.randf() < 0.5 else -1.0
 	var z := (NEAR_ROAD_Z if near else FAR_ROAD_Z) + (1.8 if dir > 0 else -1.8)
-	var car := _make_car(near)
+	var h := NightClock.hours_f()
+	var bus := _rng.randf() < 0.1 and (h > 22.5 or h < 5.5)
+	var car := _make_bus() if bus else _make_car(near)
 	car.position = Vector3(-205.0 * dir if is_nan(at_x) else at_x, G, z)
 	car.rotation.y = PI * 0.5 if dir > 0 else -PI * 0.5
 	add_child(car)
-	_cars.append({"node": car, "dir": dir, "speed": _rng.randf_range(CAR_SPEED.x, CAR_SPEED.y)})
+	_cars.append({"node": car, "dir": dir, "speed": _rng.randf_range(CAR_SPEED.x, CAR_SPEED.y) * (0.75 if bus else 1.0)})
 
 
 ## A plain car shape facing +Z, with headlights and tail lights. Near-road cars get real beams
@@ -446,21 +459,40 @@ func _make_car(near: bool) -> Node3D:
 	var tyre := MK.mat(Color(0.03, 0.03, 0.03), "", 0.9)
 	var van := _rng.randf() < 0.15
 	var L := 4.6 if van else 4.2
-	var hgt := 1.9 if van else 0.75
-	MK.box(n, Vector3(1.7, hgt, L), Vector3(0, 0.3 + hgt * 0.5, 0), body)
+	var hgt := 1.9 if van else 0.62
+	var trim := MK.mat(Color(0.04, 0.04, 0.045), "", 0.7)
+	var chrome := MK.mat(Color(0.7, 0.7, 0.72), "metal", 0.3, 1.0, 0.8)
+	# Body: a lower box with a slight wedge to the bonnet, bumpers front and back.
+	MK.box(n, Vector3(1.7, hgt, L), Vector3(0, 0.33 + hgt * 0.5, 0), body)
 	if not van:
-		MK.box(n, Vector3(1.5, 0.5, 2.1), Vector3(0, 1.3, -0.2), glass)
-	for sx in [-0.8, 0.8]:
+		MK.taper(n, Vector3(1.3, 0.18, 1.66), 1.1, 0.0, Vector3(0, 0.33 + hgt + 0.0, L * 0.5 - 0.65), body, Vector3(0, 90, 0), 1.62)
+		# The cabin: a sloped glasshouse (narrower on top), with the roof painted.
+		var cab_l := 2.1 if _rng.randf() < 0.6 else 2.5
+		MK.taper(n, Vector3(cab_l, 0.52, 1.56), cab_l - 0.9, -0.12, Vector3(0, 0.33 + hgt + 0.26, -0.25), glass, Vector3(0, 90, 0), 1.3)
+		MK.box(n, Vector3(1.28, 0.04, cab_l - 0.95), Vector3(0, 0.33 + hgt + 0.53, -0.25 - 0.06), body)
+	else:
+		MK.box(n, Vector3(1.72, 0.5, 0.06), Vector3(0, 1.75, L * 0.5 - 0.02), glass)
+	for sz in [-1.0, 1.0]:
+		MK.box(n, Vector3(1.74, 0.14, 0.12), Vector3(0, 0.38, sz * (L * 0.5 + 0.04)), trim)
+	MK.box(n, Vector3(0.5, 0.12, 0.02), Vector3(0, 0.52, L * 0.5 + 0.06), MK.emissive(Color(0.95, 0.95, 0.9), 0.3, Color(0.9, 0.9, 0.85)))
+	MK.box(n, Vector3(0.5, 0.12, 0.02), Vector3(0, 0.52, -L * 0.5 - 0.06), MK.emissive(Color(0.95, 0.8, 0.2), 0.3, Color(0.95, 0.8, 0.2)))
+	# Wheels that turn (a hubcap so you can see them go round).
+	var wheels := []
+	for sx in [-0.82, 0.82]:
 		for sz in [-1.3, 1.3]:
-			MK.cyl(n, 0.32, 0.32, 0.2, Vector3(sx, 0.32, sz), tyre, 8, Vector3(0, 0, 90))
+			var wh := Node3D.new()
+			wh.position = Vector3(sx, 0.32, sz * (L / 4.2))
+			n.add_child(wh)
+			MK.cyl(wh, 0.32, 0.32, 0.2, Vector3.ZERO, tyre, 10, Vector3(0, 0, 90))
+			MK.box(wh, Vector3(0.21, 0.3, 0.06), Vector3(0, 0, 0), chrome)
+			wheels.append(wh)
+	n.set_meta("wheels", wheels)
 	var head := MK.emissive(Color(1.0, 0.95, 0.8), 8.0)
 	var tail := MK.emissive(Color(1.0, 0.08, 0.04), 5.0)
 	for sx in [-0.6, 0.6]:
 		MK.box(n, Vector3(0.32, 0.16, 0.05), Vector3(sx, 0.72, L * 0.5 + 0.01), head)
 		MK.box(n, Vector3(0.3, 0.14, 0.05), Vector3(sx, 0.75, -L * 0.5 - 0.01), tail)
-	for c in n.get_children():
-		if c is GeometryInstance3D:
-			(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_no_shadows(n)
 	if near:
 		var beam := SpotLight3D.new()
 		beam.position = Vector3(0, 0.75, L * 0.5 + 0.2)
@@ -492,3 +524,396 @@ func _make_car(near: bool) -> Node3D:
 			snd.autoplay = true
 			n.add_child(snd)
 	return n
+
+
+
+func _no_shadows(n: Node) -> void:
+	for c in n.get_children():
+		if c is GeometryInstance3D:
+			(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_no_shadows(c)
+
+
+## A night bus: a red double-decker, lit inside on both decks, its route on the front.
+func _make_bus() -> Node3D:
+	var n := Node3D.new()
+	n.name = "NightBus"
+	var red := MK.mat(Color(0.62, 0.06, 0.05), "", 0.4, 1.0, 0.3)
+	var cream := MK.mat(Color(0.85, 0.8, 0.65), "", 0.6)
+	var tyre := MK.mat(Color(0.03, 0.03, 0.03), "", 0.9)
+	var lit := MK.emissive(Color(1.0, 0.92, 0.72), 2.2, Color(0.9, 0.85, 0.7))
+	var L := 9.6
+	MK.box(n, Vector3(2.45, 4.0, L), Vector3(0, 2.35, 0), red)
+	MK.box(n, Vector3(2.47, 0.2, L + 0.02), Vector3(0, 2.45, 0), cream)          # the band between the decks
+	for deck in [1.75, 3.45]:                                                    # windows, both sides, lit
+		for sx in [-1.24, 1.24]:
+			MK.box(n, Vector3(0.02, 0.85, L - 1.4), Vector3(sx, deck, -0.2), lit)
+	MK.box(n, Vector3(2.0, 0.85, 0.02), Vector3(0, 3.45, L * 0.5 + 0.01), lit)   # upstairs front
+	MK.box(n, Vector3(1.4, 1.1, 0.02), Vector3(-0.4, 1.75, L * 0.5 + 0.01), MK.mat(Color(0.05, 0.06, 0.08), "", 0.1))
+	var head := MK.emissive(Color(1.0, 0.95, 0.8), 8.0)
+	var tail := MK.emissive(Color(1.0, 0.08, 0.04), 5.0)
+	for sx in [-0.95, 0.95]:
+		MK.box(n, Vector3(0.28, 0.2, 0.05), Vector3(sx, 0.8, L * 0.5 + 0.02), head)
+		MK.box(n, Vector3(0.22, 0.3, 0.05), Vector3(sx, 0.9, -L * 0.5 - 0.02), tail)
+	var blind := Label3D.new()
+	blind.text = "N29  TOWN CENTRE"
+	blind.font_size = 48
+	blind.pixel_size = 0.008
+	blind.modulate = Color(1.0, 0.75, 0.2)
+	blind.shaded = false
+	blind.position = Vector3(0, 4.05, L * 0.5 + 0.03)
+	n.add_child(blind)
+	var wheels := []
+	for sx in [-1.1, 1.1]:
+		for sz in [-3.3, 3.0]:
+			var wh := Node3D.new()
+			wh.position = Vector3(sx, 0.5, sz)
+			n.add_child(wh)
+			MK.cyl(wh, 0.5, 0.5, 0.3, Vector3.ZERO, tyre, 10, Vector3(0, 0, 90))
+			MK.box(wh, Vector3(0.31, 0.45, 0.08), Vector3.ZERO, MK.mat(Color(0.6, 0.6, 0.6), "metal", 0.4, 1.0, 0.6))
+			wheels.append(wh)
+	n.set_meta("wheels", wheels)
+	_no_shadows(n)
+	var glow := OmniLight3D.new()   # light spilling out of the windows onto the road
+	glow.position = Vector3(0, 2.0, 0)
+	glow.light_color = Color(1.0, 0.9, 0.7)
+	glow.light_energy = 0.8
+	glow.omni_range = 7.0
+	n.add_child(glow)
+	return n
+
+
+# ------------------------------------------------------------------ the shops across the far road
+const PARADE_X := Vector2(-34.0, 30.0)
+## name, sign colour, window light, open until (hour, 24h+; 0 = shut all night)
+const SHOPS := [
+	["FRYER TUCK'S", Color(1.0, 0.85, 0.3), Color(1.0, 0.92, 0.7), 25.0],
+	["VIDEO CITY", Color(0.3, 0.6, 1.0), Color(0.75, 0.85, 1.0), 24.5],
+	["BOOKMAKERS", Color(0.2, 0.8, 0.3), Color(0, 0, 0), 0.0],
+	["LAUNDERETTE", Color(0.9, 0.95, 1.0), Color(0.85, 0.95, 1.0), 31.0],
+	["TAJ MAHAL", Color(1.0, 0.35, 0.6), Color(1.0, 0.7, 0.5), 25.5],
+	["OFF LICENCE", Color(1.0, 0.25, 0.2), Color(1.0, 0.85, 0.6), 27.0],
+	["DOREEN'S", Color(0.9, 0.7, 0.9), Color(0, 0, 0), 0.0],
+	["NEWS  &  FOOD", Color(1.0, 0.95, 0.5), Color(1.0, 0.95, 0.85), 30.0],
+]
+var _shops: Array = []        ## {win: material, sign: Label3D, until, light, flick}
+var _shop_t := 0.0
+
+
+func _build_parade() -> void:
+	var brick := MK.mat(Color(0.33, 0.24, 0.2), "brick", 0.9, 2.0)
+	var fascia := MK.mat(Color(0.06, 0.06, 0.07), "", 0.5)
+	var shutter := MK.mat(Color(0.42, 0.43, 0.45), "metal", 0.6, 3.0, 0.4)
+	var front_z := FAR_ROAD_Z - 12.0          # facing the road (and the lot), +z
+	var w := (PARADE_X.y - PARADE_X.x) / SHOPS.size()
+	var h := 7.0
+	_box(Vector3(PARADE_X.y - PARADE_X.x, h, 10.0), Vector3((PARADE_X.x + PARADE_X.y) * 0.5, G + h * 0.5, front_z - 5.0), brick)
+	_box(Vector3(PARADE_X.y - PARADE_X.x + 0.4, 0.5, 0.5), Vector3((PARADE_X.x + PARADE_X.y) * 0.5, G + h + 0.2, front_z - 0.1), brick)
+	_plane(Vector2(PARADE_X.y - PARADE_X.x + 6.0, 5.0), Vector3((PARADE_X.x + PARADE_X.y) * 0.5, G - 0.008, front_z + 2.5), MK.mat(Color(0.3, 0.3, 0.3), "concrete", 0.7, 6.0))
+	# Street lamps along the parade's pavement light up the shop fronts and the flats above.
+	for k in 4:
+		var lx := PARADE_X.x + (PARADE_X.y - PARADE_X.x) * (k + 0.5) / 4.0
+		var wash := OmniLight3D.new()
+		wash.position = Vector3(lx, G + 5.2, front_z + 3.5)
+		wash.light_color = Color(1.0, 0.62, 0.3)
+		wash.light_energy = 1.1
+		wash.omni_range = 14.0
+		wash.omni_attenuation = 1.4
+		add_child(wash)
+		_box(Vector3(0.12, 5.4, 0.12), Vector3(lx, G + 2.7, front_z + 4.2), fascia)
+		_box(Vector3(0.5, 0.12, 0.25), Vector3(lx, G + 5.35, front_z + 3.8), fascia)
+		var bulb := MK.emissive(Color(1.0, 0.65, 0.3), 3.0, Color(1.0, 0.6, 0.3))
+		_box(Vector3(0.35, 0.06, 0.18), Vector3(lx, G + 5.27, front_z + 3.75), bulb)
+	for i in SHOPS.size():
+		var sh: Array = SHOPS[i]
+		var cx := PARADE_X.x + w * (i + 0.5)
+		# The fascia board and its sign.
+		_box(Vector3(w - 0.3, 0.8, 0.25), Vector3(cx, G + 3.4, front_z + 0.12), fascia)
+		var sign := Label3D.new()
+		sign.text = sh[0]
+		sign.font_size = 72
+		sign.pixel_size = 0.0105
+		sign.outline_size = 0
+		sign.modulate = sh[1] * (1.6 if float(sh[3]) > 0.0 else 0.35)
+		sign.shaded = false
+		sign.position = Vector3(cx, G + 3.42, front_z + 0.26)
+		add_child(sign)
+		# The window: lit and open, or a roller shutter down.
+		var win_mat := MK.emissive(sh[2], 0.75, sh[2] * 0.45)
+		var open_m: bool = float(sh[3]) > 0.0
+		var ww := w - 1.8
+		var wx0 := cx - 0.5
+		_box(Vector3(ww, 2.3, 0.05), Vector3(wx0, G + 1.65, front_z + 0.03), win_mat if open_m else shutter)
+		_box(Vector3(1.0, 2.3, 0.05), Vector3(cx + w * 0.5 - 0.9, G + 1.65, front_z + 0.03), win_mat if open_m else shutter)
+		if open_m:
+			# Frames, a transom bar, a counter and shelves seen against the light inside.
+			for fx in [-ww * 0.5, -ww * 0.17, ww * 0.17, ww * 0.5]:
+				_box(Vector3(0.07, 2.3, 0.04), Vector3(wx0 + fx, G + 1.65, front_z + 0.07), fascia)
+			_box(Vector3(ww, 0.07, 0.04), Vector3(wx0, G + 2.25, front_z + 0.07), fascia)
+			_box(Vector3(ww, 0.5, 0.03), Vector3(wx0, G + 0.75, front_z + 0.06), fascia)
+			var shelf := MK.mat(Color(0.05, 0.05, 0.05), "", 0.8)
+			for k in 3:
+				var bx := wx0 - ww * 0.33 + ww * 0.33 * k
+				_box(Vector3(ww * 0.22, 0.05, 0.02), Vector3(bx, G + 1.45 + 0.35 * (k % 2), front_z + 0.055), shelf)
+				_box(Vector3(0.12 + 0.05 * k, 0.22, 0.02), Vector3(bx - 0.15, G + 1.6 + 0.35 * (k % 2), front_z + 0.055), shelf)
+			# Door frame and its handle.
+			_box(Vector3(0.07, 2.3, 0.04), Vector3(cx + w * 0.5 - 1.4, G + 1.65, front_z + 0.07), fascia)
+			_box(Vector3(0.07, 2.3, 0.04), Vector3(cx + w * 0.5 - 0.4, G + 1.65, front_z + 0.07), fascia)
+			_box(Vector3(0.04, 0.3, 0.04), Vector3(cx + w * 0.5 - 1.25, G + 1.4, front_z + 0.09), fascia)
+		# A striped awning over every other shop.
+		if i % 3 == 1:
+			var aw := MK.mat(sh[1] * 0.45, "", 0.9)
+			var a := _box(Vector3(w - 0.4, 0.06, 1.3), Vector3(cx, G + 2.95, front_z + 0.65), aw)
+			a.rotation.x = deg_to_rad(18.0)
+		var light: OmniLight3D = null
+		if open_m and i % 2 == 0:   # light spilling on the pavement (a few, so it stays cheap)
+			light = OmniLight3D.new()
+			light.position = Vector3(cx, G + 1.6, front_z + 1.6)
+			light.light_color = sh[2]
+			light.light_energy = 1.4
+			light.omni_range = 7.0
+			add_child(light)
+		# Flats above: two windows each (part of the town's windows, going on and off).
+		for wx in [-w * 0.25, w * 0.25]:
+			_pending.append([Transform3D(Basis(Vector3(1.4, 0, 0), Vector3(0, 1.3, 0), Vector3(0, 0, 1)), Vector3(cx + wx, G + 5.4, front_z + 0.06)), _window_colour()])
+		_shops.append({"win": win_mat, "sign": sign, "until": float(sh[3]), "light": light, "col": sh[1] * 1.6, "flick": i == 5})
+
+
+## Shops shut through the night (the window goes dark, the sign goes off). One neon sign stutters.
+func _shops_frame(delta: float) -> void:
+	_shop_t -= delta
+	var h := NightClock.hours_f()
+	if h < 12.0:
+		h += 24.0
+	for s in _shops:
+		var open_now: bool = float(s.until) > 0.0 and h < float(s.until)
+		if s.flick and open_now:
+			var bad := fmod(_t * 3.7, 5.0) < 0.35 and sin(_t * 41.0) > 0.0
+			(s.sign as Label3D).modulate = s.col * (0.25 if bad else 1.0)
+		if _shop_t > 0.0:
+			continue
+		if float(s.until) > 0.0:
+			(s.win as StandardMaterial3D).emission_energy_multiplier = 0.75 if open_now else 0.0
+			(s.win as StandardMaterial3D).albedo_color = Color.BLACK if open_now else Color(0.08, 0.08, 0.09)
+			(s.sign as Label3D).visible = open_now
+			if s.light:
+				(s.light as OmniLight3D).visible = open_now
+	if _shop_t <= 0.0:
+		_shop_t = 2.0
+
+
+# ------------------------------------------------------------------ landmarks on the skyline
+func _build_landmarks() -> void:
+	# The glow of the town on the low cloud, behind the towers.
+	var glow := load("res://shaders/glow_sprite.gdshader")
+	for gx in [-120.0, 0.0, 120.0]:
+		var hm := ShaderMaterial.new()
+		hm.shader = glow
+		hm.set_shader_parameter("color", Color(1.0, 0.5, 0.22))
+		hm.set_shader_parameter("intensity", 0.22)
+		var q := MK.quad(self, Vector2(260, 90), Vector3(gx, G + 20.0, -300.0), hm)
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# A tower crane on a building site, with a red light at the tip of its jib.
+	var steel := MK.mat(Color(0.5, 0.42, 0.12), "", 0.7)
+	var cx := 70.0
+	var cz := -210.0
+	_box(Vector3(2.0, 72.0, 2.0), Vector3(cx, G + 36.0, cz), steel)
+	var jib := _box(Vector3(58.0, 1.6, 1.6), Vector3(cx - 12.0, G + 72.5, cz), steel)
+	jib.rotation_degrees.y = 18.0
+	_box(Vector3(4.0, 3.0, 3.0), Vector3(cx + 2.0, G + 70.0, cz), MK.mat(Color(0.25, 0.25, 0.27), "", 0.7))
+	var tip := Vector3(cx - 12.0, G + 73.6, cz) + Vector3(-29.0, 0, 0).rotated(Vector3.UP, deg_to_rad(18.0))
+	var bl := MK.sphere(self, 0.7, tip, MK.emissive(Color(1.0, 0.1, 0.05), 6.0), 6, 4)
+	bl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_blinkers.append([bl, 0.7])
+	var top := MK.sphere(self, 0.7, Vector3(cx, G + 75.0, cz), MK.emissive(Color(1.0, 0.1, 0.05), 6.0), 6, 4)
+	top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_blinkers.append([top, 1.1])
+	# A church spire, floodlit, off to the left.
+	var stone := MK.mat(Color(0.55, 0.5, 0.42), "concrete", 0.9, 2.0)
+	var sx := -95.0
+	var sz := -175.0
+	_box(Vector3(7.0, 24.0, 7.0), Vector3(sx, G + 12.0, sz), stone)
+	var sp := MK.taper(self, Vector3(7.0, 22.0, 7.0), 0.3, 0.0, Vector3(sx, G + 35.0, sz), stone, Vector3.ZERO, 0.3)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fl := SpotLight3D.new()
+	fl.position = Vector3(sx, G + 1.0, sz + 14.0)
+	fl.rotation_degrees = Vector3(62, 0, 0)
+	fl.light_color = Color(1.0, 0.85, 0.6)
+	fl.light_energy = 9.0
+	fl.spot_range = 60.0
+	fl.spot_angle = 20.0
+	add_child(fl)
+	var clock := MK.cyl(self, 1.4, 1.4, 0.2, Vector3(sx, G + 19.0, sz + 3.6), MK.emissive(Color(1.0, 0.95, 0.8), 1.5), 16, Vector3(90, 0, 0))
+	clock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# ------------------------------------------------------------------ the railway
+const VIADUCT_Z := -150.0
+const VIADUCT_H := 16.0
+var _train: Node3D
+var _train_x := 0.0
+var _train_dir := 1.0
+var _train_wait := 25.0
+
+
+func _build_viaduct() -> void:
+	var brick := MK.mat(Color(0.3, 0.2, 0.16), "brick", 0.9, 4.0)
+	_box(Vector3(560.0, 1.6, 7.0), Vector3(0, G + VIADUCT_H - 0.8, VIADUCT_Z), brick)
+	var x := -276.0
+	while x < 280.0:   # the piers (the arches between them are the gaps)
+		_box(Vector3(3.0, VIADUCT_H - 1.6, 7.0), Vector3(x, G + (VIADUCT_H - 1.6) * 0.5, VIADUCT_Z), brick)
+		x += 16.0
+	_box(Vector3(560.0, 0.8, 0.3), Vector3(0, G + VIADUCT_H + 0.4, VIADUCT_Z + 3.4), brick)
+
+
+func _make_train() -> Node3D:
+	var n := Node3D.new()
+	n.name = "Train"
+	var body := MK.mat(Color(0.2, 0.22, 0.28), "", 0.5, 1.0, 0.3)
+	var stripe := MK.mat(Color(0.85, 0.75, 0.2), "", 0.6)
+	var lit := MK.emissive(Color(1.0, 0.95, 0.85), 2.4, Color(0.9, 0.9, 0.85))
+	for i in 5:
+		var z := -i * 20.5
+		MK.box(n, Vector3(2.8, 3.4, 20.0), Vector3(0, 2.0, z), body)
+		MK.box(n, Vector3(2.84, 0.3, 20.0), Vector3(0, 0.6, z), stripe)
+		for sx in [-1.42, 1.42]:
+			MK.box(n, Vector3(0.02, 0.8, 17.0), Vector3(sx, 2.4, z), lit)
+	MK.box(n, Vector3(2.0, 0.6, 0.04), Vector3(0, 1.4, 10.02), MK.emissive(Color(1.0, 0.95, 0.8), 9.0))   # headlights
+	MK.box(n, Vector3(2.0, 0.4, 0.04), Vector3(0, 1.2, -4 * 20.5 - 10.02), MK.emissive(Color(1.0, 0.1, 0.05), 5.0))
+	_no_shadows(n)
+	var snd := AudioStreamPlayer3D.new()
+	snd.name = "Rumble"
+	snd.stream = load("res://assets/audio/train_pass.ogg")
+	snd.volume_db = 4.0
+	snd.unit_size = 40.0
+	snd.max_distance = 400.0
+	snd.position = Vector3(0, 2, -40)
+	snd.bus = "Outside" if AudioServer.get_bus_index("Outside") >= 0 else "Master"
+	n.add_child(snd)
+	return n
+
+
+## Late trains across the viaduct, now and then (none in the dead of night).
+func _train_frame(delta: float) -> void:
+	if _train == null:
+		_train_wait -= delta
+		var h := NightClock.hours_f()
+		if _train_wait <= 0.0 and not (h > 1.5 and h < 5.0):
+			_train = _make_train()
+			_train_dir = 1.0 if _rng.randf() < 0.5 else -1.0
+			_train_x = -300.0 * _train_dir
+			_train.position = Vector3(_train_x, G + VIADUCT_H, VIADUCT_Z + (1.6 if _train_dir > 0 else -1.6))
+			_train.rotation.y = PI * 0.5 if _train_dir > 0 else -PI * 0.5
+			add_child(_train)
+			(_train.get_node("Rumble") as AudioStreamPlayer3D).play()
+		elif _train_wait <= 0.0:
+			_train_wait = 60.0
+		return
+	_train_x += _train_dir * 24.0 * delta
+	_train.position.x = _train_x
+	if absf(_train_x) > 400.0:
+		_train.queue_free()
+		_train = null
+		_train_wait = _rng.randf_range(160.0, 320.0)
+
+
+func test_train() -> void:
+	_train_wait = 0.0
+
+
+# ------------------------------------------------------------------ people on the pavements
+## Now and then someone walks along a pavement: home from the pub (not quite straight), out with
+## the dog, or under an umbrella. Fewer as the night goes on.
+const PersonModel := preload("res://scripts/world/person_model.gd")
+const Gait := preload("res://scripts/world/gait.gd")
+var _walkers: Array = []          ## {node, dir, speed, phase, kind, dog, wob}
+var _walker_t := 4.0
+
+
+func _walkers_frame(delta: float) -> void:
+	_walker_t -= delta
+	if _walker_t <= 0.0:
+		var h := NightClock.hours_f()
+		var late := h > 2.0 and h < 5.5
+		_walker_t = _rng.randf_range(25.0, 60.0) * (2.5 if late else 1.0)
+		if _walkers.size() < 4:
+			_spawn_walker()
+	for w in _walkers.duplicate():
+		var n: Node3D = w.node
+		var sp: float = w.speed
+		if w.kind == "drunk":   # stops now and then, sways, drifts across the pavement
+			w.wob += delta
+			if fmod(w.wob, 9.0) > 7.6:
+				sp = 0.0
+			var drift := sin(w.wob * 0.9) * 0.6
+			n.position.z = float(w.z) + drift
+			n.rotation.z = sin(w.wob * 1.7) * 0.06
+		n.position.x += w.dir * sp * delta
+		var body: Node3D = n.get_node("Body")
+		if sp > 0.0:
+			w.phase += delta * sp / 0.72 * PI
+			body.position.y = Gait.walk(body, w.phase, 1.0)
+		else:
+			Gait.stand(body)
+		if w.dog:
+			var d: Node3D = w.dog
+			d.position = Vector3(0.6, 0, 0.9 + sin(w.phase * 0.5) * 0.15)
+			for i in 4:
+				(d.get_child(i) as Node3D).rotation.x = sin(w.phase * 2.0 + (PI if i % 2 == 0 else 0.0)) * 0.6
+		if absf(n.position.x) > 130.0:
+			n.queue_free()
+			_walkers.erase(w)
+
+
+func _spawn_walker() -> void:
+	var near := _rng.randf() < 0.5
+	var dir := 1.0 if _rng.randf() < 0.5 else -1.0
+	# The pavements: the far side of the near road, and in front of the shops on the far road.
+	var z := NEAR_ROAD_Z + 5.4 if near else FAR_ROAD_Z - 9.5
+	var k := _rng.randf()
+	var kind := "drunk" if k < 0.3 else ("dog" if k < 0.6 else "plain")
+	var coats := [Color(0.2, 0.2, 0.22), Color(0.35, 0.25, 0.15), Color(0.15, 0.2, 0.32), Color(0.4, 0.12, 0.1), Color(0.3, 0.32, 0.25)]
+	var spec := {"coat": ["jacket", "mid", "long"][_rng.randi_range(0, 2)], "top": coats[_rng.randi_range(0, coats.size() - 1)],
+		"trousers": Color(0.12, 0.13, 0.16), "skin": [Color(0.9, 0.72, 0.6), Color(0.55, 0.38, 0.27), Color(0.36, 0.24, 0.16), Color(0.85, 0.66, 0.52)][_rng.randi_range(0, 3)],
+		"hair": Color(0.1, 0.08, 0.06), "hair_style": ["cap", "beanie", "short", "long"][_rng.randi_range(0, 3)],
+		"cap": Color(0.15, 0.15, 0.17), "beanie": Color(0.4, 0.1, 0.1)}
+	var n := Node3D.new()
+	n.name = "Walker"
+	var body := PersonModel.build(spec, "classic" if kind == "plain" and _rng.randf() < 0.6 else "")
+	body.name = "Body"
+	n.add_child(body)
+	n.position = Vector3(-128.0 * dir, G, z)
+	n.rotation.y = PI * 0.5 if dir > 0 else -PI * 0.5
+	add_child(n)
+	if body.has_meta("umbrella"):
+		PersonModel.open_umbrella(body)
+	var dog: Node3D = null
+	if kind == "dog":
+		dog = _make_dog()
+		n.add_child(dog)
+	_no_shadows(n)
+	_walkers.append({"node": n, "dir": dir, "speed": 0.9 if kind == "drunk" else _rng.randf_range(1.2, 1.5), "phase": 0.0,
+		"kind": kind, "dog": dog, "wob": _rng.randf() * 5.0, "z": z})
+
+
+## A scruffy little dog on a lead (four legs that trot, a tail up).
+func _make_dog() -> Node3D:
+	var d := Node3D.new()
+	var fur := MK.mat([Color(0.5, 0.35, 0.2), Color(0.15, 0.13, 0.12), Color(0.8, 0.78, 0.72)][_rng.randi_range(0, 2)], "", 0.95)
+	for i in 4:
+		var leg := Node3D.new()
+		leg.position = Vector3(-0.08 if i % 2 == 0 else 0.08, 0.26, 0.17 if i < 2 else -0.17)
+		d.add_child(leg)
+		MK.box(leg, Vector3(0.05, 0.26, 0.05), Vector3(0, -0.13, 0), fur)
+	MK.box(d, Vector3(0.2, 0.18, 0.5), Vector3(0, 0.33, 0), fur)
+	MK.box(d, Vector3(0.16, 0.16, 0.2), Vector3(0, 0.46, 0.3), fur)
+	MK.box(d, Vector3(0.08, 0.07, 0.1), Vector3(0, 0.42, 0.43), fur)
+	MK.box(d, Vector3(0.04, 0.2, 0.04), Vector3(0, 0.48, -0.27), fur, Vector3(-30, 0, 0))
+	MK.box(d, Vector3(0.012, 0.012, 0.7), Vector3(-0.25, 0.65, 0.0), MK.mat(Color(0.6, 0.1, 0.1), "", 0.6), Vector3(-35, -30, 0))   # the lead
+	return d
+
+
+func test_walkers() -> void:
+	for i in 3:
+		_spawn_walker()
+		(_walkers[-1].node as Node3D).position.x = -12.0 + i * 9.0
