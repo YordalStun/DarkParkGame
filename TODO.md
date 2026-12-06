@@ -172,6 +172,18 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [ ] Multiplayer quota: 4 coins a day shared across the guards, getting harder every 3 days. If the team misses it, the whole team loses.
 - [x] NPC knowledge: the player learns about NPCs (e.g. who has a guitar in their boot) so they can target items instead of stealing from everyone. (Night three: Tom's guitar, Dr Marsh's camera bag; notes go in the notepad. More people to come.)
 
+## Journal (J) — see docs/design/journal.md
+
+- [ ] Press J to open the journal: the character brings the book up, flicks a few pages, then lands on the Objectives double page. Closing it has a book-closing animation.
+- [ ] Tabs down the left: Objectives (first), Visitors, Guards, Mechanics.
+- [ ] Objectives: story-linked hints that get easier if the player isn't progressing. Mark a mission as main to pin it in the top-right box.
+- [ ] Visitors: an entry per visitor, filled in as they're learned about. Shows if the player has taken or stolen from their car.
+- [ ] Guards: information about the guards.
+- [ ] Mechanics: explains mechanics as they unlock.
+- [ ] Co-op: the journal is shared. Pinning a mission pins it for everyone. Nobody can add notes to the journal (notes go in the notepad).
+- [ ] Co-op: other players see the character holding the book and flicking pages.
+- [ ] The journal lives in the pocket: it takes no space and can be opened any time.
+
 ## Co-op: second hut (multiplayer only)
 
 - [ ] Build a second hut for co-op only. It is super basic and has to be broken into. The only thing inside is a second PC.
