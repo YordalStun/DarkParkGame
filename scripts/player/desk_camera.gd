@@ -21,6 +21,7 @@ var _wyaw := PI
 var _wpitch := 0.0
 var _bob := 0.0
 var _walk_amt := 0.0
+var _sway_off := Vector2.ZERO   ## sideways head sway applied last frame (visual only)
 var _step_acc := 0.0
 signal footstep
 ## Out in the car park (night three on): only `outdoor` things can be used, and `free_fn` (if set)
@@ -209,11 +210,13 @@ func stand_up(at := Vector2(0.42, 0.42)) -> void:
 	tw.tween_property(self, "fov", 70.0, 1.8)
 	await tw.finished
 	state = State.WALK
+	_sway_off = Vector2.ZERO
 
 
 ## Co-op: start the night on your feet at a spot in the booth (the chair is someone else's).
 func start_standing(at: Vector2, yaw := 0.0) -> void:
 	state = State.WALK
+	_sway_off = Vector2.ZERO
 	_wyaw = yaw
 	_wpitch = deg_to_rad(-8.0)
 	fov = 70.0
@@ -251,6 +254,7 @@ func walk_to(p: Vector3, yaw: float, seconds: float) -> void:
 	tw.tween_property(self, "global_transform", Transform3D(Basis.from_euler(Vector3(0, yaw, 0)), p), seconds)
 	await tw.finished
 	state = State.WALK
+	_sway_off = Vector2.ZERO
 
 
 ## Mouse movement while standing (relative pixels).
@@ -272,7 +276,8 @@ func _update_walk(delta: float) -> void:
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
 		dir.x += 1.0
 	dir += auto_walk
-	var p := Vector2(position.x, position.z)
+	# Take off last frame's sway so it never adds up or carries us through walls.
+	var p := Vector2(position.x, position.z) - _sway_off
 	var moving := dir != Vector2.ZERO and not blocked
 	if moving:
 		dir = dir.normalized().rotated(-_wyaw)
@@ -297,7 +302,8 @@ func _update_walk(delta: float) -> void:
 	var bob_y := (absf(sin(_bob)) - 0.6) * 0.034 * _walk_amt * sk
 	var side := cos(_bob) * 0.014 * _walk_amt * sk
 	var right := Vector2(cos(_wyaw), -sin(_wyaw))
-	position = Vector3(p.x + right.x * side, floor_y + EYE + bob_y + sin(_t * 1.1) * 0.003 * sk, p.y + right.y * side)
+	_sway_off = right * side
+	position = Vector3(p.x + _sway_off.x, floor_y + EYE + bob_y + sin(_t * 1.1) * 0.003 * sk, p.y + _sway_off.y)
 	rotation = Vector3(_wpitch + absf(sin(_bob)) * 0.004 * _walk_amt * sk, _wyaw, cos(_bob) * 0.006 * _walk_amt * sk)
 
 
@@ -375,6 +381,7 @@ func unzoom() -> void:
 		tw0.tween_property(self, "fov", 70.0, 0.7)
 		tw0.chain().tween_callback(func():
 			state = State.WALK
+			_sway_off = Vector2.ZERO
 			zoom_changed.emit(false)
 			focus_changed.emit(null))
 		return

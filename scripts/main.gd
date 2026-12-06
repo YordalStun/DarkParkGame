@@ -221,6 +221,17 @@ func _ready() -> void:
 	if _args.has("newsletter"):   # testing: night three's staff newsletter, open on screen
 		world.props.show_newsletter()
 		story._read_newsletter()
+	if _args.has("walktest"):   # testing: get up and walk into the walls; print where we end up
+		await story.roam.get_up()
+		var cam = world.camera
+		await get_tree().create_timer(float(_args.get("walk_wait", 0.0))).timeout
+		print("WALKTEST start ", cam.position)
+		for d in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
+			cam.auto_walk = d
+			for k in 4:
+				await get_tree().create_timer(0.5).timeout
+				print("WALKTEST ", d, " ", cam.position)
+		cam.auto_walk = Vector2.ZERO
 	if _args.has("walker"):
 		story.debug_walker(int(_args.walker) if str(_args.walker) != "true" else 0)
 	if _args.has("cctv"):
