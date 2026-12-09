@@ -42,10 +42,15 @@ var _loading: CanvasLayer
 var _hires := false          ## render at higher resolution while using the desktop so its text is legible
 var _desk_drag := false
 var _desk_last := Vector2.ZERO
+var bot_pointer = null       ## the test agent's pointer (-1..1), used instead of the real mouse (scripts/bot/bot_link.gd)
 
 
 func _ready() -> void:
 	_parse_args()
+	if _args.has("botlink"):   # the test agent (darkpark-testbot) watches and drives this copy
+		var link = load("res://scripts/bot/bot_link.gd").new()
+		add_child(link)
+		link.setup(self, _args)
 	if _args.has("hackstep") or _args.has("medicare"):   # testing: pretend MediCare Remote is installed
 		SaveGame.ensure_slot()
 		SaveGame.add_upgrade("medicare")
@@ -432,6 +437,8 @@ func _process(_delta: float) -> void:
 	var size := Vector2(win.size)
 	if world.camera.state == world.camera.State.WALK:
 		world.camera.set_pointer(Vector2.ZERO)   # standing: you use what's in the middle of the view
+	elif bot_pointer != null:
+		world.camera.set_pointer(bot_pointer)
 	elif _args.has("pointer"):
 		world.camera.set_pointer(_args.pointer)
 	elif size.x > 0.0:

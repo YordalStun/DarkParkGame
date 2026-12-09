@@ -163,6 +163,17 @@ Other testing flags (add after `--`): `--carstyle=sports` (a car with its driver
 `--desktop=remote --hackstep=dial|login|wrong|files|done --night=3` (the hospital connect tool),
 `--desktop=notepad --path=C:\DOWNLOADS\VISITORS.DAT`, `--time=6.5`, `--weather=storm`, `--cam=x,y,z,yaw,pitch`.
 
+### The testbot (long sessions, live view, AI player)
+
+The [darkpark-testbot](https://github.com/YordalStun/darkpark-testbot) program runs builds for hours or days, shows
+them live in a web page, lets you take over when a bot is stuck, lets a local AI play, tests co-op and
+benchmarks, and writes a report with a timelapse. It drives the game through `scripts/bot/bot_link.gd`, which only
+exists when the game is started with `--botlink=PORT` (the testbot does that); normal players never have it.
+The link sends the game's state, log lines (Godot 4.5's `Logger`), perf and JPEG frames to the testbot, and takes
+raw input (takeover) and player-like actions (point at a thing and click it, walk up to it, pick an option, press a
+key, click the PC screen) back. With the link, `--autoplay` reports `STUCK` to the testbot instead of quitting, so a
+person can take over and hand back.
+
 ## Building the game
 
 ```bash
