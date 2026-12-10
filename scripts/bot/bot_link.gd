@@ -763,8 +763,11 @@ func _signature() -> String:
 	var cam = _cam()
 	var hud = _hud()
 	var story = _story()
-	return "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [cam.state, cam.focus, hud.money, hud._objectives.size(),
-		hud._choice_open, _subtitle().left(40), str(story._phone_answered) + str(story._phone_ringing) + str(main.world.props.radio_player.is_on), main.inspect.is_open, _pc_state().get("windows", []).size()]
+	var jr = story.get("journal_ui")
+	var journal_open: bool = jr != null and bool(jr.is_open)
+	return "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [cam.state, cam.focus, hud.money, hud._objectives.size(),
+		hud._choice_open, _subtitle().left(40), str(story._phone_answered) + str(story._phone_ringing) + str(main.world.props.radio_player.is_on), main.inspect.is_open, _pc_state().get("windows", []).size(),
+		journal_open, cam.blocked]
 
 
 ## Wait in game time, but never longer than a few real seconds (or forever at speed 0).
