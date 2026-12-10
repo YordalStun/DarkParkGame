@@ -260,7 +260,7 @@ func state() -> Dictionary:
 	d.phone_ringing = story._phone_ringing and not story._phone_answered
 	var car = story.current
 	d.car_at_window = car.state if car != null and is_instance_valid(car) else ""
-	d.inspect = {"open": main.inspect.is_open, "mode": str(main.inspect.mode)}
+	d.inspect = {"open": main.inspect.is_open, "mode": str(main.inspect.mode), "text": _inspect_text()}
 	var states := ["seated", "moving", "zoomed", "walking"]
 	d.view = states[cam.state] if cam.state < states.size() else str(cam.state)
 	d.focus = cam.focus.prompt if cam.focus != null else ""
@@ -310,6 +310,36 @@ func _subtitle() -> String:
 	if hud == null or hud.get("_sub_box") == null or not hud._sub_box.visible:
 		return ""
 	return _plain(str(hud._sub.text)).replace("click to continue", "").strip_edges()
+
+
+## The ID card, tonight's list and the number plate are painted, not labels: write out what they show.
+func _inspect_text() -> Array:
+	var ins = main.inspect
+	var out: Array = []
+	if ins == null or not ins.is_open:
+		return out
+	if ins._plate != null and ins._plate.visible:
+		var reg: String = ins._id_car if str(ins.mode) == "id" else ins._reg
+		if reg != "":
+			out.append("NUMBER PLATE of the car: " + reg)
+	if ins._card != null and ins._card.visible:
+		var p: Dictionary = ins._person
+		var looks: Array = [("long" if p.get("hair_style", "short") == "long" else "short") + " hair"]
+		if p.get("glasses", false):
+			looks.append("glasses")
+		if p.get("moustache", false):
+			looks.append("moustache")
+		out.append("ID CARD: %s, STAFF IDENTITY CARD\n  NAME: %s\n  POSITION: %s\n  DEPARTMENT: %s\n  STAFF No.: %s\n  EXPIRES: %s\n  Photo: %s%s" % [
+			p.get("org", "ASHFORD GENERAL HOSPITAL"), p.get("name", ""), p.get("role", ""), p.get("dept", ""),
+			p.get("staff_no", ""), p.get("expires", ""), ", ".join(looks),
+			"\n  The card is water-stained." if p.get("stained", false) else ""])
+	if ins._list != null and ins._list.visible:
+		var rows: Array = ["TONIGHT'S LIST: NIGHT STAFF - CAR PARK C, " + str(ins._date_text)]
+		for e in ins._staff_list:
+			rows.append("  %s  %s  (%s)%s" % [e.name, e.staff_no, e.dept, ("  CAR: " + e.reg) if e.has("reg") else ""])
+		rows.append("  Cards must be in date. No list, no entry. - D.W.")
+		out.append("\n".join(rows))
+	return out
 
 
 ## Every bit of 2D text a player can read right now (hints, tips, ID cards, logbook pages, the end-of-night
