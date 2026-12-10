@@ -53,6 +53,8 @@ var _stuck_reported := ""
 var _events: Array = []         ## things that happened since the last state (subtitles, notices...)
 var _last_sub := ""
 var _last_prompt := ""
+var _last_note_id := 0
+var _action_notes: Array = []   ## notices the game showed while the current action ran
 var _aim_blocker := ""           ## what the pointer landed on instead, last time aiming failed
 var _logger = null              ## bot_logger.gd (Godot 4.5+): every log line and error goes to the agent
 
@@ -170,6 +172,15 @@ func _watch_text() -> void:
 	_last_sub = sub
 	var p := str(hud._prompt.text) if hud.get("_prompt") != null else ""
 	_last_prompt = p
+	# Notices at the top of the screen ("Your shift isn't over yet.", "Locked. You'd need a boot wedge").
+	var nid: int = hud.get("_note_id") if hud.get("_note_id") != null else 0
+	if nid != _last_note_id:
+		_last_note_id = nid
+		var t := str(hud._note.text) if hud.get("_note") != null else ""
+		if t != "":
+			_push_event("notice", t)
+			if _busy:
+				_action_notes.append(t)
 
 
 func _push_event(kind: String, text: String) -> void:
@@ -679,6 +690,7 @@ func _run_action(m: Dictionary) -> void:
 	var res: Dictionary = {"ok": false, "msg": "unknown action"}
 	var args: Dictionary = m.get("args", {}) if m.get("args") is Dictionary else {}
 	var before := _signature()
+	_action_notes.clear()
 	match str(m.get("name", "")):
 		"use":
 			res = await _act_use(str(args.get("id", "")), str(args.get("how", "click")))
@@ -713,12 +725,35 @@ func _run_action(m: Dictionary) -> void:
 			res = {"ok": true, "msg": "waited"}
 	var after := _signature()
 	res.changed = before != after
+	await get_tree().process_frame   # let _watch_text pick up a notice shown on the last frame
+	var why := _why_nothing(str(m.get("name", "")), args)
+	if why != "":
+		res.msg = str(res.msg) + ": nothing happens (%s)" % why
+	elif res.get("ok", false) and not res.changed and _action_notes.is_empty() and str(res.msg).find("(") < 0 \
+			and str(m.get("name", "")) in ["use", "press", "key", "pc_click", "choose", "type"]:
+		res.msg = str(res.msg) + ": but nothing happened (the game didn't react)"
+	if not _action_notes.is_empty():
+		res.msg = str(res.msg) + ". A notice came up: \"%s\"" % "\" / \"".join(_action_notes)
 	res.t = "result"
 	res.id = rid
 	_busy = false
 	if was_held:
 		_hold(true)
 	_send(res)
+
+
+## When an action did nothing, the reasons the game knows about (things that come on later nights).
+func _why_nothing(action: String, args: Dictionary) -> String:
+	var story = _story()
+	if story == null:
+		return ""
+	if action == "key":
+		match str(args.get("key", "")).to_upper():
+			"G":
+				return "you can't get up and leave the chair yet: that starts on a later night" if story.roam == null else ""
+			"E":
+				return "E only does something standing up, pointing at the door or the light switch" if _cam().state != _cam().State.WALK else ""
+	return ""
 
 
 ## A rough fingerprint of what's going on, to tell the AI whether its action did anything.
@@ -729,7 +764,7 @@ func _signature() -> String:
 	var hud = _hud()
 	var story = _story()
 	return "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [cam.state, cam.focus, hud.money, hud._objectives.size(),
-		hud._choice_open, _subtitle().left(40), story._phone_answered, main.inspect.is_open, _pc_state().get("windows", []).size()]
+		hud._choice_open, _subtitle().left(40), str(story._phone_answered) + str(story._phone_ringing) + str(main.world.props.radio_player.is_on), main.inspect.is_open, _pc_state().get("windows", []).size()]
 
 
 ## Wait in game time, but never longer than a few real seconds (or forever at speed 0).
@@ -769,23 +804,29 @@ func _act_use(id: String, how: String) -> Dictionary:
 		return {"ok": false, "msg": "%s can only be used from the %s view: use %s first" % [it.prompt, it.requires_focus.prompt, it.requires_focus.prompt]}
 	if cam.outside and not it.outdoor:
 		return {"ok": false, "msg": "%s can only be used from inside the booth" % it.prompt}
+	if cam.focus == it:
+		return {"ok": false, "msg": "you're already at the %s (right click / back to sit back)" % it.prompt}
+	if cam.focus != null and cam.focus.zoom_look == Vector2.ZERO and it.requires_focus != cam.focus:   # the PC holds the view still
+		return {"ok": false, "msg": "you're leaned in to the %s: right click (action back) to sit back first" % cam.focus.prompt}
+	if how == "e":
+		return {"ok": false, "msg": "E does nothing while seated (it only works standing up, e.g. at the door). Seated, click things instead: action use"}
 	_aim_blocker = ""
 	var target := await _aim_seated(it)
 	if target.x < -1.5:
-		var why := "it's behind you or out of reach from the chair (stand up with G on night three)"
+		var why := "it's behind you or out of reach from the chair" + (" (get up with G to reach it)" if _story().roam != null else "")
 		if _aim_blocker != "":
 			why = "the pointer lands on %s instead" % _aim_blocker
 		return {"ok": false, "msg": "can't point at %s from here: %s" % [it.prompt, why]}
 	var size := Vector2(get_tree().root.size)
 	var px := (target * 0.5 + Vector2(0.5, 0.5)) * size
-	if how == "e":
-		_key(KEY_E, true)
-		_key(KEY_E, false)
-	else:
-		_mouse_button(px, MOUSE_BUTTON_LEFT, true)
-		_mouse_button(px, MOUSE_BUTTON_LEFT, false)
+	var ringing: bool = _story()._phone_ringing and not _story()._phone_answered
+	_mouse_button(px, MOUSE_BUTTON_LEFT, true)
+	_mouse_button(px, MOUSE_BUTTON_LEFT, false)
 	await _settle(0.8)
-	return {"ok": true, "msg": "clicked %s" % it.prompt}
+	var msg := "clicked %s" % it.prompt
+	if it == main.world.props.phone_interact and not ringing:
+		msg += " (it isn't ringing, so picking it up does nothing)"
+	return {"ok": true, "msg": msg}
 
 
 ## Tries the middle of the hit box, then a few points round it, until the camera says it's hovered.
