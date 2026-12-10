@@ -258,6 +258,7 @@ func state() -> Dictionary:
 	d.prompt = str(hud._prompt.text)
 	d.choices = _choices()
 	d.phone_ringing = story._phone_ringing and not story._phone_answered
+	d.on_call = story._in_call and story._phone_answered   ## answered: the caller is talking
 	var car = story.current
 	d.car_at_window = car.state if car != null and is_instance_valid(car) else ""
 	d.inspect = {"open": main.inspect.is_open, "mode": str(main.inspect.mode), "text": _inspect_text()}
@@ -906,7 +907,9 @@ func _act_use(id: String, how: String) -> Dictionary:
 	await _settle(0.8)
 	var msg := "clicked %s" % it.prompt
 	if it == main.world.props.phone_interact and not ringing:
-		if _story()._phone_ringing and not _story()._phone_answered:
+		if _story()._in_call and _story()._phone_answered:
+			msg += " (you're already on this call: use continue to hear the rest)"
+		elif _story()._phone_ringing and not _story()._phone_answered:
 			msg += " (it wasn't ringing yet, but it has just started ringing: click it again to answer)"
 		else:
 			msg += " (it isn't ringing, so picking it up does nothing)"
