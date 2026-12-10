@@ -802,8 +802,6 @@ func _why_nothing(action: String, args: Dictionary) -> String:
 		return ""
 	if action == "key":
 		match str(args.get("key", "")).to_upper():
-			"G":
-				return "you can't get up and leave the chair yet: that starts on a later night" if story.roam == null else ""
 			"E":
 				return "E only does something standing up, pointing at the door or the light switch" if _cam().state != _cam().State.WALK else ""
 	return ""
@@ -866,7 +864,7 @@ func _act_use(id: String, how: String) -> Dictionary:
 	_aim_blocker = ""
 	var target := await _aim_seated(it)
 	if target.x < -1.5:
-		var why := "it's behind you or out of reach from the chair" + (" (get up with G to reach it)" if _story().roam != null else "")
+		var why := "it's behind you or out of reach from the chair: turn to face it first (look left/right)"
 		if _aim_blocker != "":
 			why = "the pointer lands on %s instead" % _aim_blocker
 		return {"ok": false, "msg": "can't point at %s from here: %s" % [it.prompt, why]}
@@ -959,7 +957,7 @@ func _act_go_to(id: String) -> Dictionary:
 		return {"ok": false, "msg": "no such thing (%s)" % id}
 	var cam = _cam()
 	if cam.state != cam.State.WALK:
-		return {"ok": false, "msg": "you need to be standing to walk (press G to get up, night three on)"}
+		return {"ok": false, "msg": "you're sitting in the chair: you can't walk around from here"}
 	var p := _aim_point(it)
 	var last: Vector3 = cam.global_position
 	var still := 0.0
@@ -1076,7 +1074,7 @@ func _act_look(dir: String) -> Dictionary:
 func _act_walk(dir: String, seconds: float) -> Dictionary:
 	var cam = _cam()
 	if cam.state != cam.State.WALK:
-		return {"ok": false, "msg": "you need to be standing to walk (press G to get up, night three on)"}
+		return {"ok": false, "msg": "you're sitting in the chair: you can't walk around from here"}
 	var d := {"forward": Vector2(0, -1), "back": Vector2(0, 1), "left": Vector2(-1, 0), "right": Vector2(1, 0)}
 	if not d.has(dir):
 		return {"ok": false, "msg": "walk forward/back/left/right"}
