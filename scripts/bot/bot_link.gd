@@ -906,7 +906,10 @@ func _act_use(id: String, how: String) -> Dictionary:
 	await _settle(0.8)
 	var msg := "clicked %s" % it.prompt
 	if it == main.world.props.phone_interact and not ringing:
-		msg += " (it isn't ringing, so picking it up does nothing)"
+		if _story()._phone_ringing and not _story()._phone_answered:
+			msg += " (it wasn't ringing yet, but it has just started ringing: click it again to answer)"
+		else:
+			msg += " (it isn't ringing, so picking it up does nothing)"
 	return {"ok": true, "msg": msg}
 
 
