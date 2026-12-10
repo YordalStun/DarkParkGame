@@ -321,4 +321,8 @@ func _finish(ok: bool, why: String) -> void:
 			print("BOT   wrong: ", w)
 	else:
 		print("BOT RESULT: STUCK - " + why)
+		var link = get_node_or_null("/root/Main/BotLink")
+		if link != null:   # the test agent: stay open so a person can take over, then hand back
+			link.report_stuck(why)
+			return
 	get_tree().quit(0 if ok else 2)
