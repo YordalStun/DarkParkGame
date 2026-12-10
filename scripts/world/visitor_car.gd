@@ -453,8 +453,17 @@ func _settle(delta: float) -> void:
 		return
 	var acc := (_vel_now - _vel_prev) / delta
 	_vel_prev = _vel_now
-	var want := clampf(-acc * 0.012, -0.025, 0.035)
-	# A damped spring towards the lean we want.
-	_pitch_v += ((want - _pitch) * 90.0 - _pitch_v * 11.0) * delta
-	_pitch += _pitch_v * delta
+	var want := clampf(-acc * 0.012, -0.025, 0.035) if is_finite(acc) else 0.0
+	# A damped spring towards the lean we want, stepped in small slices: one big step (a long
+	# frame, or the game sped up for testing) would make it swing wider each time and blow up.
+	var left := minf(delta, 0.5)
+	while left > 0.0:
+		var h := minf(left, 1.0 / 120.0)
+		_pitch_v += ((want - _pitch) * 90.0 - _pitch_v * 11.0) * h
+		_pitch += _pitch_v * h
+		left -= h
+	if not (is_finite(_pitch) and is_finite(_pitch_v)):
+		_pitch = 0.0
+		_pitch_v = 0.0
+	_pitch = clampf(_pitch, -0.06, 0.06)
 	_model.rotation.x = _pitch
