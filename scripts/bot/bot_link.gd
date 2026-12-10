@@ -41,6 +41,7 @@ var frame_fps := 0.0
 var frame_width := 640
 var frame_quality := 0.6
 var bot_paused := false
+var fps_cap := 20               ## the game runs no faster than this under the testbot (0 = no cap; benchmarks lift it)
 var _held := false              ## we paused the tree (AI thinking)
 var _busy := false              ## an action is running
 var _ids := {}                  ## Interactable -> short id ("i12")
@@ -67,6 +68,7 @@ func setup(p_main: Node, args: Dictionary) -> void:
 	port = int(args.get("botlink", "0"))
 	bot_id = str(args.get("botid", "1"))
 	token = str(args.get("bottoken", ""))
+	fps_cap = int(args.get("botfps", "20"))
 	if args.has("botseed"):
 		seed(int(args.botseed))
 	if ClassDB.class_exists("Logger") and OS.has_method("add_logger"):
@@ -95,6 +97,10 @@ func _exit_tree() -> void:
 
 # ------------------------------------------------------------------ the loop
 func _process(delta: float) -> void:
+	# Uncapped for benchmarks, and for fast-forwarded runs (autoplay at speed 30 needs the frames).
+	var want := 0 if _bench or Engine.time_scale > 1.5 else fps_cap
+	if Engine.max_fps != want:   # the game's own settings set it too: keep ours
+		Engine.max_fps = want
 	var real := delta / maxf(Engine.time_scale, 0.0001) if Engine.time_scale > 0.0 else delta
 	_frame_times.append(real)
 	if _frame_times.size() > 240:
@@ -247,6 +253,7 @@ func state() -> Dictionary:
 	d.carrying = story.carrying
 	d.objectives = hud._objectives.map(func(o): return {"id": o.id, "text": _plain(str(o.text)), "done": o.done})
 	d.subtitle = _subtitle()
+	d.screen_text = _screen_text(d.subtitle)
 	d.waiting_click = hud.waiting_click
 	d.prompt = str(hud._prompt.text)
 	d.choices = _choices()
@@ -303,6 +310,52 @@ func _subtitle() -> String:
 	if hud == null or hud.get("_sub_box") == null or not hud._sub_box.visible:
 		return ""
 	return _plain(str(hud._sub.text)).replace("click to continue", "").strip_edges()
+
+
+## Every bit of 2D text a player can read right now (hints, tips, ID cards, logbook pages, the end-of-night
+## card...), so the AI isn't left guessing. The 3D world and the PC screen are covered elsewhere.
+func _screen_text(subtitle: String) -> Array:
+	var out: Array = []
+	var seen := {}
+	var skip: Array = []
+	var hud = _hud()
+	if hud != null and hud.get("_pages") != null and hud._pages.has("TESTING"):
+		skip.append(hud._pages["TESTING"])
+	if hud != null:
+		for k in ["_sub_box", "_obj_box", "_status_label", "_note", "_prompt"]:   # sent separately
+			if hud.get(k) != null:
+				skip.append(hud.get(k))
+	var total := 0
+	var stack: Array = [main]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n in skip or n is SubViewport or n is SubViewportContainer or n is Node3D or n is BaseButton:
+			continue
+		if n is CanvasItem and not n.visible:
+			continue
+		if (n is Label or n is RichTextLabel) and n.is_visible_in_tree() and _alpha(n) > 0.15:
+			var t := _plain(str(n.text)).replace("\n\n", "\n").strip_edges()
+			if t != "" and not seen.has(t) and t != subtitle and not subtitle.begins_with(t):
+				seen[t] = true
+				t = t.left(700)
+				total += t.length()
+				out.append(t)
+				if total > 3000:
+					break
+		var kids := n.get_children()
+		kids.reverse()
+		for ch in kids:
+			stack.append(ch)
+	return out
+
+
+func _alpha(n: Node) -> float:
+	var a := 1.0
+	var c: Node = n
+	while c != null and c is CanvasItem:
+		a *= c.modulate.a * c.self_modulate.a
+		c = c.get_parent()
+	return a
 
 
 func _choices() -> Dictionary:
