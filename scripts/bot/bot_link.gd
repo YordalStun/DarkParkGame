@@ -258,9 +258,14 @@ func state() -> Dictionary:
 	d.prompt = str(hud._prompt.text)
 	d.choices = _choices()
 	d.phone_ringing = story._phone_ringing and not story._phone_answered
+	d.on_call = story._in_call and story._phone_answered   ## answered: the caller is talking
 	var car = story.current
 	d.car_at_window = car.state if car != null and is_instance_valid(car) else ""
-	d.inspect = {"open": main.inspect.is_open, "mode": str(main.inspect.mode)}
+	## How each visitor went, for the testbot's points (not shown to the AI as a hint)
+	d.cars = story.results.map(func(r): return {"name": str(r.name), "decided": str(r.decided), "checked": bool(r.checked),
+		"right": str(r.decided) != "" and (str(r.decided) == "admitted") == bool(r.admit)})
+	d.logged = story.entries.map(func(e): return str(e.get("reg", "")))
+	d.inspect = {"open": main.inspect.is_open, "mode": str(main.inspect.mode), "text": _inspect_text()}
 	var states := ["seated", "moving", "zoomed", "walking"]
 	d.view = states[cam.state] if cam.state < states.size() else str(cam.state)
 	d.focus = cam.focus.prompt if cam.focus != null else ""
@@ -310,6 +315,36 @@ func _subtitle() -> String:
 	if hud == null or hud.get("_sub_box") == null or not hud._sub_box.visible:
 		return ""
 	return _plain(str(hud._sub.text)).replace("click to continue", "").strip_edges()
+
+
+## The ID card, tonight's list and the number plate are painted, not labels: write out what they show.
+func _inspect_text() -> Array:
+	var ins = main.inspect
+	var out: Array = []
+	if ins == null or not ins.is_open:
+		return out
+	if ins._plate != null and ins._plate.visible:
+		var reg: String = ins._id_car if str(ins.mode) == "id" else ins._reg
+		if reg != "":
+			out.append("NUMBER PLATE of the car: " + reg)
+	if ins._card != null and ins._card.visible:
+		var p: Dictionary = ins._person
+		var looks: Array = [("long" if p.get("hair_style", "short") == "long" else "short") + " hair"]
+		if p.get("glasses", false):
+			looks.append("glasses")
+		if p.get("moustache", false):
+			looks.append("moustache")
+		out.append("ID CARD: %s, STAFF IDENTITY CARD\n  NAME: %s\n  POSITION: %s\n  DEPARTMENT: %s\n  STAFF No.: %s\n  EXPIRES: %s\n  Photo: %s%s" % [
+			p.get("org", "ASHFORD GENERAL HOSPITAL"), p.get("name", ""), p.get("role", ""), p.get("dept", ""),
+			p.get("staff_no", ""), p.get("expires", ""), ", ".join(looks),
+			"\n  The card is water-stained." if p.get("stained", false) else ""])
+	if ins._list != null and ins._list.visible:
+		var rows: Array = ["TONIGHT'S LIST: NIGHT STAFF - CAR PARK C, " + str(ins._date_text)]
+		for e in ins._staff_list:
+			rows.append("  %s  %s  (%s)%s" % [e.name, e.staff_no, e.dept, ("  CAR: " + e.reg) if e.has("reg") else ""])
+		rows.append("  Cards must be in date. No list, no entry. - D.W.")
+		out.append("\n".join(rows))
+	return out
 
 
 ## Every bit of 2D text a player can read right now (hints, tips, ID cards, logbook pages, the end-of-night
@@ -762,8 +797,10 @@ func _run_action(m: Dictionary) -> void:
 		"walk":
 			res = await _act_walk(str(args.get("dir", "forward")), float(args.get("seconds", 1.5)))
 		"back":
-			_mouse_button(Vector2(get_tree().root.size) * 0.5, MOUSE_BUTTON_RIGHT, true)
-			_mouse_button(Vector2(get_tree().root.size) * 0.5, MOUSE_BUTTON_RIGHT, false)
+			# Right click off the computer's glass (a corner): on the glass the computer takes the click itself.
+			var corner := Vector2(12, get_tree().root.size.y - 12)
+			_mouse_button(corner, MOUSE_BUTTON_RIGHT, true)
+			_mouse_button(corner, MOUSE_BUTTON_RIGHT, false)
 			await _settle(0.8)
 			res = {"ok": true, "msg": "right click (back / sit back)"}
 		"continue":
@@ -817,7 +854,7 @@ func _signature() -> String:
 	var jr = story.get("journal_ui")
 	var journal_open: bool = jr != null and bool(jr.is_open)
 	return "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [cam.state, cam.focus, hud.money, hud._objectives.size(),
-		hud._choice_open, _subtitle().left(40), str(story._phone_answered) + str(story._phone_ringing) + str(main.world.props.radio_player.is_on), main.inspect.is_open, _pc_state().get("windows", []).size(),
+		hud._choice_open, _subtitle().left(40), str(story._phone_answered) + str(story._phone_ringing) + str(main.world.props.radio_player.is_on) + str(_pc_state().get("state", "")), main.inspect.is_open, _pc_state().get("windows", []).size(),
 		journal_open, cam.blocked]
 
 
@@ -879,7 +916,12 @@ func _act_use(id: String, how: String) -> Dictionary:
 	await _settle(0.8)
 	var msg := "clicked %s" % it.prompt
 	if it == main.world.props.phone_interact and not ringing:
-		msg += " (it isn't ringing, so picking it up does nothing)"
+		if _story()._in_call and _story()._phone_answered:
+			msg += " (you're already on this call: use continue to hear the rest)"
+		elif _story()._phone_ringing and not _story()._phone_answered:
+			msg += " (it wasn't ringing yet, but it has just started ringing: click it again to answer)"
+		else:
+			msg += " (it isn't ringing, so picking it up does nothing)"
 	return {"ok": true, "msg": msg}
 
 
