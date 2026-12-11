@@ -261,6 +261,10 @@ func state() -> Dictionary:
 	d.on_call = story._in_call and story._phone_answered   ## answered: the caller is talking
 	var car = story.current
 	d.car_at_window = car.state if car != null and is_instance_valid(car) else ""
+	## How each visitor went, for the testbot's points (not shown to the AI as a hint)
+	d.cars = story.results.map(func(r): return {"name": str(r.name), "decided": str(r.decided), "checked": bool(r.checked),
+		"right": str(r.decided) != "" and (str(r.decided) == "admitted") == bool(r.admit)})
+	d.logged = story.entries.map(func(e): return str(e.get("reg", "")))
 	d.inspect = {"open": main.inspect.is_open, "mode": str(main.inspect.mode), "text": _inspect_text()}
 	var states := ["seated", "moving", "zoomed", "walking"]
 	d.view = states[cam.state] if cam.state < states.size() else str(cam.state)
