@@ -793,8 +793,10 @@ func _run_action(m: Dictionary) -> void:
 		"walk":
 			res = await _act_walk(str(args.get("dir", "forward")), float(args.get("seconds", 1.5)))
 		"back":
-			_mouse_button(Vector2(get_tree().root.size) * 0.5, MOUSE_BUTTON_RIGHT, true)
-			_mouse_button(Vector2(get_tree().root.size) * 0.5, MOUSE_BUTTON_RIGHT, false)
+			# Right click off the computer's glass (a corner): on the glass the computer takes the click itself.
+			var corner := Vector2(12, get_tree().root.size.y - 12)
+			_mouse_button(corner, MOUSE_BUTTON_RIGHT, true)
+			_mouse_button(corner, MOUSE_BUTTON_RIGHT, false)
 			await _settle(0.8)
 			res = {"ok": true, "msg": "right click (back / sit back)"}
 		"continue":
@@ -846,7 +848,7 @@ func _signature() -> String:
 	var hud = _hud()
 	var story = _story()
 	return "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [cam.state, cam.focus, hud.money, hud._objectives.size(),
-		hud._choice_open, _subtitle().left(40), str(story._phone_answered) + str(story._phone_ringing) + str(main.world.props.radio_player.is_on), main.inspect.is_open, _pc_state().get("windows", []).size()]
+		hud._choice_open, _subtitle().left(40), str(story._phone_answered) + str(story._phone_ringing) + str(main.world.props.radio_player.is_on) + str(_pc_state().get("state", "")), main.inspect.is_open, _pc_state().get("windows", []).size()]
 
 
 ## Wait in game time, but never longer than a few real seconds (or forever at speed 0).
