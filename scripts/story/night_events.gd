@@ -299,7 +299,7 @@ func _read_note() -> void:
 	if story.inspect.is_open:
 		return
 	world.ambience.play_ui("click2", -14.0)
-	story.inspect.show_print("A FOLDED NOTE", "[b]DEALER[/b]\n\nBAXTER. Medical Records.\n\nBack of the lot, by the fence, after 2.\nCash only. No names. Don't ring the ward.", "(Damp, written in biro. Somebody dropped it in a hurry.)")
+	story.inspect.show_print("A FOLDED NOTE", "[b]DEALER[/b]\n\nBAXTER. Medical Records.\n\nBack of the lot, by the fence. Most nights.\nCash only. No names. Don't ring the ward.", "(Damp, written in biro. Somebody dropped it in a hurry.)")
 	if story.guest:
 		Net.request("n3_note")
 	else:
@@ -312,7 +312,7 @@ func found_note() -> void:
 		return
 	story.flags["dealer_note"] = true
 	SaveGame.set_story("dealer_note")
-	story.notes += ("\n" if story.notes != "" else "") + "Note by the alarm car: 'DEALER - BAXTER, Medical Records. Back of the lot after 2.'"
+	story.notes += ("\n" if story.notes != "" else "") + "Note by the alarm car: 'DEALER - BAXTER, Medical Records. Back of the lot, by the fence.'"
 	story.list_changed.emit()
 	if is_instance_valid(_note):
 		_note.queue_free()
@@ -321,13 +321,13 @@ func found_note() -> void:
 	hud.tip("dealer_note", "Baxter's on tonight's list. If he turns up, you could bring the note up at the window.")
 
 
-# ------------------------------------------------------------------ Baxter by the payphone
+# ------------------------------------------------------------------ Baxter at the back fence
 var baxter: Node3D
 var _baxter_busy := false
 var _baxter_sells := false
 
 
-## Host: Baxter waits by the payphone. `deal` = he already knows you (later nights): straight to selling.
+## Host: Baxter waits at the back fence. `deal` = he already knows you (later nights): straight to selling.
 func baxter_outside(deal: bool, stay := 170.0) -> void:
 	if is_instance_valid(baxter):
 		return

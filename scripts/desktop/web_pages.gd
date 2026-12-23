@@ -95,6 +95,8 @@ static func get_page(url: String, vars: Dictionary) -> String:
 		html = _SITES.get(host + path, "")
 	html = html.replace("{{HACKER_HEAD}}", HACKER_TEASER if hacker_story_shown() else "")
 	html = html.replace("{{STAFF}}", STAFF_NOTICEBOARD)
+	html = html.replace("{{FORECAST}}", "Friday the 13th brings a deep area of low pressure from the west." if SaveGame.night() <= 1 \
+		else "The low that arrived on Friday the 13th has stopped over the valley. We cannot say why it isn't moving.")
 	if html == "":
 		html = NOT_FOUND.replace("{{URL}}", url)
 	for k in vars:
@@ -426,12 +428,12 @@ const _SITES := {
 <h3>Visiting hours</h3>
 <p>Wards: 14:00 - 16:00 and 18:30 - 20:00.<br>Ward 7: by arrangement with the ward sister only.</p>
 <h3>Car parking</h3>
-<p>Staff parking is in Lot C (night staff, barrier access). Visitors please use the main car park.</p>
+<p>Staff Car Park A is closed by flooding until further notice. Night staff: please use Lot C (barrier access). Visitors: the front car park is open as usual.</p>
 </td><td valign=top>
 <h3>Staff</h3>
 <ul><li><a href="/mcare.html">Remote access (MediCare)</a><li>Rotas (internal only)<li>Occupational health<li>Canteen menu</ul>
 </td></tr></table>
-<hr><font size=2>Ashford General Hospital NHS Trust. Switchboard 0271 555 0140.</font>
+<hr><font size=2>Ashford General Hospital. Switchboard 0271 555 0140.</font>
 </body></html>""",
 
 "ashfordgeneral.org/mcare.html": """<html><head><title>MediCare Remote - Staff remote access</title></head>
@@ -447,7 +449,7 @@ For Windows 95. Needs a modem and 8 MB of memory.<br><br>
 <h3>Installing</h3>
 <ol><li>Click the link above and save the file.<li>Run MCARE95.EXE from your DOWNLOADS folder.<li>NightLink appears on your desktop.</ol>
 <p>Your user id is your first initial, a dot, then your surname. If you have problems, ring I.T. on extension 3318 (ask for Keith).</p>
-<p><font size=2>Unauthorised use of this system is an offence under the Computer Misuse Act.</font></p>
+<p><font size=2>Unauthorised use of this system will be reported to the police.</font></p>
 <p><a href="/">Back</a></p></body></html>""",
 
 "ashfordgeneral.org/staff": """{{STAFF}}""",
@@ -472,7 +474,7 @@ For Windows 95. Needs a modem and 8 MB of memory.<br><br>
 </td>
 <td valign=top>
 <h3>In brief</h3>
-<ul><li>Fete cancelled due to rain<li>Library fines frozen<li>Sheep escape from farm on A41<li>Tree falls on garage on Church Lane</ul>
+<ul><li>Culvert bursts: hospital staff car park under water<li>Fete cancelled due to rain<li>Library fines frozen<li>Sheep escape from farm on A41<li>Tree falls on garage on Church Lane</ul>
 <p><a href="http://www.worldwire.com/">National and world news (WorldWire)</a><br><a href="/classifieds.html">Classifieds</a><br><a href="http://www.cityweather.net/">Weather</a></p>
 </td></tr></table>
 <hr><font size=2>(c) The Ashford Gazette. Reproduction without permission is prohibited.</font>
@@ -485,7 +487,7 @@ For Windows 95. Needs a modem and 8 MB of memory.<br><br>
 <p><i>By our crime reporter</i></p>
 <p>A computer expert from Wolverton made "well over three million pounds" in two years by breaking into hospital computers and selling what he found, Ashford Crown Court heard yesterday.</p>
 <p>The prosecution said the man, who cannot be named for legal reasons, never left his bedroom. Using a home computer and a modem, he is alleged to have dialled in to the networks of three hospitals and copied patient records, staff rotas and, most valuably, <b>visitor lists</b>: who came in, when, and in whose car.</p>
-<p>"The hardest part was how easy it was," said Detective Inspector Marsh. "Most of these systems were guarded by nothing more than a password. And the passwords were the names of the staff's pets. The dog. The cat. A tortoise, in one case."</p>
+<p>"The hardest part was how easy it was," said Detective Inspector Rudd. "Most of these systems were guarded by nothing more than a password. And the passwords were the names of the staff's pets. The dog. The cat. A tortoise, in one case."</p>
 <p>The court heard that his customers included private investigators, debt collectors and "at least one gentleman who simply wished to know when a certain doctor's car was not at home".</p>
 <blockquote>"He sold the information the way a greengrocer sells potatoes," the prosecutor told jurors. "Nobody was ever very interested in where it came from."</blockquote>
 <p>A hospital spokesman said all staff had been reminded to change their passwords. "We would like to be clear," he said, "that the name of your dog is not a password."</p>
@@ -572,7 +574,7 @@ For Windows 95. Needs a modem and 8 MB of memory.<br><br>
 <li><a href="night.html">My Night Shift Diary</a> (NEW!)
 <li><a href="guestbook.html">Sign my guestbook</a>
 <li>My train pictures (coming soon)
-<li>My cat Biscuit (coming soon)
+<li>My cat Marmalade (coming soon)
 </ul>
 <center><img src="rainbow.png"><br>
 You are visitor number <font face="courier" color=#00ff00><b>{{VISITORS}}</b></font><br>
@@ -600,8 +602,8 @@ You are visitor number <font face="courier" color=#00ff00><b>{{VISITORS}}</b></f
 <h2>Guestbook</h2>
 <hr>
 <p><b>Mike (Leeds)</b>, 2 Sept: Cool page! Love the trains.</p>
-<p><b>Biscuit's Mum</b>, 11 Sept: Biscuit says hello.</p>
-<p><b>R. Kessler</b>, 29 Sept: Doug, are you still on Booth 2? Ring me.</p>
+<p><b>Marmalade's Mum</b>, 11 Sept: Marmalade says hello.</p>
+<p><b>R. Kessler</b>, 29 Sept: Doug, when you were on Booth 2, did it ever get any closer? Ring me.</p>
 <p><b>anonymous</b>, 7 Oct: Why did you take down the diary.</p>
 <p><b>anonymous</b>, 12 Oct: Look behind you.</p>
 <p><b>anonymous</b>, {{DATE}}: still here.</p>
@@ -667,7 +669,7 @@ You are visitor number <font face="courier" color=#00ff00><b>{{VISITORS}}</b></f
 <tr><th>Wind</th><td>South-westerly, gusting.</td></tr>
 <tr><th>Visibility</th><td>Poor. Mist over low ground, especially near the old goods yard.</td></tr>
 </table>
-<p><b>Forecaster's note:</b> Friday the 13th brings a deep area of low pressure from the west. Motorists are advised to avoid low-lying car parks.</p>
+<p><b>Forecaster's note:</b> {{FORECAST}} Motorists are advised to avoid low-lying car parks.</p>
 <p><a href="http://www.winnight.net/">NightNet Start</a></p></body></html>""",
 }
 

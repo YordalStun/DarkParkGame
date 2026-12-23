@@ -208,12 +208,12 @@ func _build() -> void:
 	_file("C:\\PROGRAM FILES\\NIGHTWATCH\\GATECTL.EXE", "MZ", 88000)
 	_file("C:\\PROGRAM FILES\\NIGHTWATCH\\README.TXT", NWS_README)
 	_file("C:\\NIGHT\\GATE.CFG", "[gate]\nmode=MANUAL\nauto_close_s=45\nlamp=ON\n\n[remote]\nenabled=1\nport=COM2\n")
-	_file("C:\\NIGHT\\CAMLINK.INI", "[links]\ncam1=ROW A  ... NO SIGNAL\ncam2=ROW B  ... NO SIGNAL\ncam3=ROW C  ... NO SIGNAL\ncam4=BOOTH  ... NO SIGNAL\n\n[service]\nlast_visit=Tue 3rd Oct\nnext_visit=\"next week\"\n")
+	_file("C:\\NIGHT\\CAMLINK.INI", "[links]\ncam1=ROW A  ... OK\ncam2=ROW B  ... OK\ncam3=ROW C  ... OK\ncam4=BOOTH  ... OK\nlast_fault=Tue 10th Oct (all)\nrestored=Thu 12th Oct (cause unknown)\n\n[service]\nlast_visit=Tue 3rd Oct\nnext_visit=\"next week\"\n")
 	_file("C:\\NIGHT\\NWSLINK.COM", "MZ", 14210)
-	_file("C:\\NIGHT\\LOGS\\OCT12.LOG", "22:41  VEHICLE IN   - plate ok\n23:12  VEHICLE OUT  - plate ok\n01:03  GATE ARM FAULT (self cleared)\n02:14  MOTION ROW C - no cause found\n02:14  MOTION ROW C - no cause found\n02:15  MOTION ROW C - no cause found\n02:16  OPERATOR LEFT BOOTH\n05:50  OPERATOR RETURNED\n06:00  SHIFT CHANGE\n")
+	_file("C:\\NIGHT\\LOGS\\SEP29.LOG", "22:41  VEHICLE IN   - plate ok\n23:12  VEHICLE OUT  - plate ok\n01:03  GATE ARM FAULT (self cleared)\n02:14  MOTION ROW C - no cause found\n02:14  MOTION ROW C - no cause found\n02:15  MOTION ROW C - no cause found\n02:16  OPERATOR LEFT BOOTH\n05:50  OPERATOR RETURNED\n07:00  SHIFT CHANGE - BOOTH FOUND EMPTY\n")
 	_file("C:\\MY DOCUMENTS\\SHIFT NOTES.TXT", SHIFT_NOTES)
 	_file("C:\\MY DOCUMENTS\\PATROL.TXT", PATROL)
-	_file("C:\\MY DOCUMENTS\\TO DO.TXT", "- buy batteries for the torch\n- ring mum back (Sunday)\n- ask Dale about the side door\n- stop looking at row C on the monitor\n")
+	_file("C:\\MY DOCUMENTS\\TO DO.TXT", "- buy batteries for the torch\n- ring mum back (Sunday)\n- ask Dale about the back door\n- stop looking at row C on the monitor\n")
 
 	# Night three on: somebody left a hospital IT memo in the temp folder (the leaked IP address).
 	if SaveGame.night() >= 3:
@@ -291,10 +291,10 @@ const SHIFT_NOTES := """SHIFT NOTES - LOT C, BOOTH 2
 
 REMINDERS
  - Log every vehicle that comes in after 22:00.
- - Camera links 1-4 are down since Tuesday's storm.
-   Maintenance say "next week". They said that last week.
- - The torch is in the desk drawer. Batteries are new.
- - Do not use the side door once the lights go out in Row C.
+ - Camera links 1-4 went down in Tuesday's storm. They came
+   back on their own on Thursday. Nobody's been out to them.
+ - The torch is in the desk drawer. It could do with batteries.
+ - Do not use the back door once the lights go out in Row C.
    (Dale says that's a joke. I am not so sure it is.)
  - If the radio changes station by itself, leave it.
 """

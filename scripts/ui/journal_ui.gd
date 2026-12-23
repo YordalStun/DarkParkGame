@@ -415,7 +415,7 @@ func _draw_book() -> void:
 		else:
 			b.draw_rect(Rect2(4, 4, PW - 4, PH - 8), LINING)
 			b.draw_string(_script, Vector2(70, 160), "If found, please return to", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(0.75, 0.7, 0.6, 0.6))
-			b.draw_string(_script, Vector2(100, 200), "Booth 1, Ashford General", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(0.75, 0.7, 0.6, 0.6))
+			b.draw_string(_script, Vector2(100, 200), "Booth 2, Lot C, Ashford", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color(0.75, 0.7, 0.6, 0.6))
 	# The spine: a soft shadow down the middle.
 	if open > 0.0:
 		var pts := PackedVector2Array([Vector2(PW - 40, 0), Vector2(PW, 0), Vector2(PW, PH), Vector2(PW - 40, PH)])

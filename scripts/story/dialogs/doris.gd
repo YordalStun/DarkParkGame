@@ -60,5 +60,6 @@ Doris Fenn, Ward 7's clerk, retires at Christmas after 41 years. Collection in t
 
 [b]LOST[/b]
 A grey cardigan, Ward 7 staff room. And whoever keeps parking in Row C: please move your car.""" % STAFF_SITE
-	var footer := "Printed via ASHGEN-GW %s (WARD7-PRN)  15/10/89 22:41" % GATEWAY
+	var d: Dictionary = NightClock.tonight()
+	var footer := "Printed via ASHGEN-GW %s (WARD7-PRN)  %02d/%02d/89 22:41" % [GATEWAY, d.day, d.month]
 	return ["ASHFORD GENERAL STAFF NEWS  -  OCTOBER 1989", body, footer]

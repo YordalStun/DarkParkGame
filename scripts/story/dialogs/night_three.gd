@@ -6,7 +6,7 @@ extends RefCounted
 ## Night four on uses the same people, but they know Dave by now: `arrivals(.., night)` swaps in their
 ## "again" lines (LATER), Dale's call changes (dale_call(night)), and each night has its own date.
 ##
-## NPC knowledge for the boots: Michael has a guitar in his (a gig after his shift), Dr Marsh's husband's
+## NPC knowledge for the boots: Michael has a guitar in his (a gig the next evening), Dr Marsh's husband's
 ## camera bag is in hers. The hacking clue: Kevin's dog is called Biscuit (the hospital password).
 ##
 ## About six cars a night, from a rotating pool (docs/design/night-three-lore.md): Kevin always comes
@@ -60,16 +60,20 @@ const KESSLER := [
 	["...", "They took my coat off the hook, didn't they? No. It's still there.", "Row C, Dave. You know the way."],
 ]
 ## Night four on: their opening line at the window (and any reply that only made sense the first time).
+## "a/1" swaps the text of node a's second option.
 const LATER := {
-	"n3_sandra": {"a": "Another night on Ward 7. Nobody wants it, Dave. Nobody."},
+	"n3_sandra": {"a": "Another night on Ward 7. Nobody wants it, Dave. Nobody.",
+		"c": "Three off sick now. I'll be lucky to sit down before six."},
 	"n3_michael": {"a": "Alright Dave. Still somebody going through boots in here, you know. It's all anyone talks about at break.",
-		"e": "Another gig after my shift! Guitar's in the boot again. Seven o'clock, the Red Lion. You never come."},
+		"a/3": "You're cheerful tonight.",
+		"e": "Another gig tomorrow! Guitar's in the boot again. Seven o'clock, the Red Lion. You never come."},
 	"n3_kevin": {"a": "Me again. Biscuit had me up at five again, before you ask.",
 		"c": "Dog. Biscuit. Spaniel. Up at five, every day. Daft as a brush.",
 		"d": "Mick's back on, so it's two of us now. Thank God."},
 	"n3_helen": {"a": "My own car again, you'll be pleased to hear.",
 		"c": "It's fine now. And my husband's camera bag is still in the boot. He'll never learn."},
 	"n3_janet": {"a": "Me again. Pharmacy's still open, before you ask.",
+		"a/1": "Still raining, then.",
 		"c": "Water under the bridge, love. Lots of water."},
 	"n3_mick": {"a": "Mick Doyle. Still my brother's car, before you start. Mine's still off the road."},
 	"doris_window": {"a": "Hello again, Dave love! Still raining, I see. Did you read my newsletter?",
@@ -101,12 +105,18 @@ static func later(convo: Dictionary) -> Dictionary:
 	var c: Dictionary = convo.duplicate(true)
 	var swap: Dictionary = LATER.get(c.id, {})
 	for k in swap:
-		if c.nodes.has(k):
+		var at: PackedStringArray = str(k).split("/")
+		if not c.nodes.has(at[0]):
+			continue
+		if at.size() > 1:
+			c.nodes[at[0]].options[int(at[1])].text = swap[k]
+		else:
 			c.nodes[k].text = swap[k]
 	return c
 
 
-static func arrivals(night_one: Array, night := 3) -> Array:
+## `taken`: what's been stolen from whose boot on other nights (they've noticed).
+static func arrivals(night_one: Array, night := 3, taken := {}) -> Array:
 	var pool := POOL.duplicate()
 	pool.shuffle()
 	var tonight: Array = pool.slice(0, FROM_POOL) + ["Kevin Platt", "R. Kessler"]
@@ -121,14 +131,14 @@ static func arrivals(night_one: Array, night := 3) -> Array:
 				d.convo = sandra()
 			"Michael Adeyemi":
 				d.admit = true
-				d.convo = michael()
+				d.convo = michael_robbed() if "guitar" in taken.get(d.name, []) else michael()
 			"Kevin Platt":
 				d.admit = true
 				d.erase("why")
 				d.convo = kevin()
 			"Dr Helen Marsh":
 				d.admit = true
-				d.convo = helen()
+				d.convo = helen_robbed() if "camera" in taken.get(d.name, []) else helen()
 			"Janet Lowe":
 				d.admit = true
 				d.convo = janet()
@@ -195,7 +205,7 @@ static func dale_call(night := 3) -> Array:
 			out.append(["Dale", "Good news: payroll's sorted. You're getting paid again from tonight. Last night's is gone, mind. Head office."])
 		var mid := [
 			["Dale", "Police are still doing their walk-rounds. More boots done over in town. Keep your eyes open."],
-			["Dale", "Facilities say the main car park's another week. At least. So it's still you."],
+			["Dale", "Facilities say the hospital car park's another week. At least. So it's still you."],
 			["Dale", "Ward Seven'll ring if there's changes. You know the drill. Write it down."],
 		]
 		out.append(mid[night % mid.size()])
@@ -204,8 +214,8 @@ static func dale_call(night := 3) -> Array:
 	return [
 		["Dale", "Dave. Sunday. Same drill: name on the list, card in date, plate matches."],
 		["Dale", "Kevin Platt's on the list proper now. And Mick Doyle's back, supposedly."],
-		["Dale", "You can get up and walk the lot tonight if you want. G to get up. Take the torch."],
-		["Dale", "Bad news: payroll's frozen this week. Head office cock-up. No wages tonight, I'm sorry."],
+		["Dale", "Patrols are back on, if you fancy stretching your legs. G to get up. Take the torch."],
+		["Dale", "Bad news: payroll's frozen. Head office cock-up. No wages tonight, I'm sorry."],
 		["Dale", "Ward Seven might ring with a change to the list. Write it down."],
 		["Dale", "And the police are doing walk-rounds. There's been break-ins this side of town."],
 		["Dale", "Right. Bed."],
@@ -232,10 +242,22 @@ static func michael() -> Dictionary:
 			{"text": "Anything worth nicking in yours?", "next": "d", "effects": [{"risk": 3}]},
 			{"text": "You're cheerful for a Sunday.", "next": "e"}]},
 		"b": {"speaker": "Michael", "text": "Here. Same face, same car.", "next": ""},
-		"e": {"speaker": "Michael", "text": "Gig after my shift! Guitar's in the boot. Seven o'clock, the Red Lion. Come along.",
-			"next": "", "effects": [{"note": "Michael Adeyemi: guitar in his boot (gig at 7am)"}]},
+		"e": {"speaker": "Michael", "text": "Gig tomorrow, before work! Guitar's in the boot. Seven o'clock, the Red Lion. Come along.",
+			"next": "", "effects": [{"note": "Michael Adeyemi: guitar in his boot (gig tomorrow)"}]},
 		"c": {"speaker": "Michael", "text": "Good man. I'd lock it if the lock worked.", "next": ""},
 		"d": {"speaker": "Michael", "text": "...Funny. Very funny. Card, is it?", "next": ""}}}
+
+
+## Once his guitar's gone from his boot.
+static func michael_robbed() -> Dictionary:
+	return {"id": "n4_michael_robbed", "start": "a", "nodes": {
+		"a": {"speaker": "Michael", "text": "Alright Dave. Somebody's had my guitar. Out of the boot, in here. You didn't see anyone, did you?", "options": [
+			{"text": "Card, please, Michael.", "next": "b", "safe": true},
+			{"text": "Not a soul. Sorry, mate.", "next": "c"},
+			{"text": "Have you told Dale?", "next": "d"}]},
+		"b": {"speaker": "Michael", "text": "Here. Same face. Bit less cheerful.", "next": ""},
+		"c": {"speaker": "Michael", "text": "No. Nobody ever does. I'd know it anywhere, mind. My name's inside it.", "next": ""},
+		"d": {"speaker": "Michael", "text": "He says he'll look into it. From his bed.", "next": ""}}}
 
 
 static func kevin() -> Dictionary:
@@ -265,8 +287,18 @@ static func helen() -> Dictionary:
 			"next": "", "effects": [{"note": "Dr Marsh: husband's camera bag in her boot"}]}}}
 
 
+## Once her husband's camera's gone from her boot.
+static func helen_robbed() -> Dictionary:
+	return {"id": "n4_helen_robbed", "start": "a", "nodes": {
+		"a": {"speaker": "Dr Marsh", "text": "Evening. Somebody has taken my husband's camera. Out of my boot, in this car park, while I was at work.", "options": [
+			{"text": "Card, please, Doctor.", "next": "b", "safe": true},
+			{"text": "I'm sorry. I didn't see anyone.", "next": "c"}]},
+		"b": {"speaker": "Dr Marsh", "text": "Here. At least somebody's checking something.", "next": ""},
+		"c": {"speaker": "Dr Marsh", "text": "No. It had our holiday on it. He's heartbroken.", "next": ""}}}
+
+
 ## Baxter at the window. If the player has the dealer note they can bring it up: he's scared, and
-## tells them to meet him by the payphone (the next talk is out there).
+## tells them to meet him at the back fence (the next talk is out there).
 static func tom() -> Dictionary:
 	return {"id": "n3_baxter", "start": "a", "nodes": {
 		"a": {"speaker": "Baxter", "text": "Tom Baxter. Medical Records. Card's... here somewhere. Sorry. Hands are shaking.", "options": [
@@ -282,7 +314,7 @@ static func tom() -> Dictionary:
 			"next": "", "effects": [{"flag": "baxter_scared"}, {"note": "Baxter: meet him at the back of the lot, by the fence"}]}}}
 
 
-## Baxter by the payphone (the next talk): he's calmer, and you can offer him something to sell.
+## Baxter at the back fence (the next talk): he's calmer, and you can offer him something to sell.
 static func baxter_payphone(has_stuff: bool) -> Dictionary:
 	return {"id": "baxter_payphone", "start": "a", "nodes": {
 		"a": {"speaker": "Baxter", "text": "Right. You've got me. I move things. Bits and bobs. Nobody gets hurt.", "options": [

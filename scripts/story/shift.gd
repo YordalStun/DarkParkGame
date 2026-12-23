@@ -110,7 +110,8 @@ var _leavers: Array = []
 var _kessler_res: Dictionary = {}
 const NightTwo := preload("res://scripts/story/night_two.gd")
 ## The previous operator's margin notes (the logbook on the desk, night two on).
-const LOGBOOK_PAGE := "Mon   Quiet. Rain. Out of milk again.\n\nTue   Access road under water. Dale rang three times to ask if I was awake.\n\nWed   ROW C. Grey saloon. Been there since the flood. Nobody got out. Nobody got in. Bonnet was cold.\n\nThu   Still there. Counted the bays twice. Don't tell Dale.\n\nFri   It moved. Not far. Closer to the barrier. Light's on in the car, but nobody's in it.\n\n[i]... don't look at it for too long.[/i]"
+## Roy Kessler's last week: Friday is the 29th of September, the night he vanished (before the flood).
+const LOGBOOK_PAGE := "Mon 25 Sept   Quiet. Rain. Out of milk again.\n\nTue 26   Rain. Dale rang three times to ask if I was awake.\n\nWed 27   ROW C. Dark saloon. Third night running. Nobody got out. Nobody got in. Bonnet was cold.\n\nThu 28   Still there. Counted the bays twice. Don't tell Dale.\n\nFri 29   It moved. Not far. Closer to the barrier. Light's on in the car, but nobody's in it.\n\n[i]... don't look at it for too long.[/i]"
 const Dialog := preload("res://scripts/story/dialog.gd")
 const Hack := preload("res://scripts/story/hack.gd")
 const Samples := preload("res://scripts/story/dialogs/samples.gd")
@@ -178,7 +179,7 @@ func setup(p_world, p_hud, p_inspect) -> void:
 		arrivals = ARRIVALS.duplicate(true)
 		list_now = LIST.duplicate(true)
 	if night >= 3:   # night three's own people and conversations (dialogs/night_three.gd)
-		arrivals = NightThree.arrivals(ARRIVALS, night)
+		arrivals = NightThree.arrivals(ARRIVALS, night, SaveGame.story("taken_from", {}))
 		list_now = NightThree.LIST.duplicate(true)
 	if night >= 3:   # night three is Sunday 15th; every night after is the next day
 		var dd: Array = NightThree.date_for(night)
@@ -1013,22 +1014,50 @@ func _on_logbook() -> void:
 
 
 # ------------------------------------------------------------------ phone
-## After the 3am car: Roy Kessler's wife, looking for him.
+## After the 3am car: Roy Kessler's wife, looking for him. She rings every night, and it's never the same
+## call twice until night five, when there's nobody on the line but the rain.
 func _kessler_call() -> Array:
-	var lines := [
-		["Woman", "Hello? Is that Booth 2? Lot C?"],
-		["Woman", "I'm sorry to ring so late. It's Margaret Kessler. Roy's wife."],
-		["Woman", "He hasn't been home since the twenty-ninth. The police say he just drove off. People do, they said."],
-		["Woman", "But he rang me tonight. Just now. First time in two weeks."],
-	]
-	if _kessler_res.get("decided", "") == "admitted":
-		lines.append(["Woman", "He said he was back at work. He said the new lad let him in, and he'd parked in Row C."])
-		lines.append(["Woman", "He sounded so cold. Is he there? Can you go and look? ...Please?"])
-	else:
-		lines.append(["Woman", "He said he was at work, but the new lad wouldn't let him in. He said he'd wait."])
-		lines.append(["Woman", "He said it's ever so cold, waiting. Is he out there? ...Can you see him?"])
-	lines.append(["", "(Before you can answer, she hangs up.)"])
-	return lines
+	var let_in: bool = _kessler_res.get("decided", "") == "admitted"
+	match night:
+		1:
+			return [
+				["Woman", "Hello? Is that Booth 2? Lot C?"],
+				["Woman", "I'm sorry to ring so late. It's Margaret Kessler. Roy's wife."],
+				["Woman", "He hasn't been home since the twenty-ninth. The police say he just drove off. People do, they said."],
+				["Woman", "But he rang me tonight. Just now. First time in two weeks."],
+				["Woman", "He said he was back at work. He said the new lad let him in, and he'd parked in Row C." if let_in \
+					else "He said he was at work, but the new lad wouldn't let him in. He said he'd wait."],
+				["Woman", "He sounded so cold. Is he there? Can you go and look? ...Please?" if let_in \
+					else "He said it's ever so cold, waiting. Is he out there? ...Can you see him?"],
+				["", "(Before you can answer, she hangs up.)"]]
+		2:
+			return [
+				["Margaret", "Hello? It's Margaret Kessler again. I'm sorry. I know what time it is."],
+				["Margaret", "He's just rung. Same time as last night."],
+				["Margaret", "He said you let him in. He said it's nice and quiet in Row C." if let_in \
+					else "He said you wouldn't lift the barrier. He wasn't cross about it. He said he'll try again tomorrow."],
+				["Margaret", "I asked him when he's coming home. He said, when the shift's over."],
+				["", "(You can hear rain on the line. It isn't raining where she is, she says. Then she's gone.)"]]
+		3:
+			return [
+				["Margaret", "It's only me. Margaret."],
+				["Margaret", "I rang the police again. I told them he's in your car park. They said they'd walked round it and there's nobody there."],
+				["Margaret", "He says the water's coming up round the wheels. Is it? Is it flooded, where you are?" if let_in \
+					else "He says he's at your window every night. He says you look tired."],
+				["Margaret", "I could hear him walking up and down. It sounded like he was walking in a puddle."],
+				["", "(She waits for you to say something. Then she hangs up.)"]]
+		4:
+			return [
+				["Margaret", "I won't keep you, love. I've left his dinner in the oven. Silly, isn't it?"],
+				["Margaret", "He says I'm not to ring you any more. He says you've got enough on."],
+				["Margaret", "He says there's room for one more in Row C." if let_in \
+					else "He says he doesn't mind waiting. He says everybody comes out to look, in the end."],
+				["Margaret", "You won't, will you? Go out and look? Promise me."],
+				["", "(The line goes dead before you can promise.)"]]
+	return [
+		["", "(Nobody speaks. It sounds like rain on the roof of a car, a long way off.)"],
+		["Margaret", "...Roy? Is that you?"],
+		["", "(She hangs up.)"]]
 
 
 ## Dale on the complaints (single player): 5+ he's suspicious, 7+ he thinks it's Dave.
@@ -1054,6 +1083,7 @@ func _dale_call() -> Array:
 		["Dale", "If they're good, type the reg into GateLog, then the green button lifts the barrier."],
 		["Dale", "Not on the list, or the card's out of date? They don't come in. I don't care how nice they are."],
 		["Dale", "Take your time with them, mind. Nobody gets in till you press that button."],
+		["Dale", "And never mind the patrols while it's like this. Stay in the dry."],
 		["Dale", "Facilities reckon the water'll be gone by Monday. Don't hold your breath."],
 		["Dale", "Right. I'm off to bed. Don't ring me."],
 	]

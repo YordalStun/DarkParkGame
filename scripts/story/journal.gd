@@ -100,11 +100,19 @@ const PEOPLE := {
 	"R. Kessler": "Says he's night security from Booth 2. His card ran out in September. He knew my name.",
 }
 
+## What I write before I know better: Kevin's dog, Michael's band and Baxter's sideline aren't in the book
+## until I've found out.
+const PEOPLE_FIRST := {
+	"Michael Adeyemi": "Porter. Jokes about the flood (\"the swimming pool\").",
+	"Kevin Platt": "Porter. Says he's covering for Mick Doyle.",
+	"Tom Baxter": "Medical Records. Friendly enough. His card was a fortnight out of date.",
+}
+
 ## Mechanics pages: id -> [title, text, what unlocks it ("night:N", "ms:id", "coop", "up:id")].
 const MECH := {
 	"journal": ["This journal", "J opens it, any time. It tells me what I'm meant to be doing, who I've met and how things work.\n\nTap a job to see what to do next, and make one my main job: it stays in the corner of my eye.\n\nStuck? After a while a \"Need a nudge?\" line turns up under the job.\n\nMy own notes go in the notepad (N).", "night:1"],
 	"window": ["The side window", "Cars stop at the side window. Open it, take their ID card and check it against tonight's list: the name, the staff number, the date on the card.\n\nRight person: raise the barrier. Wrong: refuse them.", "night:1"],
-	"barrier": ["The barrier", "The two buttons on the desk raise and lower the barrier. Let a car through, then lower it again before the next one.", "night:1"],
+	"barrier": ["The barrier", "The two buttons under the side window: green raises the barrier, red lowers it. Let a car through, then lower it again before the next one.", "night:1"],
 	"logbook": ["Clocking out", "At 07:00 the shift is over. Turn the PC off and sign the logbook to go home.", "night:1"],
 	"notepad": ["My notepad", "N opens the notepad. Write anything: names, numbers, what people said. Some things get written in for me.", "night:1"],
 	"plates": ["Number plates", "Click the car's plate to read it. From night two the car has to be the one on the list, too.", "night:2"],
@@ -445,11 +453,18 @@ func visitors() -> Array:
 		var m: Dictionary = state.met[nm]
 		var p := m.duplicate()
 		p["name"] = nm
-		p["blurb"] = PEOPLE.get(nm, "")
+		p["blurb"] = _blurb(nm)
 		p["facts"] = state.facts.get(nm, [])
 		p["took"] = state.took.get(nm, [])
 		out.append(p)
 	return out
+
+
+func _blurb(nm: String) -> String:
+	var known: bool = story.flags.get("dealer_note", false) if nm == "Tom Baxter" else state.facts.has(nm)
+	if PEOPLE_FIRST.has(nm) and not known:
+		return PEOPLE_FIRST[nm]
+	return PEOPLE.get(nm, "")
 
 
 ## How many of tonight's regulars I haven't met yet (for the "and N I haven't met" line).
@@ -469,7 +484,7 @@ func guards() -> Array:
 		var gi: int = Net.guard_of(id) if Net.active() else 0
 		var nm: String = Net.label(id) if Net.active() else "Dave"
 		var who := ("Dave (me)" if not Net.active() else "Me") if id == me else nm
-		var txt := "Night guard, Booth 1, Ashford General's staff car park. On nights since Friday the 13th. Nobody told me about the flood." if id == me \
+		var txt := "Night guard, Booth 2, Lot C. On nights since Tuesday the 10th. The hospital flooded the night before, so I got their cars as well. Nobody told me about that." if id == me \
 			else "On nights with me: the %s armband. One of us on the window, one out on the lot." % _colour(gi)
 		out.append({"key": "guard_%d" % gi, "name": who if id != me or not Net.active() else "Me (%s)" % nm, "guard": gi, "text": txt})
 	var roy := "The guard before me, on the MISSING poster by the door. Last seen 29 September, Lot C. His coat's still on the hook."

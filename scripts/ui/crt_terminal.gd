@@ -17,7 +17,7 @@ var _blink := 0.0
 var log_lines: Array[String] = [
 	"23:00  SHIFT CHANGE - OPERATOR LOGGED IN",
 	"23:02  GATE ARM TEST ............ OK",
-	"23:03  CAMERA LINK 1-4 ........ NO SIGNAL",
+	"23:03  CAMERA LINK 1-4 ........ OK",
 ]
 
 

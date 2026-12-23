@@ -68,7 +68,7 @@ static func dale_call() -> Array:
 
 static func ward_call() -> Array:
 	return [
-		["Sister Okafor", "Hello? Is that the car park gatehouse? Sister Okafor, night manager at the General."],
+		["Sister Okafor", "Hello? Is that the car park gatehouse? Sister Okafor, Ward Seven, up at the General. I look after the night list."],
 		["Sister Okafor", "Two changes to tonight's list, love. Janet Lowe is off. The pharmacy's shut tonight, so she shouldn't be coming in."],
 		["Sister Okafor", "And we've a porter covering for Mick Doyle: Kevin Platt, staff number 40612."],
 		["Sister Okafor", "He's in a white van. B908 RWD. B-nine-oh-eight, R-W-D."],

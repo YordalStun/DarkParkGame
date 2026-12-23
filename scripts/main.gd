@@ -1078,7 +1078,7 @@ func _journal_test() -> void:
 		if p.name in ["Sandra Pike", "Michael Adeyemi", "Kevin Platt", "Dr Helen Marsh", "Janet Lowe", "Tom Baxter", "R. Kessler"]:
 			j.met(p)
 	j.learn("Kevin Platt: dog = Biscuit")
-	j.learn("Michael Adeyemi: guitar in his boot (gig at 7am)")
+	j.learn("Michael Adeyemi: guitar in his boot (gig tomorrow)")
 	j.learn("Sandra: grey car in Row C every night, nobody gets out")
 	j.learn("Dr Marsh: husband's camera bag in her boot")
 	j.took("Michael Adeyemi", "Guitar")

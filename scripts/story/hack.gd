@@ -208,7 +208,7 @@ func _process(delta: float) -> void:
 func file_text(file_id: String) -> String:
 	match file_id:
 		"rota":
-			return "ASHFORD GENERAL - PORTERS AND NIGHT STAFF - ROTA\n------------------------------------------------\nPIKE, S      Ward 7      Fri-Sun   NIGHTS\nADEYEMI, M   Portering   Fri-Sat   NIGHTS\nPLATT, K     Portering   (agency)  COVER\nDOYLE, M     Portering   OFF SICK until further notice\nMARSH, Dr H  A&E         Fri       ON CALL\nLOWE, J      Pharmacy    OFF - pharmacy closed Fri\n"
+			return "ASHFORD GENERAL - PORTERS AND NIGHT STAFF - ROTA\n------------------------------------------------\nPIKE, S      Ward 7      NIGHTS all week\nADEYEMI, M   Portering   NIGHTS all week\nPLATT, K     Portering   (agency) COVER\nDOYLE, M     Portering   off sick to Sat 14, back Sun 15\nMARSH, Dr H  A&E         ON CALL, nights\nLOWE, J      Pharmacy    NIGHTS (closed Sat 14)\nBAXTER, T    Records     NIGHTS\nFENN, D      Ward 7      COVER - ring the car park first\n"
 		"visitors":
 			var t := "VISITOR AND VEHICLE LOG - LOT C BARRIER\n--------------------------------------\nname              staff no  vehicle     usual arrival\n"
 			for p in story.arrivals:
