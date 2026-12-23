@@ -60,13 +60,28 @@ def rough(x, sr):
     return seconds_rms(signal.sosfilt(signal.butter(2, [25, 150], "band", fs=sr, output="sos"), y), sr)
 
 
-def measure(name, x, sr, out, skip=12):
+def longest_silence(lv):
+    """[(first second, how many seconds)] of everything below -70 dBFS."""
+    out, at = [], None
+    for i, v in enumerate([*lv, 0.0]):
+        if v <= -70.0 and at is None:
+            at = i
+        elif v > -70.0 and at is not None:
+            out.append((at, i - at))
+            at = None
+    return out
+
+
+def measure(name, x, sr, out, skip=12, loads=0):
+    """loads: how many times the game goes back through its loading screen (a few silent seconds each) in this."""
     x = x[skip * sr:]
     lv = db(seconds_rms(x, sr))
     peak = float(db(np.abs(x).max()))
     med = float(np.median(lv))
     check(peak < -6.0, "%s: the loudest moment is %.1f dBFS (typically %.0f)" % (name, peak, med))
-    check(lv.min() > -70.0, "%s: it never goes dead (quietest second %.0f dBFS)" % (name, lv.min()))
+    dead = longest_silence(lv)
+    check(len(dead) <= loads and all(n <= 5 for _, n in dead), "%s: it never goes dead%s (quietest second %.0f dBFS, silences %s)" % (
+        name, " except while the next night loads" if loads else "", lv.min(), dead))
     ten = np.convolve(10 ** (lv / 10), np.ones(10) / 10, "valid")
     check(10 * np.log10(ten.max()) < med + 9.0, "%s: no ten seconds are more than 9 dB over the usual (%.1f)" % (name, 10 * np.log10(ten.max()) - med))
     piles = [m for m in re.findall(r'"([^"]+)": (\d+)', "\n".join(l for l in out.splitlines() if l.startswith("AUDIO"))) if int(m[1]) > 5]
@@ -91,7 +106,7 @@ if "--long" in sys.argv:
     x, out = record(["--autoplay=perfect", "--night=1", "--nights=4", "--perflog=30"], 6000, 48000)
     played = out.count("BOT RESULT: PASS")
     check(played == 4, "%d nights in one sitting (%d minutes)" % (played, len(x) / 48000 / 60))
-    measure("four nights", x, 48000, out)
+    measure("four nights", x, 48000, out, loads=3)
     n = len(x) // 48000 // 4
     lv, ro = seconds_rms(x, 48000), rough(x, 48000)
     a, b = db(np.median(lv[60:n])), db(np.median(lv[-n:-60]))

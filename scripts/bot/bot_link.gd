@@ -74,6 +74,10 @@ func setup(p_main: Node, args: Dictionary) -> void:
 	if ClassDB.class_exists("Logger") and OS.has_method("add_logger"):
 		_logger = load("res://scripts/bot/bot_logger.gd").new()
 		OS.add_logger(_logger)
+	# With no window the screen is 64 x 64, and the < and > buttons at its edges cover most of it: they
+	# took every click meant for the desk.
+	if DisplayServer.get_name() == "headless":
+		get_tree().root.size = Vector2i(1280, 720)
 	ws.outbound_buffer_size = 8 * 1024 * 1024
 	ws.inbound_buffer_size = 1024 * 1024
 	_connect()
@@ -143,6 +147,7 @@ func _process(delta: float) -> void:
 			_frame_t = 1.0 / frame_fps
 			_send_frame()
 	_watch_text()
+	_listen()
 	_flush_log()
 
 
@@ -237,7 +242,7 @@ func state() -> Dictionary:
 		for c in (main.get_children() if main != null else []):
 			if c.get_script() != null and str(c.get_script().resource_path).ends_with("title_screen.gd"):
 				d.scene = "title"
-		d.buttons = _buttons()
+		d.buttons = _buttons_out()
 		return d
 	var story = _story()
 	var hud = _hud()
@@ -277,13 +282,139 @@ func state() -> Dictionary:
 	d.can_roam = story.roam != null
 	d.in_chair = story.roam.in_chair if story.roam != null else true
 	d.things = _things()
-	d.buttons = _buttons()
+	d.buttons = _buttons_out()
 	d.pc = _pc_state()
+	d.end_screen = _end_screen() != null
+	d.truth = _truth()
 	d.net = {"active": Net.active(), "host": Net.is_host(), "id": Net.my_id() if Net.active() else 1,
 		"players": Net.ids() if Net.active() else [1]}
 	d.events = _events.duplicate()
 	_events.clear()
 	return d
+
+
+## What's really going on behind the scenes. For the testbot's checks: the AI is never shown this.
+func _truth() -> Dictionary:
+	var story = _story()
+	var t := {"mix_rate": int(AudioServer.get_mix_rate())}
+	if _heard_n > 0:   # (two states can go out in one frame)
+		t.loudest_db = snappedf(_loudest, 0.1)
+		t.average_db = snappedf(_average_db(), 0.1)
+	_loudest = -200.0
+	_heard = 0.0
+	_heard_n = 0
+	var ends := 0
+	for c in story.get_children():
+		if c.get_script() != null and str(c.get_script().resource_path).ends_with("end_screen.gd"):
+			ends += 1
+	t.end_screens = ends
+	t.ringing = story._ring != null and story._ring.playing if story.get("_ring") != null else false
+	t.dialog = story.get("dialog") != null and story.dialog.active
+	t.in_call = story._in_call
+	t.standing_people = _people()
+	var cars := []
+	for n in _find_script("visitor_car.gd"):
+		cars.append({"name": str(n.person.get("name", "")), "state": str(n.state), "id": n.get_instance_id(),
+			"at": [snappedf(n.global_position.x, 0.1), snappedf(n.global_position.z, 0.1)]})
+	t.cars = cars
+	var car = story.current
+	if car != null and is_instance_valid(car):
+		t.car = {"name": str(car.person.get("name", "")), "state": str(car.state), "reg": str(car.person.get("reg", "")),
+			"admit": bool(car.person.get("admit", true)), "card_out": bool(car.card_out)}
+	var boots := []
+	for m in _find_script("car_model.gd"):
+		if m.get("boot_open") == true:
+			boots.append({"id": m.get_instance_id(), "at": [snappedf(m.global_position.x, 0.1), snappedf(m.global_position.z, 0.1)]})
+	t.open_boots = boots
+	t.results = story.results.map(func(r): return {"name": str(r.name), "decided": str(r.decided), "admit": bool(r.admit), "checked": bool(r.checked)})
+	if world_ok():
+		var gate = main.world.lot.get("gate")
+		if gate != null and gate.get("is_open") != null:
+			t.barrier_up = gate.is_open
+			t.barrier_arm = snappedf(absf(rad_to_deg(gate._pivot.rotation.z)) / 80.0, 0.01) if gate.get("_pivot") != null else null   ## 0 = down, 1 = up
+		t.window_open = main.world.booth.side_is_open
+		t.light_on = main.world.booth.light_on
+	t.save = {"slot": SaveGame.slot, "night": SaveGame.data.get("night", 1), "coins": SaveGame.data.get("coins", 0),
+		"stash": SaveGame.data.get("stash", []), "upgrades": SaveGame.data.get("upgrades", {})}
+	t.text_problems = _text_problems() if Engine.get_process_frames() % 4 == 0 else []
+	return t
+
+
+func world_ok() -> bool:
+	return main != null and main.get("world") != null and main.world.get("booth") != null and main.world.get("lot") != null
+
+
+func _find_script(file: String) -> Array:
+	var out := []
+	var stack: Array = [main]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n.get_script() != null and str(n.get_script().resource_path).ends_with("/" + file):
+			out.append(n)
+		stack.append_array(n.get_children())
+	return out
+
+
+## The figures standing or walking about outside (not the drivers in their cars): [name, x, z].
+func _people() -> Array:
+	var out := []
+	for n in _find_script("person_model.gd"):
+		if n.is_visible_in_tree():
+			out.append([str(n.name), snappedf(n.global_position.x, 0.1), snappedf(n.global_position.z, 0.1)])
+	return out.slice(0, 20)
+
+
+## Text a player can't read all of: it runs off the screen, or it's too long for its box.
+func _text_problems() -> Array:
+	var out := []
+	var screen := Rect2(Vector2.ZERO, main.get_viewport().get_visible_rect().size).grow(4.0)
+	var stack: Array = [main]
+	while not stack.is_empty() and out.size() < 6:
+		var n: Node = stack.pop_back()
+		if n is SubViewport or n is SubViewportContainer or n is Node3D or (n is CanvasItem and not n.visible):
+			continue
+		stack.append_array(n.get_children())
+		if not (n is Label or n is RichTextLabel) or _alpha(n) < 0.15 or str(n.text).strip_edges() == "":
+			continue
+		var scrolls := false   # (inside a list you can scroll, it's fine to reach past the edge)
+		var up: Node = n.get_parent()
+		while up != null and up != main:
+			scrolls = scrolls or up is ScrollContainer
+			up = up.get_parent()
+		if scrolls:
+			continue
+		var r: Rect2 = n.get_global_rect()
+		var text := _plain(str(n.text)).replace("\n", " / ").left(90)
+		if n is Label and n.autowrap_mode != TextServer.AUTOWRAP_OFF and n.get_visible_line_count() < n.get_line_count() \
+				and (n.clip_text or n.max_lines_visible > 0 or n.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING):
+			out.append("cut short: \"%s\"" % text)
+		elif n is RichTextLabel and not n.scroll_active and not n.fit_content and n.get_content_height() > n.size.y + 6.0:
+			out.append("too long for its box: \"%s\"" % text)
+		else:
+			var bottom: float = r.position.y + (n.get_line_count() * n.get_line_height() if n is Label else float(n.get_content_height()))
+			if r.position.x < screen.position.x or r.end.x > screen.end.x or r.position.y < screen.position.y or bottom > screen.end.y:
+				if r.intersects(screen):   # (not something parked off screen, waiting to slide in)
+					out.append("runs off the screen: \"%s\"" % text)
+	return out
+
+
+## How loud the game has been since the last state (dBFS), from the end of the mixer.
+var _loudest := -200.0
+var _heard := 0.0
+var _heard_n := 0
+
+
+func _listen() -> void:
+	var db := maxf(AudioServer.get_bus_peak_volume_left_db(0, 0), AudioServer.get_bus_peak_volume_right_db(0, 0))
+	if is_nan(db) or is_inf(db):
+		db = 99.0 if is_nan(db) or db > 0.0 else -200.0
+	_loudest = maxf(_loudest, db)
+	_heard += db_to_linear(minf(db, 40.0))
+	_heard_n += 1
+
+
+func _average_db() -> float:
+	return linear_to_db(maxf(_heard / maxi(1, _heard_n), 0.000001))
 
 
 func perf() -> Dictionary:
@@ -471,13 +602,14 @@ func _aim_point(it: Node3D) -> Vector3:
 
 ## Buttons on screen (menus, the end-of-night report, dialog options, pop-ups). The testing menu and
 ## QUIT are left out: the AI should play the game, not use the cheats or close it.
-func _buttons() -> Array:
+## hidden: the ones kept from the AI too (QUIT and the testing menu), for the testbot's hunts.
+func _buttons(hidden := false) -> Array:
 	var out := []
 	if main == null:
 		return out
 	var skip: Array = []
 	var hud = _hud()
-	if hud != null and hud.get("_pages") != null and hud._pages.has("TESTING"):
+	if not hidden and hud != null and hud.get("_pages") != null and hud._pages.has("TESTING"):
 		skip.append(hud._pages["TESTING"])
 		if hud._tab_btns.has("TESTING"):
 			skip.append(hud._tab_btns["TESTING"])
@@ -492,16 +624,20 @@ func _buttons() -> Array:
 			var text := _plain(str(n.get("text"))) if n.get("text") != null else ""
 			if text == "" and n.get("tooltip_text") != null:
 				text = str(n.tooltip_text)
-			if "QUIT" in text.to_upper() or r.size.x <= 1.0:
+			if ("QUIT" in text.to_upper() and not hidden) or r.size.x <= 1.0:
 				continue
 			var c := r.get_center()
 			if c.x < 0 or c.y < 0 or c.x > root_size.x or c.y > root_size.y:
 				continue
-			out.append({"id": "b%d" % n.get_instance_id(), "text": text,
+			out.append({"id": "b%d" % n.get_instance_id(), "text": text, "rect": r,
 				"at": [snappedf(c.x / root_size.x, 0.01), snappedf(c.y / root_size.y, 0.01)]})
 		for ch in n.get_children():
 			stack.append(ch)
-	return out.slice(0, 40)
+	return out.slice(0, 120 if hidden else 40)
+
+
+func _buttons_out(hidden := false) -> Array:
+	return _buttons(hidden).map(func(b): return {"id": b.id, "text": b.text, "at": b.at})
 
 
 func _pc() -> Node:
@@ -529,11 +665,27 @@ func _pc_state() -> Dictionary:
 			wins.append({"title": str(w.title), "active": true, "dialog": true, "rect": [int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y)]})
 	d.windows = wins
 	var items := []
+	var words := []
 	var stack: Array = [desk.ui] if desk.ui != null else []
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		if n is Control and not n.is_visible_in_tree():
 			continue
+		var file := str(n.get_script().resource_path).get_file() if n.get_script() != null else ""
+		if file == "menu_popup.gd":   # the Start menu and every other menu (they're drawn, not made of buttons)
+			for i in n.items.size():
+				if not n.items[i].get("sep", false):
+					var top: float = n.global_position.y + n._row_tops[i]
+					items.push_front({"kind": "Menu", "text": str(n.items[i].text) + (" >" if n.items[i].has("sub") else "") + (" (greyed out)" if n.items[i].get("dis", false) else ""),
+						"at": [int(n.global_position.x + n.size.x * 0.5), int(top + n._row_h * 0.5)]})
+			continue
+		if file == "menu_bar.gd":
+			for i in n.menus.size():
+				var mr: Rect2 = n._rects[i]
+				items.append({"kind": "MenuBar", "text": str(n.menus[i][0]), "at": [int(n.global_position.x + mr.get_center().x), int(n.global_position.y + mr.get_center().y)]})
+			continue
+		if (n is Label or n is RichTextLabel) and words.size() < 40 and _plain(str(n.text)).strip_edges().length() > 2:
+			words.append(_plain(str(n.text)).strip_edges().left(300))
 		if n is Control and n.get("caption") != null and n.get("action") != null:   # a desktop icon (double click)
 			var ir: Rect2 = n.get_global_rect()
 			items.append({"kind": "Icon", "text": str(n.caption), "at": [int(ir.get_center().x), int(ir.get_center().y)]})
@@ -545,9 +697,19 @@ func _pc_state() -> Dictionary:
 				text = _plain(str(n.text)).left(40)
 			if r.size.x > 1.0 and r.position.x < 640 and r.position.y < 480:
 				items.append({"kind": n.get_class(), "text": text, "at": [int(r.get_center().x), int(r.get_center().y)]})
+		if n is ItemList:   # the rows of a list (tonight's staff, mail, files)
+			var box: Rect2 = n.get_global_rect()
+			for i in mini(n.item_count, 25):
+				var ir: Rect2 = n.get_item_rect(i)
+				var at: Vector2 = box.position + Vector2(minf(60.0, box.size.x * 0.4), ir.get_center().y - n.get_v_scroll_bar().value)
+				if box.has_point(at):
+					items.append({"kind": "Row", "text": str(n.get_item_text(i)).strip_edges().left(60), "at": [int(at.x), int(at.y)],
+						"picked": n.is_selected(i)})
 		for c in n.get_children():
 			stack.append(c)
-	d.items = items.slice(0, 60)
+	d.items = items.slice(0, 80)
+	d.text = words
+	d.busy = bool(desk.busy) if desk.get("busy") != null else false
 	return d
 
 
@@ -629,6 +791,11 @@ func _on_command(m: Dictionary) -> void:
 				_send({"t": "bench", "id": m.get("id", 0), "frames": _bench_stats()})
 		"state":
 			_send(state())
+		"buttons":    # every button, QUIT and the testing menu's too
+			_send({"t": "result", "id": m.get("id", 0), "ok": true, "buttons": _buttons_out(true)})
+		"surfaces":   # surfaces lying in exactly the same place: they flicker
+			var scan = load("res://scripts/bot/surface_scan.gd").new()
+			_send({"t": "result", "id": m.get("id", 0), "ok": true, "found": scan.run(main.world), "faces": scan.faces()})
 		"quit":
 			get_tree().quit(int(m.get("code", 0)))
 
@@ -772,6 +939,9 @@ func _run_action(m: Dictionary) -> void:
 	if _busy:
 		_send({"t": "result", "id": rid, "ok": false, "msg": "still doing the last action"})
 		return
+	if not _loaded() and not str(m.get("name", "")) in ["press", "key", "type", "wait"]:
+		_send({"t": "result", "id": rid, "ok": false, "changed": false, "msg": "you're on the title screen: press one of its buttons"})
+		return
 	_busy = true
 	var was_held := _held
 	_hold(false)
@@ -784,6 +954,8 @@ func _run_action(m: Dictionary) -> void:
 			res = await _act_use(str(args.get("id", "")), str(args.get("how", "click")))
 		"go_to":
 			res = await _act_go_to(str(args.get("id", "")))
+		"walk_to":
+			res = await _act_walk_to(float(args.get("x", 0)), float(args.get("z", 0)), float(args.get("near", 0.6)))
 		"press":
 			res = await _act_press(str(args.get("id", "")))
 		"choose":
@@ -797,22 +969,27 @@ func _run_action(m: Dictionary) -> void:
 		"walk":
 			res = await _act_walk(str(args.get("dir", "forward")), float(args.get("seconds", 1.5)))
 		"back":
-			# Right click off the computer's glass (a corner): on the glass the computer takes the click itself.
-			var corner := Vector2(12, get_tree().root.size.y - 12)
-			_mouse_button(corner, MOUSE_BUTTON_RIGHT, true)
-			_mouse_button(corner, MOUSE_BUTTON_RIGHT, false)
-			await _settle(0.8)
-			res = {"ok": true, "msg": "right click (back / sit back)"}
+			if _loaded() and _cam().focus != null:
+				res = {"ok": await _sit_back(), "msg": "right click (back / sit back)"}
+			else:
+				_mouse_button(Vector2(12, 12), MOUSE_BUTTON_RIGHT, true)
+				_mouse_button(Vector2(12, 12), MOUSE_BUTTON_RIGHT, false)
+				await _settle(0.8)
+				res = {"ok": true, "msg": "right click (back)"}
 		"continue":
-			_mouse_button(Vector2(get_tree().root.size) * 0.5, MOUSE_BUTTON_LEFT, true)
-			_mouse_button(Vector2(get_tree().root.size) * 0.5, MOUSE_BUTTON_LEFT, false)
-			await _settle(0.5)
-			res = {"ok": true, "msg": "clicked to continue"}
+			# SPACE moves a line on. (A click does too, but if no line is waiting it uses whatever's under the pointer.)
+			if _loaded() and not _hud().waiting_click:
+				await _settle(1.0)
+				res = {"ok": true, "msg": "no line is waiting for a click" + (": this one goes by itself" if _subtitle() != "" else "")}
+			else:
+				_key(KEY_SPACE, true)
+				_key(KEY_SPACE, false)
+				await _settle(0.5)
+				res = {"ok": true, "msg": "moved the line on"}
 		"pc_click":
 			res = await _act_pc_click(int(args.get("x", 0)), int(args.get("y", 0)), bool(args.get("double", false)), bool(args.get("right", false)))
 		"wait":
-			await _settle(clampf(float(args.get("seconds", 3.0)), 0.1, 60.0))
-			res = {"ok": true, "msg": "waited"}
+			res = await _act_wait(clampf(float(args.get("seconds", 3.0)), 0.1, 900.0), bool(args.get("until", false)), float(args.get("speed", 0.0)))
 	var after := _signature()
 	res.changed = before != after
 	await get_tree().process_frame   # let _watch_text pick up a notice shown on the last frame
@@ -853,9 +1030,28 @@ func _signature() -> String:
 	var story = _story()
 	var jr = story.get("journal_ui")
 	var journal_open: bool = jr != null and bool(jr.is_open)
-	return "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [cam.state, cam.focus, hud.money, hud._objectives.size(),
+	return "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [hud.paused, cam.state, cam.focus, hud.money, hud._objectives.size(),
 		hud._choice_open, _subtitle().left(40), str(story._phone_answered) + str(story._phone_ringing) + str(main.world.props.radio_player.is_on) + str(_pc_state().get("state", "")), main.inspect.is_open, _pc_state().get("windows", []).size(),
-		journal_open, cam.blocked]
+		journal_open, cam.blocked] + _pc_print() + _booth_print()
+
+
+func _booth_print() -> String:
+	if not world_ok():
+		return ""
+	var gate = main.world.lot.get("gate")
+	return "|%s%s%s%s" % [main.world.booth.side_is_open, main.world.booth.light_on, gate.is_open if gate != null else "", main.inspect.mode]
+
+
+## What's typed, picked and open on the PC's screen.
+func _pc_print() -> String:
+	var pc := _pc_state()
+	if not pc.get("leaned_in", false) or not pc.has("items"):
+		return ""
+	var out := ""
+	for i in pc.items:
+		if not str(i.text).contains(":"):   # (the clock on the taskbar isn't an answer to anything)
+			out += "%s%s%s;" % [i.kind, i.text, i.get("picked", "")]
+	return "|%d" % hash(out)
 
 
 ## Wait in game time, but never longer than a few real seconds (or forever at speed 0).
@@ -869,52 +1065,114 @@ func _settle(seconds: float) -> void:
 		real += d / maxf(Engine.time_scale, 0.0001)
 
 
-func _act_use(id: String, how: String) -> Dictionary:
+## Lets time pass. until: stop as soon as something wants the player (the phone, a car, a line, an end screen).
+## speed: how fast it goes by (0 = as it is).
+func _act_wait(seconds: float, until: bool, speed: float) -> Dictionary:
+	var was := Engine.time_scale
+	if speed > 0.0:
+		Engine.time_scale = clampf(speed, 0.05, 60.0)
+	var before := _wants_you()
+	var t := 0.0
+	var found := ""
+	while t < seconds and found == "":
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		if until:
+			for w in _wants_you():
+				if not w in before:
+					found = w
+			before = _wants_you()
+	if speed > 0.0:
+		Engine.time_scale = was
+	return {"ok": true, "msg": "waited" if found == "" else "waited until " + found, "waited_for": found}
+
+
+## What's going on right now that a player would react to.
+func _wants_you() -> Array:
+	var out := []
+	if not _loaded():
+		return out
+	var story = _story()
+	var hud = _hud()
+	if story._phone_ringing and not story._phone_answered:
+		out.append("the phone rang")
+	if hud.waiting_click:
+		out.append("someone spoke")
+	if hud._choice_open and hud._choice_can_answer:
+		out.append("someone asked you something")
+	var car = story.current
+	if car != null and is_instance_valid(car) and car.state == "waiting":
+		out.append("a car stopped at the side window")
+	for o in hud._objectives:
+		if not o.done:
+			out.append("there was something new to do (%s)" % _plain(str(o.text)))
+	if _end_screen() != null:
+		out.append("the night was over")
+	return out
+
+
+func _end_screen() -> Node:
+	var story = _story()
+	if story == null:
+		return null
+	for c in story.get_children():
+		if c.get_script() != null and str(c.get_script().resource_path).ends_with("end_screen.gd"):
+			return c
+	return null
+
+
+func _act_use(id: String, how: String, deep := 0) -> Dictionary:
 	var it := _thing(id)
 	if it == null:
 		return {"ok": false, "msg": "no such thing (%s)" % id}
 	var cam = _cam()
-	if cam.state == cam.State.MOVING:
-		await _settle(1.0)
+	var what := str(it.prompt)   # (a window's name changes when it's clicked: "Open window", "Close window")
+	if _hud().paused:
+		return {"ok": false, "msg": "the pause screen is open: press RESUME first"}
+	if _hud().waiting_click:
+		return {"ok": false, "msg": "someone is talking and the line is waiting for a click, so a click only moves it on: use continue until they've finished"}
+	await _still()
+	if cam.blocked:
+		return {"ok": false, "msg": "something is open on screen (notepad, journal, a card or a menu): close it first (ESCAPE, or its button)"}
 	if cam.state == cam.State.WALK:
 		var r := await _face(it)
 		if not r.ok:
 			return r
-		if how == "e":
-			_key(KEY_E, true)
-			_key(KEY_E, false)
-		else:
-			_mouse_button(Vector2(get_tree().root.size) * 0.5, MOUSE_BUTTON_LEFT, true)
-			_mouse_button(Vector2(get_tree().root.size) * 0.5, MOUSE_BUTTON_LEFT, false)
-		await _settle(0.8)
-		return {"ok": true, "msg": "used %s (%s)" % [it.prompt, "E" if how == "e" else "click"]}
+		var used := await _click_it(it, Vector2(get_tree().root.size) * 0.5, how == "e")
+		return {"ok": used, "msg": ("used %s (%s)" if used else "%s didn't answer to that (%s)") % [what, "E" if how == "e" else "click"]}
 	# Seated or leaned in: move the pointer onto it, check the game shows its name, click.
-	if cam.blocked:
-		return {"ok": false, "msg": "something is open on screen (notepad, journal, a card or a menu): close it first (ESCAPE, or its button)"}
-	if it.requires_focus != null and cam.focus != it.requires_focus:
-		return {"ok": false, "msg": "%s can only be used from the %s view: use %s first" % [it.prompt, it.requires_focus.prompt, it.requires_focus.prompt]}
 	if cam.outside and not it.outdoor:
 		return {"ok": false, "msg": "%s can only be used from inside the booth" % it.prompt}
 	if cam.focus == it:
 		return {"ok": false, "msg": "you're already at the %s (right click / back to sit back)" % it.prompt}
-	if cam.focus != null and cam.focus.zoom_look == Vector2.ZERO and it.requires_focus != cam.focus:   # the PC holds the view still
-		return {"ok": false, "msg": "you're leaned in to the %s: right click (action back) to sit back first" % cam.focus.prompt}
 	if how == "e":
 		return {"ok": false, "msg": "E does nothing while seated (it only works standing up, e.g. at the door). Seated, click things instead: action use"}
-	_aim_blocker = ""
-	var target := await _aim_seated(it)
-	if target.x < -1.5:
-		var why := "it's behind you or out of reach from the chair: turn to face it first (look left/right)"
-		if _aim_blocker != "":
-			why = "the pointer lands on %s instead" % _aim_blocker
-		return {"ok": false, "msg": "can't point at %s from here: %s" % [it.prompt, why]}
-	var size := Vector2(get_tree().root.size)
-	var px := (target * 0.5 + Vector2(0.5, 0.5)) * size
+	var first := ""
+	if cam.focus != null and it.requires_focus != cam.focus:   # leaned in to something else: sit back, like a player would
+		first = "sat back from the %s, " % cam.focus.prompt
+		if not await _sit_back():
+			return {"ok": false, "msg": "couldn't sit back from the %s" % cam.focus.prompt}
+	if it.requires_focus != null and cam.focus != it.requires_focus:
+		var r := await _act_use(_id_of(it.requires_focus), "click", deep + 1) if deep == 0 else {"ok": false, "msg": "too far away"}
+		if not r.ok or cam.focus != it.requires_focus:
+			return {"ok": false, "msg": "%s can only be used from the %s view, and getting there failed (%s)" % [it.prompt, it.requires_focus.prompt, r.msg]}
+		first += "leaned in to the %s, " % it.requires_focus.prompt
 	var ringing: bool = _story()._phone_ringing and not _story()._phone_answered
-	_mouse_button(px, MOUSE_BUTTON_LEFT, true)
-	_mouse_button(px, MOUSE_BUTTON_LEFT, false)
-	await _settle(0.8)
-	var msg := "clicked %s" % it.prompt
+	var landed := false
+	for go in 3:
+		_aim_blocker = ""
+		var target := await _aim_seated(it)
+		if target.x < -1.5:
+			var why := "it's behind you or out of reach from the chair: turn to face it first (look left/right)"
+			if _aim_blocker != "":
+				why = "the pointer lands on %s instead" % _aim_blocker
+			return {"ok": false, "msg": "can't point at %s from here: %s" % [it.prompt, why]}
+		landed = await _click_it(it, (target * 0.5 + Vector2(0.5, 0.5)) * Vector2(get_tree().root.size), false)
+		if landed or not is_instance_valid(it) or not it.enabled:
+			break
+	if not landed:
+		return {"ok": false, "msg": "%sclicked, but it wasn't %s that took the click" % [first, what]}
+	var msg := "%sclicked %s" % [first, what]
 	if it == main.world.props.phone_interact and not ringing:
 		if _story()._in_call and _story()._phone_answered:
 			msg += " (you're already on this call: use continue to hear the rest)"
@@ -925,51 +1183,102 @@ func _act_use(id: String, how: String) -> Dictionary:
 	return {"ok": true, "msg": msg}
 
 
-## Tries the middle of the hit box, then a few points round it, until the camera says it's hovered.
+## Clicks (or presses E) and says whether the thing really took it. A click that lands on something else
+## used to be reported as "clicked Telephone", and the test agent then clicked the window for ever.
+func _click_it(it: Interactable, px: Vector2, e: bool) -> bool:
+	var took := [false]
+	var on := func(): took[0] = true
+	var sig: Signal = it.key_used if e else it.activated
+	sig.connect(on)
+	if e:
+		_key(KEY_E, true)
+		_key(KEY_E, false)
+	else:
+		_mouse_button(px, MOUSE_BUTTON_LEFT, true)
+		_mouse_button(px, MOUSE_BUTTON_LEFT, false)
+	await _settle(0.8)
+	await _still()
+	if is_instance_valid(it) and sig.is_connected(on):
+		sig.disconnect(on)
+	return took[0]
+
+
+## Waits for the view to stop moving (leaning in, sitting back, getting up).
+func _still() -> void:
+	var cam = _cam()
+	for k in 8:
+		if cam.state != cam.State.MOVING:
+			return
+		await _settle(0.4)
+
+
+func _sit_back() -> bool:
+	var cam = _cam()
+	for k in 3:
+		if cam.focus == null:
+			break
+		# Right click off the computer's glass (a corner): on the glass the computer takes the click itself.
+		var corner := Vector2(12, get_tree().root.size.y - 12)
+		_mouse_button(corner, MOUSE_BUTTON_RIGHT, true)
+		_mouse_button(corner, MOUSE_BUTTON_RIGHT, false)
+		await _settle(0.8)
+		await _still()
+	return cam.focus == null
+
+
+## Follows a point on the thing with the pointer until the game has said it's under it for a few frames
+## running. The head turns towards the pointer, so where the thing shows keeps moving: aiming once and
+## clicking a moment later misses. The middle of its hit box first, then a few points round it.
 ## Returns the pointer (-1..1) or Vector2(-9, -9).
 func _aim_seated(it: Interactable) -> Vector2:
 	var cam = _cam()
-	var p := _aim_point(it)
-	var vp_size := Vector2(cam.get_viewport().size)
-	# Off to the side, above or below: push the pointer to that edge so the head turns, like a player would.
-	for turn in 3:
-		var on: bool = not cam.is_position_behind(p)
-		var sp: Vector2 = cam.unproject_position(p) if on else Vector2(-1, -1)
-		if on and sp.x >= 0.0 and sp.y >= 0.0 and sp.x < vp_size.x and sp.y < vp_size.y:
-			break
-		var local: Vector3 = cam.global_transform.affine_inverse() * p
-		main.set("bot_pointer", Vector2(clampf(local.x * 3.0, -0.97, 0.97), clampf(-local.y * 3.0, -0.95, 0.95)))
-		await _settle(1.2)
-	if cam.is_position_behind(p):
-		return Vector2(-9, -9)
-	# Points across its hit box, middle first, until the camera reports it under the pointer.
-	var tries: Array = [p]
+	var spots: Array = [_aim_point(it)]
 	for c in it.get_children():
 		if c is CollisionShape3D and c.shape is BoxShape3D:
 			var h: Vector3 = (c.shape as BoxShape3D).size * 0.5
 			for fx in [-0.6, 0.6, 0.0]:
 				for fz in [-0.6, 0.6, 0.0]:
 					for fy in [0.9, 0.0]:
-						tries.append(c.global_transform * Vector3(h.x * fx, h.y * fy, h.z * fz))
+						spots.append(c.global_transform * Vector3(h.x * fx, h.y * fy, h.z * fz))
 	var seen := ""
-	for round in 2:
-		for q in tries:
-			if cam.is_position_behind(q):
-				continue
-			var s: Vector2 = cam.unproject_position(q)
-			var ptr := Vector2(s.x / vp_size.x * 2.0 - 1.0, s.y / vp_size.y * 2.0 - 1.0)
-			if absf(ptr.x) > 1.0 or absf(ptr.y) > 1.0:
-				continue
-			main.set("bot_pointer", ptr)
-			for k in 3:
-				await get_tree().physics_frame
-			if cam.hovered == it:
+	for i in spots.size():
+		var left := 3.5 if i == 0 else 0.5   # (time to turn the head; after that it's facing the right way)
+		var steady := 0
+		while left > 0.0:
+			var vp := Vector2(cam.get_viewport().size)
+			var ptr: Vector2
+			var on: bool = not cam.is_position_behind(spots[i])
+			if on:
+				var s: Vector2 = cam.unproject_position(spots[i])
+				ptr = Vector2(s.x / vp.x * 2.0 - 1.0, s.y / vp.y * 2.0 - 1.0)
+				on = absf(ptr.x) <= 1.0 and absf(ptr.y) <= 1.0
+			if not on:   # off to the side, above or below: push the pointer to that edge so the head turns
+				var local: Vector3 = cam.global_transform.affine_inverse() * (spots[i] as Vector3)
+				ptr = Vector2(clampf(local.x * 3.0, -0.97, 0.97), clampf(-local.y * 3.0, -0.95, 0.95))
+			if on and _button_at((ptr * 0.5 + Vector2(0.5, 0.5)) * Vector2(get_tree().root.size)):
+				on = false   # under a button (the < at the screen's edge): that would take the click
+			main.set("bot_pointer", ptr.clamp(Vector2(-0.99, -0.99), Vector2(0.99, 0.99)))
+			await get_tree().process_frame
+			await get_tree().physics_frame
+			left -= get_process_delta_time()
+			if not is_instance_valid(it) or cam.blocked:
+				return Vector2(-9, -9)
+			steady = steady + 1 if on and cam.hovered == it else 0
+			if steady >= 4:
 				return ptr
-			if cam.hovered != null:
+			if cam.hovered != null and cam.hovered != it:
 				seen = cam.hovered.prompt
-		await _settle(0.4)   # the head may still be turning: once more from where it ends up
 	_aim_blocker = seen
 	return Vector2(-9, -9)
+
+
+## Whether an on-screen button is at this spot of the window (it gets the click before the world does).
+func _button_at(px: Vector2) -> bool:
+	for b in _buttons():
+		var r: Rect2 = b.rect
+		if r.has_point(px):
+			return true
+	return false
 
 
 ## Standing: turn to it and walk up to it until it's under the crosshair.
@@ -1004,6 +1313,9 @@ func _act_go_to(id: String) -> Dictionary:
 	if cam.state != cam.State.WALK:
 		return {"ok": false, "msg": "you're sitting in the chair: you can't walk around from here"}
 	var p := _aim_point(it)
+	for q in _way(Vector2(cam.global_position.x, cam.global_position.z), Vector2(p.x, p.z)):
+		if Vector2(q.x - p.x, q.y - p.z).length() < 0.8 or not await _walk_straight(q, 0.35):
+			break
 	var last: Vector3 = cam.global_position
 	var still := 0.0
 	var t := 0.0
@@ -1038,8 +1350,90 @@ func _act_go_to(id: String) -> Dictionary:
 	return {"ok": false, "msg": "couldn't reach %s (got within %.1f m)" % [it.prompt, Vector2(p.x - cam.global_position.x, p.z - cam.global_position.z).length()]}
 
 
+## Walks to a spot in the car park (metres), round whatever's in the way. For the testbot's hunts.
+func _act_walk_to(x: float, z: float, near: float) -> Dictionary:
+	var cam = _cam()
+	if cam.state != cam.State.WALK:
+		return {"ok": false, "msg": "you're sitting in the chair: you can't walk around from here"}
+	var goal := Vector2(x, z)
+	for go in 3:   # (the way is worked out again if something gets in it)
+		for p in _way(Vector2(cam.global_position.x, cam.global_position.z), goal):
+			if not await _walk_straight(p, 0.35):
+				break
+		if await _walk_straight(goal, near):
+			break
+	cam.auto_walk = Vector2.ZERO
+	var left := Vector2(x - cam.global_position.x, z - cam.global_position.z).length()
+	return {"ok": left < near + 0.1, "msg": "at %.1f, %.1f (%.1f m short)" % [cam.global_position.x, cam.global_position.z, left]}
+
+
+## Straight at a spot: true when it's within `near`, false when something's in the way.
+func _walk_straight(to: Vector2, near: float) -> bool:
+	var cam = _cam()
+	var still := 0
+	var t := 0.0
+	while t < 40.0:
+		var at := Vector2(cam.global_position.x, cam.global_position.z)
+		if at.distance_to(to) < near:
+			cam.auto_walk = Vector2.ZERO
+			return true
+		await _turn_to(Vector3(to.x, cam.global_position.y, to.y))
+		cam.auto_walk = Vector2(0, -1)
+		await _settle(0.12)
+		t += 0.12
+		still = still + 1 if Vector2(cam.global_position.x, cam.global_position.z).distance_to(at) < 0.02 else 0
+		if still > 4:
+			break
+	cam.auto_walk = Vector2.ZERO
+	return false
+
+
+## Corners to walk by to get from a to b, on a 0.4 m grid of where a person can stand ([] = no idea: go straight).
+func _way(a: Vector2, b: Vector2) -> Array:
+	var story = _story()
+	if story.roam == null or not _cam().outside or not story.roam.has_method("_lot_free"):
+		return []
+	const G := 0.4
+	var start := Vector2i((a / G).round())
+	var goal := Vector2i((b / G).round())
+	var open := [[0.0, start]]
+	var from := {start: start}
+	var cost := {start: 0.0}
+	var best := start
+	var looked := 0
+	while not open.is_empty() and looked < 6000:
+		looked += 1
+		var k := 0
+		for i in open.size():
+			if open[i][0] < open[k][0]:
+				k = i
+		var here: Vector2i = open[k][1]
+		open.remove_at(k)
+		if Vector2(here).distance_to(Vector2(goal)) < Vector2(best).distance_to(Vector2(goal)):
+			best = here
+		if here == goal:
+			break
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+			var n: Vector2i = here + d
+			var c: float = cost[here] + Vector2(d).length()
+			if (cost.has(n) and cost[n] <= c) or not story.roam._lot_free(Vector2(n) * G):
+				continue
+			cost[n] = c
+			from[n] = here
+			open.append([c + Vector2(n).distance_to(Vector2(goal)), n])
+	var out := []
+	while best != start:
+		out.push_front(Vector2(best) * G)
+		best = from[best]
+	var corners := []
+	for i in out.size():   # (only where it turns)
+		if i == out.size() - 1 or (i > 0 and not (out[i + 1] - out[i]).is_equal_approx(out[i] - out[i - 1])):
+			corners.append(out[i])
+	return corners
+
+
 func _act_press(id: String) -> Dictionary:
-	for b in _buttons():
+	for b in _buttons(true):
 		if b.id == id or str(b.text).to_upper() == id.to_upper():
 			var size := Vector2(get_tree().root.size)
 			var pos := Vector2(float(b.at[0]) * size.x, float(b.at[1]) * size.y)
