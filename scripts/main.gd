@@ -64,7 +64,8 @@ func _ready() -> void:
 		if _args.has("night") and not SaveGame.skip_title:   # (not again when the next night loads)
 			SaveGame.set_progress(SaveGame.coins(), int(_args.night))
 
-	if (_args.has("host") or _args.has("join")) and not Net.in_game:
+	if (_args.has("host") or _args.has("join")) and not Net.in_game and not _coop_tested:
+		_coop_tested = true
 		await _test_coop()
 	# Title screen (save slots) first, unless going straight on to the next night or testing.
 	elif not SaveGame.skip_title and _shot_path == "" and not _args.has("notitle") and not Net.in_game:
@@ -358,6 +359,7 @@ func _apply_graphics(key := "") -> void:
 
 
 # ------------------------------------------------------------------ testing menu
+static var _coop_tested := false     # --host/--join set up one game: TITLE goes to the title screen after it
 static var _tests_pressed := false   # (the scene is loaded afresh when one changes the night)
 
 
