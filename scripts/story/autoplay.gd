@@ -140,7 +140,8 @@ func _serve(car) -> void:
 		story._on_raise()
 
 
-## Night three: connect, log in with the password learned from Kevin, download two files.
+## Night three: connect, log in with the password learned from Kevin, look two people up and download their
+## files, sell what anybody in the back room wants, then get rid of them.
 func _hack() -> void:
 	var h = story.hack
 	if h.state.dead:
@@ -155,11 +156,20 @@ func _hack() -> void:
 		print("BOT %s: logging in" % NightClock.time_text())
 		h.login(h.USER_ID, h.PASSWORD, story.local_player_id)
 	elif h.state.logged_in and h.state.downloading == "":
-		for id in ["rota", "visitors"]:
+		for id in ["lowe", "doyle"]:
 			if not (id in h.state.downloaded) and _once("hdl_" + id):
-				print("BOT %s: downloading %s" % [NightClock.time_text(), id])
+				print("BOT %s: downloading %s" % [NightClock.time_text(), h.Records.file_name(id)])
+				h.search(id, story.local_player_id)
+				h.open_record(id, story.local_player_id)
 				h.start_download(id, story.local_player_id)
-				break
+				return
+		if "doyle" in h.state.downloaded and _once("hbye"):
+			h.hang_up("HUNG UP")
+	var br = story.back_room
+	for j in br.state.jobs:
+		if j.status == "open" and j.id != "plant" and br.state.files.booth.get(j.who, "") == "disk" and _once("br_" + j.id):
+			print("BOT %s: selling %s to %s for %d" % [NightClock.time_text(), h.Records.file_name(j.who), j.from, j.offer])
+			br.act("send", [j.id, j.who], story.local_player_id, "booth")
 
 
 ## Night three on: leave the hut and come back (perfect), or stay out until 07:00 (roam_out).

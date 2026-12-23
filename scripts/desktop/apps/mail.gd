@@ -37,7 +37,8 @@ var body: RichTextLabel
 func setup(p_os: Node, p_win: Control, _args: Dictionary) -> void:
 	os = p_os
 	win = p_win
-	if os.mailbox.is_empty():
+	if not os.mailbox_filled:
+		os.mailbox_filled = true
 		for m in LATER_MAIL:
 			if SaveGame.night() >= int(m[0]):
 				os.mailbox.append(m[1].duplicate())
@@ -71,6 +72,7 @@ func setup(p_os: Node, p_win: Control, _args: Dictionary) -> void:
 	body.add_theme_font_override("normal_font", W95.font("mono"))
 	body.add_theme_font_size_override("normal_font_size", 12)
 	box.add_child(body)
+	os.mail_arrived.connect(_fill)
 	_fill()
 
 

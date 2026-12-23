@@ -114,6 +114,8 @@ const NightTwo := preload("res://scripts/story/night_two.gd")
 const LOGBOOK_PAGE := "Mon 25 Sept   Quiet. Rain. Out of milk again.\n\nTue 26   Rain. Dale rang three times to ask if I was awake.\n\nWed 27   ROW C. Dark saloon. Third night running. Nobody got out. Nobody got in. Bonnet was cold.\n\nThu 28   Still there. Counted the bays twice. Don't tell Dale.\n\nFri 29   It moved. Not far. Closer to the barrier. Light's on in the car, but nobody's in it.\n\n[i]... don't look at it for too long.[/i]"
 const Dialog := preload("res://scripts/story/dialog.gd")
 const Hack := preload("res://scripts/story/hack.gd")
+const Records := preload("res://scripts/story/records.gd")
+const BackRoom := preload("res://scripts/story/back_room.gd")
 const Samples := preload("res://scripts/story/dialogs/samples.gd")
 const Doris := preload("res://scripts/story/dialogs/doris.gd")
 const NightThree := preload("res://scripts/story/dialogs/night_three.gd")
@@ -131,6 +133,8 @@ var journal: Node            ## the journal's data (J): jobs, visitors, guards, 
 var journal_ui: CanvasLayer  ## the book on screen
 var share: Node                  ## co-op: shows each PC's screen to everyone
 var hack: Node                ## the hospital side hustle (night three on)
+var back_room: Node           ## who pays for what's in it (night three on)
+var files_tonight := 0        ## coins from files and letters tonight (on the end-of-shift pay list)
 ## Selectable dialog (night three on). Shared state: in co-op it is the HOST's copy that counts.
 var dialog: Node
 var flags := {}               ## story flags set by dialog effects (clues learned, favours owed...)
@@ -290,6 +294,7 @@ func setup(p_world, p_hud, p_inspect) -> void:
 		events.name = "NightEvents"
 		add_child(events)
 		events.setup(self)
+		_setup_back_room()
 	journal = Journal.new()
 	journal.name = "Journal"
 	add_child(journal)
@@ -760,7 +765,7 @@ func _setup_hack() -> void:
 	hack.download_finished.connect(func(id: String):
 		var hut: bool = hack.state.via_hut
 		_save_download(id, hut)
-		hud.notify("Download finished: %s%s" % [Hack.FILES[id].name, " (it's on the old PC)" if hut else ""], 4.0)
+		hud.notify("Download finished: %s%s" % [Records.file_name(id), " (it's on the old PC)" if hut else ""], 4.0)
 		Net.send("download", [id, hut])
 		flags["got_" + id] = true)
 	if not guest:
@@ -775,7 +780,60 @@ var _hack_sent := 0.0
 func _save_download(id: String, hut := false) -> void:
 	var desk = events.hut_pc.desktop if hut and events and events.hut_pc else world.props.desktop
 	desk.vfs.make_dir("C:\\DOWNLOADS")
-	desk.vfs.write("C:\\DOWNLOADS\\" + Hack.FILES[id].name, hack.file_text(id))
+	desk.vfs.write("C:\\DOWNLOADS\\" + Records.file_name(id), hack.file_text(id))
+
+
+# ------------------------------------------------------------------ the back room, and being found out
+func _setup_back_room() -> void:
+	back_room = BackRoom.new()
+	back_room.name = "BackRoom"
+	add_child(back_room)
+	back_room.setup(self)
+	for side in ["booth", "hut"]:
+		back_room.put_files_back(side)
+	if guest:
+		return
+	hack.warned.connect(_hospital_suspects)
+	hack.found.connect(func(in_hut: bool): events.computer_found(in_hut))
+	back_room.plant_sold.connect(func(in_hut: bool): events.computer_found(in_hut, true))
+
+
+## Coins for a file or a letter (or gone from the drawer).
+func paid_for_file(n: int) -> void:
+	files_tonight += n
+	money = maxi(0, money + n)
+	hud.set_money(money)
+	if n > 0:
+		world.ambience.play_ui("ding", -14.0)
+		if journal:
+			journal.mark("file_sold")
+
+
+## Host: the hospital's more suspicious than it was. This is how anybody finds out.
+func _hospital_suspects(stage: int) -> void:
+	if journal:
+		journal.mark("noticed")
+	await _wait(randf_range(4.0, 8.0))
+	if ending:
+		return
+	if stage == 2:
+		await _phone_call([NightThree.dale_pc()])
+		if flags.get("dale_honest", false):
+			flags.erase("dale_honest")
+			hack.add_heat(-12.0)
+			add_report("You told Dale you'd been on the hospital's computer.")
+	elif stage == 3:
+		while _in_call and not ending:
+			await _wait(1.0)
+		if ending:
+			return
+		_in_call = true   # (nobody else can ring for a second)
+		_ring.play()
+		Net.send("ring_once")
+		await _wait(1.5)
+		_ring.stop()
+		_in_call = false
+		hud.notify("The phone rang once, and stopped.", 5.0)
 
 
 ## This player started or stopped using the PC.
@@ -1192,6 +1250,10 @@ func _visitor(p: Dictionary) -> void:
 			if not _at_window(car):
 				break
 			await hud.say(_short(p), l)
+		if back_room and _at_window(car):   # what's happened to them since somebody sold their file
+			var extra: String = back_room.heard(p.name)
+			if extra != "":
+				await hud.say(_short(p), extra)
 		# Night three on: some visitors have a conversation with replies instead of fixed lines.
 		if _at_window(car) and p.has("convo"):
 			await talk(p.convo, _talker_of(car), car)
@@ -1501,6 +1563,12 @@ func _summary() -> void:
 		ev.earned += sales_tonight
 		ev.total += sales_tonight
 		ev.rows.append({"name": "Baxter", "delta": sales_tonight, "verdict": "for what you sold him"})
+	if files_tonight != 0:
+		ev.earned += files_tonight
+		ev.total += files_tonight
+		ev.rows.append({"name": "The back room", "delta": files_tonight, "verdict": "for what you found out"})
+	if back_room:
+		back_room.save()
 	if Net.active():   # co-op: the team's quota is what tonight brought in (4 coins, +2 every 3 nights)
 		ev["quota"] = [4 + 2 * int(maxi(0, night - 3) / 3), ev.earned + ev.bonus]
 	if spent_tonight > 0:
@@ -2429,6 +2497,9 @@ func remote_action(from: int, what: String, args: Array) -> void:
 		"chair":
 			_set_chair(from, bool(args[0]))
 			Net.send_to(from, "chair_answer", [chair_owner])
+		"br":
+			if back_room:
+				back_room.remote(from, args)
 		"hack":
 			if hack == null:
 				return
@@ -2438,6 +2509,12 @@ func remote_action(from: int, what: String, args: Array) -> void:
 					r = hack.connect_to(str(args[1]), from, args.size() > 2 and bool(args[2]))
 				"login":
 					r = hack.login(str(args[1]), str(args[2]), from, args.size() > 3 and bool(args[3]))
+				"search":
+					r = hack.search(str(args[1]), from, args.size() > 2 and bool(args[2]))
+				"open":
+					r = hack.open_record(str(args[1]), from, args.size() > 2 and bool(args[2]))
+				"keith":
+					r = hack.answer_keith(int(args[1]), from, args.size() > 2 and bool(args[2]))
 				"download":
 					r = hack.start_download(str(args[1]), from, args.size() > 2 and bool(args[2]))
 				"install":
@@ -2465,6 +2542,8 @@ func send_state_to(id: int) -> void:
 		journal.send_to(id)
 	if events:
 		events.send_to(id)
+	if back_room:
+		back_room.send_to(id)
 
 
 ## Host: someone left mid-night. Their guard goes, and whatever they were using is freed.
@@ -2694,6 +2773,24 @@ func guest_event(what: String, a: Array) -> void:
 		"hack_msg":
 			if hack:
 				hack.message.emit(str(a[0]))
+		"br_state":
+			if back_room:
+				back_room.state_in(a[0])
+		"br_files":
+			if back_room:
+				for side in ["booth", "hut"]:
+					back_room.put_files_back(side)
+		"br_tidy":
+			if back_room:
+				back_room.tidy(str(a[0]), a[1], a[2])
+		"br_mail":
+			if back_room:
+				back_room.mail_in()
+		"br_msg":
+			hud.notify_local(str(a[0]), 3.0)
+		"ring_once":
+			_ring.play()
+			get_tree().create_timer(1.5).timeout.connect(_ring.stop)
 		"download":
 			if hack:
 				_save_download(str(a[0]), a.size() > 1 and bool(a[1]))

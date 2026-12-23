@@ -9,6 +9,7 @@ var os: Node
 var win: Control
 var list: ItemList
 var status: Label
+var _empty: Button            ## only in the Recycle Bin
 var path := ""
 var _entries: Array = []      # parallel to list items: Dictionary {kind, path|name}
 var _history: Array = []
@@ -30,6 +31,12 @@ func setup(p_os: Node, p_win: Control, args: Dictionary) -> void:
 	var up: Button = os.button("Up", Vector2(44, 22))
 	up.pressed.connect(go_up)
 	tb.add_child(up)
+	var del: Button = os.button("Delete", Vector2(56, 22))
+	del.pressed.connect(delete_selected)
+	tb.add_child(del)
+	_empty = os.button("Empty Recycle Bin", Vector2(122, 22))
+	_empty.pressed.connect(empty_bin)
+	tb.add_child(_empty)
 	list = ItemList.new()
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	list.icon_mode = ItemList.ICON_MODE_TOP
@@ -41,7 +48,11 @@ func setup(p_os: Node, p_win: Control, args: Dictionary) -> void:
 	list.item_clicked.connect(func(i, _p, btn):
 		if btn == MOUSE_BUTTON_RIGHT:
 			list.select(i)
-			os.open_menu([{"text": "Open", "bold": true, "act": func(): _activate(i)}, {"sep": true}, {"text": "Properties", "dis": true}], os._mouse_pos))
+			os.open_menu([{"text": "Open", "bold": true, "act": func(): _activate(i)}, {"sep": true},
+				{"text": "Delete", "dis": _entries[i].kind != "file", "act": delete_selected}, {"sep": true}, {"text": "Properties", "dis": true}], os._mouse_pos))
+	list.gui_input.connect(func(ev):
+		if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_DELETE:
+			delete_selected())
 	box.add_child(list)
 	status = Label.new()
 	status.custom_minimum_size = Vector2(0, 18)
@@ -55,9 +66,44 @@ func _file_items() -> Array:
 			var s := list.get_selected_items()
 			if s.size() > 0:
 				_activate(s[0])},
+		{"text": "Delete", "act": delete_selected},
+		{"text": "Empty Recycle Bin", "dis": not _in_bin(), "act": empty_bin},
 		{"sep": true},
 		{"text": "Close", "act": func(): win.request_close()},
 	]
+
+
+func _in_bin() -> bool:
+	return path.to_upper() == os.vfs.RECYCLE
+
+
+## A file goes in the Recycle Bin. Deleted from there, it's gone.
+func delete_selected() -> void:
+	var s := list.get_selected_items()
+	if s.is_empty() or _entries[s[0]].kind != "file":
+		return
+	var p: String = _entries[s[0]].path
+	var nm: String = os.vfs.base_name(p)
+	if _in_bin():
+		os.vfs.delete(p)
+	else:
+		if p.to_upper().begins_with("C:\\WINDOWS") or p.to_upper().begins_with("C:\\PROGRAM FILES"):
+			Dialogs.msgbox(os, "Error Deleting File", "Cannot delete %s: it is being used by NightWin." % nm, "error")
+			return
+		if not os.vfs.to_bin(p):
+			return
+	os.play("click2", -12.0)
+	navigate(path)
+	status.text = " %s deleted." % nm if _in_bin() else " %s is in the Recycle Bin." % nm
+
+
+func empty_bin() -> void:
+	if not _in_bin():
+		return
+	os.vfs.empty_bin()
+	os.play("click2", -12.0)
+	navigate(path)
+	status.text = " The Recycle Bin is empty."
 
 
 func _view_items() -> Array:
@@ -104,6 +150,7 @@ func navigate(p: String, _push := true) -> void:
 		for n in os.vfs.list(p):
 			_add(n.name, os.vfs.icon_for(n), {"kind": "dir" if n.type == "dir" else "file", "path": os.vfs.join(p, n.name)})
 	win.set_title(title)
+	_empty.visible = _in_bin()
 	status.text = " %d object(s)" % list.item_count
 
 

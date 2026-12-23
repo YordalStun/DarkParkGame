@@ -35,7 +35,7 @@ const APPS := {
 	"snake": {"title": "NightSnake", "icon": "snake", "size": Vector2(330, 322), "max": false, "resize": false},
 	"camlink": {"title": "CamLink CCTV v1.3", "icon": "cam", "size": Vector2(420, 330), "min_size": Vector2(300, 240)},
 	"gatectl": {"title": "Gate Control", "icon": "gate", "size": Vector2(300, 190), "max": false, "resize": false},
-	"remote": {"title": "NightLink Remote Connect", "icon": "dos", "size": Vector2(440, 400), "max": false, "resize": false},
+	"remote": {"title": "NightLink Remote Connect", "icon": "dos", "size": Vector2(440, 414), "max": false, "resize": false},
 	"hutnet": {"title": "HutNet - Radio Link", "icon": "network", "size": Vector2(436, 360), "max": false, "resize": false},
 	"gatelog": {"title": "GateLog - Vehicle Entry", "icon": "doc", "size": Vector2(470, 370), "min_size": Vector2(380, 300)},
 	"help": {"title": "NightWin Help", "icon": "help", "size": Vector2(420, 300)},
@@ -56,6 +56,8 @@ var active_window: Control
 var busy := false
 var welcome_enabled := true
 var mailbox: Array = []
+var mailbox_filled := false   ## the messages that were already there have been put in (mail.gd)
+signal mail_arrived
 
 var ui: Control
 var wall: ColorRect
@@ -981,6 +983,15 @@ func set_away(a: bool) -> void:
 		return
 	away = a
 	away_changed.emit(a)
+
+
+## A message arrives in Mail (it goes to the top).
+func deliver(m: Dictionary) -> void:
+	mailbox.push_front(m)
+	mail_arrived.emit()
+	if is_running():
+		play("ding", -10.0)
+		Dialogs.msgbox(self, "Mail", "You have new mail.\n\nFrom: %s" % m.from, "info")
 
 
 func play(name: String, db := -10.0) -> void:

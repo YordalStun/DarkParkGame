@@ -135,5 +135,9 @@ so the multiplayer build session can work from this file without the original ch
   across once, when it's arrived (`n3_link_file`). Guests ask with `n3_mast`, `link_share`, `link_send`,
   `link_cancel` and `link_note`. Check it with `tools/link_test.gd`, and with two copies of the game:
   `--host=2 --night=4 --linkhost` and `--join=127.0.0.1 --linkguest`.
+- The back room (`back_room.gd`): the host owns `state` (posts, letters, whose files are on which PC) and sends
+  it whole as `br_state` when it changes; each machine draws its own pages from it. Guests ask with `br`
+  `["act", what, args, side]`. Whoever's at a PC reports what's on its disk (`["files", side, ids]`) and
+  `br_tidy` makes everyone else's copy match. An officer sent to look at a PC is `n3_police_visit`.
 - Testing: `--autoplay=coop_host --host=2` and `--autoplay --join=127.0.0.1` (`scripts/net/coop_bot.gd`)
   play a whole night where the guest does all the work; both print a RESULT line.

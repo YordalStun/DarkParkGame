@@ -120,6 +120,12 @@ func _roam() -> void:
 
 func _hack() -> void:
 	var h = story.hack
+	for j in story.back_room.state.jobs:   # the back room, over the network
+		if j.status == "open" and j.mood == "steady" and j.thread.is_empty() and _once("haggle"):
+			print("GUEST %s: asking %s for more than %d" % [NightClock.time_text(), j.from, j.offer])
+			story.back_room.act("more", [j.id], story.local_player_id, "booth")
+		elif j.thread.size() == 2 and _once("haggled"):
+			print("GUEST %s: %s says \"%s\"" % [NightClock.time_text(), j.from, j.thread[1][1]])
 	if h.state.dead:
 		return
 	if not h.installed:
@@ -133,9 +139,16 @@ func _hack() -> void:
 	elif h.state.connected and not h.state.logged_in and _once("hlogin"):
 		print("GUEST %s: logging in" % NightClock.time_text())
 		h.login(h.USER_ID, h.PASSWORD, story.local_player_id)
-	elif h.state.logged_in and h.state.downloading == "" and not ("rota" in h.state.downloaded) and _once("hdl"):
-		print("GUEST %s: downloading the rota" % NightClock.time_text())
-		h.start_download("rota", story.local_player_id)
+	elif h.state.logged_in and not ("lowe" in h.state.results) and _once("hfind"):
+		print("GUEST %s: looking up Lowe" % NightClock.time_text())
+		h.search("lowe", story.local_player_id)
+	elif "lowe" in h.state.results and h.state.open != "lowe" and _once("hopen"):
+		h.open_record("lowe", story.local_player_id)
+	elif h.state.open == "lowe" and h.state.downloading == "" and not ("lowe" in h.state.downloaded) and _once("hdl"):
+		print("GUEST %s: downloading Lowe's file" % NightClock.time_text())
+		h.start_download("lowe", story.local_player_id)
+	elif not (h.state.keith as Dictionary).is_empty() and _once("hkeith"):
+		h.answer_keith(0, story.local_player_id)
 
 
 func _finish() -> void:

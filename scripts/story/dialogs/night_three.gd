@@ -354,6 +354,29 @@ static func police() -> Dictionary:
 		"d": {"speaker": "Officer", "text": "Can't stop. Ta, though.", "next": ""}}}
 
 
+## The hospital's been on to Dale: somebody's been ringing their computer at night.
+static func dale_pc() -> Dictionary:
+	return {"id": "dale_pc", "start": "a", "nodes": {
+		"a": {"speaker": "Dale", "text": "Dave. It's Dale. I've had the hospital on. Somebody's ringing their computer in the middle of the night. It's not that PC of ours, is it?", "options": [
+			{"text": "Not from here, Dale.", "next": "b", "safe": true},
+			{"text": "What sort of calls?", "next": "c"},
+			{"text": "It might have been me. I was looking up the rota.", "next": "d", "effects": [{"flag": "dale_honest"}]}]},
+		"b": {"speaker": "Dale", "text": "That's what I told them. Leave it switched off if you're not using it, eh? Night.", "next": ""},
+		"c": {"speaker": "Dale", "text": "They've got a lad called Keith sat watching it. He says if it happens again he's having the line traced. He sounded like he was looking forward to it.",
+			"next": "", "effects": [{"note": "Dale: Keith in the hospital's I.T. is watching the line. Next he'll trace it"}]},
+		"d": {"speaker": "Dale", "text": "You daft... Right. I'll tell them it was a mistake. That's going in the book, though. Don't do it again.", "next": ""}}}
+
+
+## Keith, once he's got the number.
+static func keith_call(in_hut: bool) -> Array:
+	return [
+		["Keith", "Hello? Keith here, from I.T. at Ashford General."],
+		["Keith", "Somebody's been in our computer, and the telephone company say it was a radio. In a shed. At the back of a car park." if in_hut \
+			else "Somebody's been in our computer, and the telephone company have given me this number."],
+		["Keith", "I've rung the police. They're sending somebody round to look at the machine. So don't touch it, will you?"],
+	]
+
+
 static func janet() -> Dictionary:
 	return {"id": "n3_janet", "start": "a", "nodes": {
 		"a": {"speaker": "Janet", "text": "Pharmacy's back open. I'm allowed in tonight, am I?", "options": [

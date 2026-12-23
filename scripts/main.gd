@@ -342,6 +342,37 @@ const LOCAL_TESTS := ["readout", "flicker", "booth_a", "booth_b"]
 
 
 ## `who`: the guard who pressed it (a guest's buttons are done on the host).
+## The testing menu's back room buttons (host).
+func _back_room_test(id: String) -> void:
+	var h = story.hack
+	if h == null:
+		hud.notify("TEST: the hospital's computer is there from night three.", 4.0)
+		return
+	var pid: int = h.pc_owner if h.pc_owner != 0 else story.local_player_id
+	if id != "br_file" and id != "br_police" or not h.installed:
+		h.install(pid)
+	if id in ["br_in", "br_keith", "br_trace"]:
+		h.state.dead = false
+		h.connect_to(h.GATEWAY_IP, pid)
+		h.login(h.USER_ID, h.PASSWORD, pid)
+	match id:
+		"br_in":
+			hud.notify("TEST: logged in as K.PLATT. Open NightLink on the PC. The buyers are at bbs.nightowls.net/backroom.", 6.0)
+		"br_file":
+			h.state.downloaded.append("lowe")
+			h.download_finished.emit("lowe")
+		"br_keith":
+			h.add_heat(60.0)
+			h._ask_keith()
+			hud.notify("TEST: Keith's asking. Open NightLink on the PC.", 4.0)
+		"br_trace":
+			h.add_heat(80.0)
+			h._suspect = true
+			hud.notify("TEST: they're tracing the call. Open NightLink on the PC and hang up before the line's all noise.", 6.0)
+		"br_police":
+			story.events.computer_found(false)
+
+
 func _on_test(id: String, who := 1) -> void:
 	var resume := true
 	if id in ["radio_kit", "masts", "link"] and not Net.active():
@@ -378,6 +409,8 @@ func _on_test(id: String, who := 1) -> void:
 			if story.events.alarm_car == null:
 				story.events.start_alarm()
 		"police": story.events.police_walk()
+		"br_in", "br_file", "br_keith", "br_trace", "br_police":
+			_back_room_test(id)
 		"baxter": story.events.baxter_outside(true, 300.0)
 		"crate":
 			SaveGame.set_stash(["guitar", "radio", "camera", "cigs", "newsletter"])
@@ -917,9 +950,9 @@ func _apply_args() -> void:
 			var from := str(_args.linksend)
 			var os = story.events.link.pc(from)
 			os.vfs.make_dir("C:\\DOWNLOADS")
-			os.vfs.write("C:\\DOWNLOADS\\ROTA.TXT", story.hack.file_text("rota"))
+			os.vfs.write("C:\\DOWNLOADS\\LOWE_J.TXT", story.hack.file_text("lowe"))
 			for f in story.events.link.files_on(os):
-				if f.name == "ROTA.TXT":
+				if f.name == "LOWE_J.TXT":
 					print("LINKSEND ", story.events.link.send_file(from, f, story.local_player_id)))
 	if _args.has("clean"):
 		hud.visible = false
@@ -972,6 +1005,15 @@ func _apply_args() -> void:
 		world.camera.zoom_to(world.props.crt_interact)
 	if _args.has("desktop"):
 		_open_desktop_for_test()
+
+
+func _say_for_test(what: PackedStringArray) -> void:
+	await get_tree().create_timer(1.0).timeout
+	for w in what:
+		var r: Dictionary = story.back_room.act(w.get_slice(":", 0), Array(w.get_slice(":", 1).split("/")), story.local_player_id, "booth")
+		if r.msg != "":
+			print("BACK ROOM: ", r.msg)
+		await get_tree().create_timer(6.0).timeout
 
 
 ## --linkguest: a guest fits both masts, sets the link up, sends a file and tries the booth's switch.
@@ -1068,7 +1110,7 @@ func _open_desktop_for_test() -> void:
 		desk.vfs.make_dir("C:\\\\DOWNLOADS")
 		desk.vfs._file("C:\\\\DOWNLOADS\\\\MCARE95.EXE", "MZ", 1210 * 1024)
 		load("res://scripts/desktop/dialogs.gd").open_file(desk, "C:\\\\DOWNLOADS\\\\MCARE95.EXE")
-	# --hackstep=dial|login|wrong|files|done : put the hospital hack into that step (night 3, with --desktop=remote)
+	# --hackstep=dial|login|wrong|find|files|keith|trace|done : put the hospital hack into that step (night 3, with --desktop=remote)
 	if _args.has("hackstep") and story.hack:
 		var h = story.hack
 		var step := str(_args.hackstep)
@@ -1076,20 +1118,44 @@ func _open_desktop_for_test() -> void:
 			h.connect_to(h.GATEWAY_IP, 1)
 		if step == "wrong":
 			h.login("K.PLATT", "SPOT", 1)
-		if step in ["files", "done"]:
+		if step in ["find", "files", "keith", "trace", "done"]:
 			story.flags["clue_pet_biscuit"] = true
 			h.login(h.USER_ID, h.PASSWORD, 1)
-			h.start_download("rota", 1)
-			h.state.progress = 0.55
+			h.search(str(_args.get("find", "doyle")), 1)
+			if step != "find":
+				h.open_record(str(_args.get("who", "doyle")), 1)
+				h.start_download(str(_args.get("who", "doyle")), 1)
+				h.state.progress = 0.55
+		if step == "keith":
+			h.heat = 60.0
+			h.state.banner = h.BANNERS[2]
+			h._ask_keith()
+		if step == "trace":
+			h.heat = 80.0
+			h.state.banner = h.BANNERS[3]
+			h._suspect = true
+			h.state.noise = 0.35
 		if step == "done":
 			h.state.progress = 0.99
-			h.state.downloaded.append("visitors")
-			h.download_finished.emit("visitors")   # saves it to C:\\DOWNLOADS
-			h.state.downloaded.append("rota")
-			h.download_finished.emit("rota")
+			h.state.downloaded.append("lowe")
+			h.download_finished.emit("lowe")   # saves it to C:\\DOWNLOADS
 			story.risk = 22
 		if step == "login":
 			story.flags["clue_pet_biscuit"] = true
+	# --backroom=lowe,plant : those posts are up on the back room's board. --brfiles=lowe,marsh : those people's
+	# files are on this PC. --brsay=more:lowe,letter:marsh/4 : and that's what's been said (3 s apart).
+	if _args.has("backroom") and story.back_room:
+		desk.net_connected = true
+		var br = story.back_room
+		br._queue.clear()
+		br.state.jobs.clear()
+		for id in str(_args.backroom).split(",", false):
+			br._post(id)
+	for id in str(_args.get("brfiles", "")).split(",", false):
+		desk.vfs.make_dir("C:\\DOWNLOADS")
+		desk.vfs.write("C:\\DOWNLOADS\\" + story.Records.file_name(id), story.Records.text(id))
+	if _args.has("brsay"):
+		_say_for_test(str(_args.brsay).split(",", false))
 	for id in str(_args.desktop).split(",", false):
 		if id == "1" or id == "true":
 			continue

@@ -89,7 +89,7 @@ func _build() -> void:
 	add_child(_send)
 	_bar = Dialogs._bar(Vector2(98, 288), Vector2(108, 14), W95.NAVY)
 	add_child(_bar)
-	_status = _label("", Vector2(10, 312))
+	_status = _label("", Vector2(10, 315))
 	_status.size = Vector2(w - 20, 14)
 	_status.clip_text = true
 	# The log.

@@ -418,6 +418,7 @@ const TESTS := [
 	["BOOTH", [["Night 1 look", "booth_a"], ["Night 2 look", "booth_b"], ["Light flicker", "flicker"], ["Barrier", "gate"]]],
 	["JUMP TO NIGHT", [["Night 1", "night_1"], ["Night 2", "night_2"], ["Night 3", "night_3"], ["Night 4", "night_4"]]],
 	["NIGHT THREE ON", [["Unlock second hut + PC", "hut"], ["Car alarm", "alarm"], ["Police walk-round", "police"], ["Baxter at the payphone", "baxter"], ["Fill the crate", "crate"], ["Buy pick lock (free)", "picklock"], ["Boot wedge (free)", "wedge"], ["BootScan (free)", "scanner"]]],
+	["THE BACK ROOM", [["Log me in to the hospital", "br_in"], ["Janet Lowe's file on the PC", "br_file"], ["Keith on the line", "br_keith"], ["Trace the call", "br_trace"], ["Police to the PC", "br_police"]]],
 	["CO-OP: THE TWO HUTS", [["Radio set in my hands", "radio_kit"], ["Both masts up", "masts"], ["Radio link up", "link"]]],
 	["SAVE", [["+5 coins", "coins"], ["Reset to night 1", "reset"], ["Weather readout", "readout"]]],
 ]

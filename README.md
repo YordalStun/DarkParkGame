@@ -153,15 +153,16 @@ tools/playtest.sh /path/to/godot                 # nights 1 and 2, three play st
 godot --headless --path . -- --autoplay --night=2 --speed=30
 ```
 
-Styles: `--autoplay` (perfect; on night 3 it also takes the dog question, then dials the hospital, logs in and downloads), `=timeout` (lets every dialog timer run out), `=sloppy` (lets everyone in, logs nothing), `=notes_early` (writes
+Styles: `--autoplay` (perfect; on night 3 it also takes the dog question, then dials the hospital, logs in, downloads two people's files and sells any that are wanted), `=timeout` (lets every dialog timer run out), `=sloppy` (lets everyone in, logs nothing), `=notes_early` (writes
 the ward's changes down during the call). `--speed=N` runs the game N times faster and
 `--night=N` starts on that night. Both write a save slot, so use a throwaway `HOME` (the script does).
 
 Other testing flags (add after `--`): `--carstyle=sports` (a car with its driver at the window),
 `--wet=0.9` (wet sill), `--logbook`, `--car=0 --idcard` (the ID card), `--dialog=window|phone|patrol`,
 `--autoplay=roam_out --night=3` (goes outside and stays out till 07:00), `--roam=up|out[,x,z,yaw]` (stand up / stand in the car park),
-`--desktop=remote --hackstep=dial|login|wrong|files|done --night=3` (the hospital connect tool),
-`--desktop=notepad --path=C:\DOWNLOADS\VISITORS.DAT`, `--time=6.5`, `--weather=storm`, `--cam=x,y,z,yaw,pitch`.
+`--desktop=remote --hackstep=dial|login|wrong|find|files|keith|trace|done --night=3` (the hospital connect tool),
+`--desktop=browser --url=http://bbs.nightowls.net/backroom/ --backroom=lowe,plant --brfiles=lowe --night=5` (people asking for files),
+`--desktop=notepad --path=C:\DOWNLOADS\LOWE_J.TXT`, `--time=6.5`, `--weather=storm`, `--cam=x,y,z,yaw,pitch`.
 
 ### The testbot (long sessions, live view, AI player)
 

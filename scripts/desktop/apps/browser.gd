@@ -172,6 +172,7 @@ func setup(p_os: Node, p_win: Control, args: Dictionary) -> void:
 
 	_renderer = HtmlView.new()
 	_update_nav()
+	_hook_back_room()
 	navigate(args.get("url", Pages.HOME))
 
 
@@ -319,8 +320,65 @@ func stop() -> void:
 	_finish("Stopped")
 
 
+## The back room (scripts/story/back_room.gd): its pages come from the story, not from web_pages.gd.
+var _br: Node
+var _br_url := ""              ## the back room page that's up ("" = some other page)
+
+
+func _hook_back_room() -> void:
+	var story = os.world.story if os.world != null and "story" in os.world else null
+	_br = story.get("back_room") if story != null else null
+	if _br == null:
+		return
+	_br.changed.connect(_br_redraw)
+	_br.posted.connect(func():
+		if _br_url != "":
+			os.play("ding", -14.0))
+
+
+func _side() -> String:
+	return "hut" if _br.story.events != null and _br.story.events.hut_pc != null and os == _br.story.events.hut_pc.desktop else "booth"
+
+
+## A link on one of its pages that does something: .../do?send=lowe/lowe
+func _br_do(url: String) -> bool:
+	var u := HtmlView.split_url(url)
+	if _br == null or not _br.is_ours(u.host, u.path) or not str(u.path).to_lower().ends_with("/do"):
+		return false
+	var q: String = u.query
+	var r: Dictionary = _br.act(q.get_slice("=", 0), Array(q.get_slice("=", 1).split("/")), _br.story.local_player_id, _side())
+	if r.msg != "":
+		status.text = r.msg
+	_br_redraw()
+	return true
+
+
+## Something's changed: draw the page again where it is, without going back to the top.
+func _br_redraw() -> void:
+	if _br_url == "" or loading or not is_inside_tree():
+		return
+	var u := HtmlView.split_url(_br_url)
+	var html := _vars(_br.page(u.path, u.query, _side()))
+	if html == _last_html:
+		return
+	var at: float = rtl.get_v_scroll_bar().value
+	var newest: bool = str(u.path).ends_with("/job")   # (a conversation: stay at the end of it)
+	_gen += 1
+	await _show_html(html, _br_url, _gen)
+	await get_tree().process_frame
+	if is_instance_valid(rtl):
+		rtl.get_v_scroll_bar().value = rtl.get_v_scroll_bar().max_value if newest else at
+
+
+func _vars(html: String) -> String:
+	return html.replace("{{TIME}}", os.clock_text())
+
+
 func _link_clicked(meta: Variant) -> void:
 	var m := str(meta)
+	if _br_do(m):
+		os.play("click2", -14.0)
+		return
 	if m.to_lower().begins_with("mailto:"):
 		Dialogs.msgbox(os, "NightNet Explorer", "No mail program is set up for mailto: links.\n\nUse Mail from the Start menu instead.", "info")
 		return
@@ -346,6 +404,7 @@ func _begin(url: String) -> void:
 
 
 func _load(url: String) -> void:
+	_br_url = ""
 	_gen += 1
 	var g := _gen
 	if _http:
@@ -407,6 +466,14 @@ func _fake_fetch(url: String, g: int) -> void:
 		if i == 3:
 			status.text = "Opening page %s" % url
 	_visitors += 1
+	var u := HtmlView.split_url(url)
+	if _br != null and _br.is_ours(u.host, u.path):
+		var page: String = _br.page(u.path, u.query, _side())
+		if page != "":
+			await _show_html(_vars(page), url, g)
+			if g == _gen:
+				_br_url = url
+			return
 	var html := Pages.get_page(url, {"TIME": os.clock_text(), "DATE": NightClock.date_text(), "WEATHER": _weather(), "VISITORS": "%06d" % _visitors})
 	_show_html(html, url, g)
 

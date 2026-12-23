@@ -95,6 +95,7 @@ static func get_page(url: String, vars: Dictionary) -> String:
 		html = _SITES.get(host + path, "")
 	html = html.replace("{{HACKER_HEAD}}", HACKER_TEASER if hacker_story_shown() else "")
 	html = html.replace("{{STAFF}}", STAFF_NOTICEBOARD)
+	html = html.replace("{{BACKROOM}}", "<tr><td><a href=\"/backroom/\">(no subject)</a></td><td align=center>-</td><td>(no name)</td></tr>" if SaveGame.night() >= 3 else "")
 	html = html.replace("{{FORECAST}}", "Friday the 13th brings a deep area of low pressure from the west." if SaveGame.night() <= 1 \
 		else "The low that arrived on Friday the 13th has stopped over the valley. We cannot say why it isn't moving.")
 	if html == "":
@@ -620,6 +621,7 @@ You are visitor number <font face="courier" color=#00ff00><b>{{VISITORS}}</b></f
 <tr><td><a href="thread3.html">Lot C - is it just me?</a></td><td align=center>31</td><td>[deleted]</td></tr>
 <tr><td>Best flask for a 12-hour shift</td><td align=center>6</td><td>dave_c</td></tr>
 <tr><td>Cleaning crew - anyone paid for Sunday?</td><td align=center>2</td><td>mop_queen</td></tr>
+{{BACKROOM}}
 </table>
 <p><font size=2>Server time {{TIME}} | 3 users online (you are one of them)</font></p>
 <p><a href="http://www.winnight.net/">NightNet Start</a></p></body></html>""",

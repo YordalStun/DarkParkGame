@@ -11,7 +11,7 @@ Running list for the game. Tick items off as they are done, and add new ones at 
 - [x] Decisions: daily bill costs, and risk values for boots (5-25 each) and hacking.
 - [ ] 5. Play test with a friend (co-op over the internet) using the checklist below, and write down what happened.
 - [ ] 6. Nights four and on: their own arrivals, calls and story beats. (v0.8.11: each night has its own date, regulars have 'again' greetings, Dale and Doris have later-night lines, and Kessler gets worse each night. New arrivals and story beats are still to come.)
-- [ ] Story questions for the owner: who buys the hospital files; does Roy Kessler's Ward 7 visit lead anywhere (is Roy alive?); a payoff for the grey car in Row C; is there a final night (the flood clears and the main car park reopens?).
+- [ ] Story questions for the owner: who runs the back room (lots of different people buy there now); does Roy Kessler's Ward 7 visit lead anywhere (is Roy alive?); a payoff for the grey car in Row C; is there a final night (the flood clears and the main car park reopens?).
 - [x] 7. The journal (J): see the Journal section and docs/design/journal.md (v0.8.10).
 - [x] 8. The town round the car park: skyline, houses and flats with lights going off through the night, passing traffic, trees, puddles you can splash through (v0.8.10).
 
@@ -96,10 +96,13 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] Night 3: selectable dialog. Lines show 2-4 numbered options under the speaker (click or keys 1-4). System built; night three's real conversations still to write (docs/design/coop-notes.md)
 - [x] Find the hospital's IP in a leaked file or web page, then connect to it from the PC
 - [x] Hospital login needs a password. Clues come from the NPCs (e.g. a pet's name), learned as they arrive in the car park
-- [ ] Once in, see the data of the people letting in (visitor details)
-- [ ] Bribe visitors, or use the stolen data some other way (payoff details still to decide)
-- [ ] Overnight file transfers that run while the shift goes on, finishing before 07:00 (basic downloads exist: three files, 25-110 s each, saved to C:\DOWNLOADS; the overnight/background version is still to do)
-- [x] Risk of getting caught grows with each action (what happens when caught is still to decide)
+- [x] Once in, see the data of the people letting in (visitor details) (Look anybody up by surname, number, plate or department, and open their record.)
+- [x] Bribe visitors, or use the stolen data some other way (Sell a person's file to whoever's asking for them, or write to them and ask for money to keep it quiet.)
+- [x] Dark web: people ask for one person's file and you find them, download it and sell it, with haggling and blackmail. No more downloading everything. (bbs.nightowls.net/backroom, night 3 on; see docs/design/hacking-system.md)
+- [x] How you get caught, and how you can tell you're being found out: notices, "2 users on this line", Dale ringing, Keith's questions, the phone ringing once, noise and clicks on the line. Then the police come to look at the PC: delete the files and empty the bin.
+- [ ] Play-test: tune the back room's prices and how fast the hospital notices.
+- [ ] Overnight file transfers that run while the shift goes on, finishing before 07:00 (basic downloads exist: one person's file at a time, about a minute each, saved to C:\DOWNLOADS; the overnight/background version is still to do)
+- [x] Risk of getting caught grows with each action
 - [x] Decide what happens when caught (fired, game over, or a fine)
 - [ ] Decide the exact payoff: coins from bribes, story info, or both
 

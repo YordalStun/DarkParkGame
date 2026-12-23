@@ -52,11 +52,9 @@ detailed enough for a build session to work from without this chat.
   conversation (a placeholder: `scripts/story/dialogs/samples.gd`, attached on night three), which sets the
   flag `clue_pet_biscuit` and writes a line in the player's notepad. Three wrong tries lock the account
   for 60 s. Not case sensitive. The login screen gives no help: no hints and no clue list. The player has to remember or write down what they learned (the memo gives the user id format).
-- **Files:** `ROTA.TXT` (25 s), `VISITORS.DAT` (45 s, built from tonight's real arrivals) and `PATIENTS.DB`
-  (110 s). Saved to `C:\DOWNLOADS`. One transfer at a time.
-- **Risk:** a meter in the app (0-100): +2 per dial, +3 per login, +6 per wrong password, +4/+8/+15 per
-  download. At 100 the session is cut and the gateway stays shut for the night (the proper consequence is
-  still to decide).
+- **Files:** one person at a time (it used to be three big files; see "The back room" below).
+- **Risk:** a meter in the app (0-100): +2 per dial, +3 per login, +6 per wrong password, more for each
+  person's file by how sensitive it is. At 100 the session is cut and the gateway stays shut for the night.
 - **Co-op:** runs on the host; every action takes a player id; only the PC's owner (first to use it, until
   they sit back or shut down) can act. `tools/hack_test.gd` checks it; the autoplay bot plays it on night 3.
 
@@ -72,10 +70,48 @@ detailed enough for a build session to work from without this chat.
   - She's on tonight's list (FENN, Doris, 40021, B377 OWF), card in date: let her in. If she's never
     served at the window, the memo is still there.
 
+## The back room: selling people's files (built 23 Dec 2026)
+
+Asked for by the owner: no downloading everything. People on a dark web board ask about certain people; the
+player finds that person in the hospital's records, downloads their file and sells it, haggling, or blackmails
+them with it. The second PC should be worth using, and the player has to be able to tell they're being found out.
+
+- **Finding somebody** (`scripts/story/records.gd`, NightLink): search by surname, staff number, number plate,
+  job or department. At most six names come back, so you can't list the hospital. Open a record, then download
+  that one file (30-100 s by size). Hang up half way and it carries on from there next time. Some surnames
+  belong to two people (two J. Lowes, two Doyles...).
+- **The board** (`scripts/story/back_room.gd`): `bbs.nightowls.net/backroom/`, night three on. A post with no
+  subject on the Night Owls board leads there, and an anonymous mail comes after the first login. Four posts a
+  night: two at the start, two later. They say what they know (a plate, a job, half a name), not who it is.
+- **Haggling:** each buyer has a temper (steady, greedy, nervous, desperate), a most they'll pay and only so
+  much patience. The last warning is in what they say. Hold out, show them a line of the file (+1), or say
+  somebody else wants it (a desperate one pays more, a nervous one runs). The wrong person's file costs patience.
+- **Letters:** the postbox writes to the person in the file. The file says what they're like: some pay, some
+  offer half, some go to the police. Dale loses two reports; Keith looks the other way for a night; Vic
+  Hargreaves comes and takes three coins. Selling somebody who's paid up makes far more trouble.
+- **They notice:** people whose file was sold, or who had a letter, say something different at the side window.
+- **The police on the board** (night five on): here since today, no deals, very polite, pays too much, agrees to
+  everything, asks your name. Selling to them pays nothing and brings an officer.
+- **Being found out** (`scripts/story/hack.gd`, "heat", separate from the risk meter; it drops 30 a night):
+  1. *Noticed* (25): a notice on the login page, and now and then "2 users on this line".
+  2. *Watched* (50): Dale rings about the PC. Keith from I.T. comes on the line and asks Kevin Platt a question,
+     with 18 seconds to answer. The answers come from talking to Kevin at the window, or from his own file.
+  3. *Traced* (75, or a wrong answer to Keith): the phone rings once and stops, then the line gets noisy and
+     clicks. 45 seconds of that and they've got the number. Hang up before then and they haven't.
+- **Caught:** Keith rings, and about a minute later an officer walks past the front window and round to the back
+  door to look at the computer. Hospital files on it, or in the Recycle Bin, lose the night. A clean PC costs a
+  report. Delete is in My Computer (and the bin's Empty button).
+- **The second PC:** a call over the radio link is slower, but heat and risk are halved, the trace takes nearly
+  twice as long and it leads to the old hut: they take the files off that PC and put a new padlock on the door,
+  and the night carries on. Files can be sent between the PCs with HutNet, and sold from either.
+- **Testing:** pause menu > testing > THE BACK ROOM. `tools/hack_test.gd` and `tools/back_room_test.gd`.
+  `--desktop=browser --url=http://bbs.nightowls.net/backroom/ --backroom=lowe,plant --brfiles=lowe
+  --brsay=more:lowe`, and `--desktop=remote --hackstep=find|files|keith|trace`.
+
 ## Open questions
 
-- What happens when Dave is caught.
-- The dark web contact's name, and what they want from Dave: UNKNOWN for now (the user doesn't know yet). Keep the contact anonymous until this is decided.
+- Who runs the back room, and whether they ever want something from Dave themselves: UNKNOWN for now. Bed 9's
+  buyer (user 00217, Roy Kessler's number) is a hint, not an answer.
 - The download's name and where it is found on the internet.
 - Punishment choices: which detection ideas to use and the suspicion thresholds.
 - Shift rule when a download is still running at 07:00 (confirm: shift ends, download continues).

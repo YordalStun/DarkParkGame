@@ -539,7 +539,7 @@ var _police_torch: SpotLight3D
 
 
 ## Everyone: an officer walks the lot with a torch, then leaves the way he came.
-func police_walk() -> void:
+func police_walk(quiet := false) -> void:
 	if is_instance_valid(police):
 		return
 	police = PersonModel.build({"coat": "long", "top": Color(0.06, 0.07, 0.12), "trousers": Color(0.06, 0.07, 0.1),
@@ -580,6 +580,8 @@ func police_walk() -> void:
 	_diverted = false
 	if not story.guest:
 		Net.send("n3_police")
+		if quiet:
+			return
 		hud.notify("A police officer is walking through the lot with a torch.", 5.0)
 		hud.tip("police", "The police walk the lot now and then. You can go out and talk to them. Don't let them see anything they shouldn't.")
 
@@ -607,6 +609,17 @@ func _police_frame(delta: float) -> void:
 			_police_next()
 		return
 	_stuck = 0.0
+	# Going round and round something without getting any nearer: give up on this waypoint too.
+	if to.length() < _nearest - 0.05 or _aim != _path[0]:
+		_nearest = to.length()
+		_aim = _path[0]
+		_no_nearer = 0.0
+	else:
+		_no_nearer += delta
+		if _no_nearer > 9.0:
+			_no_nearer = 0.0
+			_police_next()
+			return
 	police.global_position += dir * 1.2 * delta
 	police.basis = police.basis.slerp(Basis.looking_at(-dir, Vector3.UP), minf(1.0, delta * 6.0))
 	var phase := Time.get_ticks_msec() * 0.007
@@ -634,13 +647,18 @@ func _police_frame(delta: float) -> void:
 func _police_next() -> void:
 	_path.pop_front()
 	if _path.is_empty() and _diverted and not story.guest:
-		if _search_hut:
+		if _at_the_pc:
+			_pc_search()
+		elif _search_hut:
 			_police_search_hut()
 		else:
 			_police_search()
 
 
 var _stuck := 0.0
+var _aim := Vector3.ZERO      ## the waypoint he's making for, how near he's got, and how long since he got nearer
+var _nearest := 0.0
+var _no_nearer := 0.0
 var _police_phase := 0.0
 const Gait := preload("res://scripts/world/gait.gd")
 var _hut_checked := false   ## he only looks in the hut once a night
@@ -676,11 +694,131 @@ func _walkable(p: Vector3) -> bool:
 	return true   # (no edge-of-the-lot check: he walks in from the road)
 
 
+## His way to the booth's back door: past the front window, then round the far side of the payphone (there's no
+## room between the booth and the bin).
+func _to_booth() -> Array:
+	return [Vector3(police.global_position.x, G, -6.0), Vector3(5.6, G, -6.0), Vector3(5.6, G, 3.2), Vector3(0.9, G, 3.2)]
+
+
 func _divert() -> void:
 	_diverted = true
-	_path = [Vector3(police.global_position.x, G, -6.0), Vector3(0.9, G, -6.0), Vector3(3.0, G, 3.2), Vector3(0.9, G, 3.2)]
+	_path = _to_booth()
 	if not story.guest:
 		hud.notify("The officer's stopped by a car with its boot open. He's looking over at the hut.", 6.0)
+
+
+# ------------------------------------------------------------------ somebody comes to look at the computer
+const VISIT_WAIT := 45.0        ## seconds from the call being traced to him turning up at the gate
+var visiting := ""              ## the PC they're coming to look at tonight ("booth" or "hut")
+var _at_the_pc := false         ## that's what he's here for
+
+
+## Host: the hospital's traced a call to here (or somebody's just sold a file to a policeman). Keith rings to
+## say so, and a minute later an officer comes to look at the computer. That's how long there is to get rid of
+## what's on it, bin and all.
+func computer_found(in_hut: bool, sting := false) -> void:
+	if visiting != "" or story.ending:
+		return
+	visiting = "hut" if in_hut else "booth"
+	if story.journal:
+		story.journal.mark("traced")
+	if not sting:
+		hud.notify("They've traced the call.", 5.0)
+		story._phone_call(NightThree.keith_call(in_hut))   # (they come whether anybody answers it or not)
+	hud.tip("pc_visit", "Somebody's coming to look at the %s. Delete any hospital files on it, then empty the Recycle Bin." % ("PC in the old hut" if in_hut else "computer"))
+	await story._wait(VISIT_WAIT)
+	while is_instance_valid(police) and (_police_wait or _diverted) and not story.ending:
+		await story._wait(1.0)
+	if story.ending:
+		return
+	if not is_instance_valid(police):
+		police_walk(true)
+	Net.send("n3_police_visit", [in_hut])
+	visit(in_hut)
+	hud.notify("A police officer is heading straight for the %s." % ("old hut" if in_hut else "booth"), 6.0)
+
+
+## Everyone: he's not on his round tonight. He goes straight there.
+func visit(in_hut: bool) -> void:
+	if not is_instance_valid(police):
+		return
+	_diverted = true
+	_search_hut = in_hut
+	_at_the_pc = true
+	var x: float = police.global_position.x
+	if in_hut:
+		_path = [Vector3(x, G, -16.8), Vector3(17.0, G, -16.8), Vector3(17.0, G, -34.0), Vector3(15.65, G, -36.4), Vector3(15.65, G, -37.9)]
+	else:
+		_path = _to_booth()
+
+
+## Host: he's at the machine.
+func _pc_search() -> void:
+	_police_wait = true
+	_at_the_pc = false
+	var side := "hut" if _search_hut else "booth"
+	world.ambience.play_at("door_open_close", (HUT_POS + Vector3(0, 1, 1)) if _search_hut else world.booth.door.global_position, -6.0, "Outside" if _search_hut else "Interior", 3.0)
+	if _search_hut:
+		await hud.say("Officer", "Somebody's been ringing the hospital's computer from in here. Let's see what's on this, then.", 4.5)
+	else:
+		await hud.say("Officer", "Evening. The hospital says somebody on this line's been in their computer. Mind if I have a look at yours?", 5.0)
+	await story._wait(2.5)
+	var files: Dictionary = story.back_room.state.files[side].duplicate() if story.back_room else {}
+	var hot := [] if _search_hut else _booth_hot()
+	if files.is_empty() and hot.is_empty():
+		if _search_hut:
+			await hud.say("Officer", "Clean as a whistle. Who keeps a clean computer in a shed? ...I'll put a new lock on it.", 4.5)
+		else:
+			await hud.say("Officer", "...Nothing. Not so much as a crossword. Crossed line, I expect. Sorry to have bothered you.", 4.5)
+			story.add_report("The hospital rang Dale about a call from the booth.")
+		if story.hack:
+			story.hack.heat = minf(story.hack.heat, 35.0)
+	elif files.is_empty():
+		await hud.say("Officer", "Nothing on the computer. But that's a %s off a car in this lot, isn't it? Right. You're coming with me." % story._bare(str(BootItems.info(hot[0])[0])), 4.5)
+		story.lose_night("CAUGHT RED-HANDED", "He came about the computer, and found what was in the hut. The night starts again.")
+		return
+	else:
+		var who: String = story.Records.plain_name(files.keys()[0])
+		for f in files:
+			if files[f] == "disk":
+				who = story.Records.plain_name(f)
+		if not "disk" in files.values():
+			await hud.say("Officer", "Tidy. Now let's have a look in the bin. ...%s. First place anybody looks." % who, 4.5)
+		elif who == "Bed 9":
+			await hud.say("Officer", "\"Bed 9.\" That's a hospital record. What's that doing on here?", 4.5)
+		else:
+			await hud.say("Officer", "%s. That's a hospital record. What's that doing on here?" % who, 4.5)
+		if not _search_hut:
+			story.lose_night("CAUGHT WITH THE FILES", "There were hospital records on the booth's computer. The night starts again.")
+			return
+		await hud.say("Officer", "Nobody about, is there? Well, this lot's coming with me.", 3.5)
+		story.back_room.wipe("hut")
+		story.add_risk(12)
+		hud.notify("He's taken every file off the old PC. (+12% risk)", 6.0)
+	visiting = ""
+	if _search_hut:
+		_relock_hut()
+		_search_hut = false
+		_path = [Vector3(17.0, G, -34.0), Vector3(-6.0, G, -34.0), Vector3(-6.0, G, -16.8), Vector3(-4.4, G, -16.8), Vector3(-4.4, G, 6.0)]
+		Net.send("n3_police_leave_hut")
+	else:
+		_path = [Vector3(-4.4, G, 3.2), Vector3(-4.4, G, 6.0)]
+		Net.send("n3_police_leave")
+	_diverted = false
+	_police_wait = false
+
+
+## Stolen things that show if somebody looks round the booth.
+func _booth_hot() -> Array:
+	var hot := []
+	for id in SaveGame.stash():   # hidden under the desk, only the big things still show
+		if not BootItems.is_story(id) and (not world.booth.crate_hidden or BootItems.is_big(id)):
+			hot.append(id)
+	if story.roam == null or not story.roam.outside:   # (what's in your hands only shows if you're in there with him)
+		for id in story.carrying:
+			if not BootItems.is_story(id):
+				hot.append(id)
+	return hot
 
 
 func _open_boot_near(p: Vector3, r: float) -> bool:
@@ -722,14 +860,7 @@ func _police_search() -> void:
 	_police_wait = true
 	world.ambience.play_at("door_open_close", world.booth.door.global_position, -6.0, "Interior", 3.0)
 	await hud.say("Officer", "Somebody's had a boot open out there. Mind if I have a look in your hut?", 4.0)
-	var hot := []
-	for id in SaveGame.stash():   # hidden under the desk, only the big things still show
-		if not BootItems.is_story(id) and (not world.booth.crate_hidden or BootItems.is_big(id)):
-			hot.append(id)
-	if story.roam == null or not story.roam.outside:   # (what's in your hands only shows if you're in there with him)
-		for id in story.carrying:
-			if not BootItems.is_story(id):
-				hot.append(id)
+	var hot := _booth_hot()
 	# (A transfer that's running on the old hut's PC isn't on this screen.)
 	var downloading: bool = story.hack != null and str(story.hack.state.downloading) != "" and not story.hack.state.via_hut
 	if hot.is_empty() and not downloading:
@@ -1473,6 +1604,8 @@ func guest_event(what: String, a: Array) -> bool:
 				_note.queue_free()
 		"n3_police":
 			police_walk()
+		"n3_police_visit":
+			visit(bool(a[0]))
 		"n3_police_wait":
 			_police_wait = bool(a[0])
 		"n3_police_divert":

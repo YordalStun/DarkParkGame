@@ -106,6 +106,30 @@ func delete(path: String) -> bool:
 	return d.kids.erase(base_name(path).to_upper())
 
 
+## Into the Recycle Bin. (A second thing of the same name goes in as "NAME (2).TXT".)
+func to_bin(path: String) -> bool:
+	var n: Variant = get_node(path)
+	var d: Variant = get_node(parent_of(path))
+	var bin: Variant = get_node(RECYCLE)
+	if n == null or d == null or bin == null or n.type == "dir":
+		return false
+	d.kids.erase(base_name(path).to_upper())
+	var name: String = n.name
+	var i := 2
+	while bin.kids.has(name.to_upper()):
+		name = "%s (%d).%s" % [str(n.name).get_basename(), i, str(n.name).get_extension()]
+		i += 1
+	n.name = name
+	bin.kids[name.to_upper()] = n
+	return true
+
+
+func empty_bin() -> void:
+	var bin: Variant = get_node(RECYCLE)
+	if bin != null:
+		bin.kids.clear()
+
+
 func make_dir(path: String) -> bool:
 	var d: Variant = get_node(parent_of(path))
 	if d == null or d.type != "dir":
