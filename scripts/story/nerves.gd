@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 		_next = 60.0 / lerpf(SLOW, FAST, worry)
 		_pulse = 1.0
 		beats += 1
-		world.ambience.play_ui("heartbeat", lerpf(-19.0, -3.0, sqrt(worry)))
+		world.ambience.play_ui("heartbeat", lerpf(-21.0, -9.0, sqrt(worry)))   # (any louder and it pounds: it can go on for a while)
 
 
 ## How bad is it, right now? 0 (fine) to 1.

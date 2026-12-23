@@ -1497,7 +1497,7 @@ const RADIO_BAXTER_RISK := 6
 const LINK_SECONDS := 150.0          ## the first set-up transfer (real seconds at full signal; it carries on with nobody watching)
 ## Where the masts go: [where, turned which way, how far off the wall]. On the booth's back wall (booth
 ## space) and the old hut's left side (hut space), each held far enough out to clear the roof's edge.
-const MAST_BOOTH := [Vector3(-1.45, G, 2.18), 0.0, 0.58]
+const MAST_BOOTH := [Vector3(-1.45, G, 2.18), 0.0, 0.48]   # (the outside of the wall: it used to come through to the inside)
 const MAST_HUT := [Vector3(-1.4, 0, 0.5), -90.0, 0.2]
 
 var radio := {"booth": false, "hut": false, "progress": 0.0, "linked": false, "started": false}

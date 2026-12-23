@@ -645,13 +645,24 @@ func _buttons(hidden := false) -> Array:
 			if ("QUIT" in text.to_upper() and not hidden) or r.size.x <= 1.0:
 				continue
 			var c := r.get_center()
-			if c.x < 0 or c.y < 0 or c.x > root_size.x or c.y > root_size.y:
+			var list := _list_of(n)      # (further down a list that scrolls: it's scrolled to when it's pressed)
+			if list == null and (c.x < 0 or c.y < 0 or c.x > root_size.x or c.y > root_size.y):
 				continue
 			out.append({"id": "b%d" % n.get_instance_id(), "text": text, "rect": r,
 				"at": [snappedf(c.x / root_size.x, 0.01), snappedf(c.y / root_size.y, 0.01)]})
 		for ch in n.get_children():
 			stack.append(ch)
 	return out.slice(0, 120 if hidden else 40)
+
+
+## The list that scrolls which something's in, or null.
+func _list_of(n: Node) -> ScrollContainer:
+	var up := n.get_parent()
+	while up != null and up != main:
+		if up is ScrollContainer:
+			return up
+		up = up.get_parent()
+	return null
 
 
 func _buttons_out(hidden := false) -> Array:
@@ -1518,8 +1529,15 @@ func _way(a: Vector2, b: Vector2) -> Array:
 func _act_press(id: String) -> Dictionary:
 	for b in _buttons(true):
 		if b.id == id or str(b.text).to_upper() == id.to_upper():
-			var size := Vector2(get_tree().root.size)
-			var pos := Vector2(float(b.at[0]) * size.x, float(b.at[1]) * size.y)
+			var btn := instance_from_id(int(str(b.id).substr(1))) as Control
+			var list := _list_of(btn)
+			if list != null and not list.get_global_rect().encloses(btn.get_global_rect()):
+				list.ensure_control_visible(btn)
+				await get_tree().process_frame
+				await get_tree().process_frame
+				if not is_instance_valid(btn):
+					return {"ok": false, "msg": "%s went away before you got to it" % b.text}
+			var pos := btn.get_global_rect().get_center()
 			var mm := InputEventMouseMotion.new()
 			mm.position = pos
 			mm.global_position = pos
