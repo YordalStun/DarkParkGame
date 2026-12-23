@@ -189,6 +189,11 @@ func _place_guard(g: Dictionary, k: float) -> void:
 		n.rotation.y = lerp_angle(n.rotation.y, yaw, k)
 	var before := n.position
 	n.position = n.position.lerp(feet, k) if n.position != Vector3.ZERO else feet
+	if (g.state == 2) != n.is_in_group("on_foot"):    # out in the car park: cars stop for them
+		if g.state == 2:
+			n.add_to_group("on_foot")
+		else:
+			n.remove_from_group("on_foot")
 	var reading: bool = g.get("reading", false)
 	PlayerModel.set_torch(n, g.state == 2 and not reading)
 	if reading or g.get("was_reading", false):

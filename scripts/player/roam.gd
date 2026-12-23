@@ -98,6 +98,8 @@ func setup(p_story) -> void:
 	_torch.visible = false
 	camera.add_child(_torch)
 	hud.roam_pressed.connect(toggle)
+	camera.shouted_at.connect(func(who: String, line: String):
+		hud.notify_local("%s, out of the car window: \"%s\"" % [who if who != "" else "The driver", line], 4.5))
 	in_chair = camera.state == camera.State.SEATED
 	_refresh()
 
@@ -208,6 +210,10 @@ func swing_door() -> void:
 func _set_outside(o: bool) -> void:
 	outside = o
 	camera.outside = o
+	if o:
+		camera.add_to_group("on_foot")       # (cars stop for you: scripts/world/road_sense.gd)
+	elif camera.is_in_group("on_foot"):
+		camera.remove_from_group("on_foot")
 	camera.walk_speed = OUT_SPEED if o else camera.WALK_SPEED
 	camera.floor_y = LOT_FLOOR if o else 0.0
 	camera.free_fn = _lot_free if o else Callable()

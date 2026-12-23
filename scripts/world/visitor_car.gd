@@ -20,6 +20,7 @@ var STOP_Z := 0.33
 const SPAWN_Z := 42.0
 const MAX_SPEED := 6.0
 const CarSound := preload("res://scripts/world/car_sound.gd")
+const RoadSense := preload("res://scripts/world/road_sense.gd")
 const ACCEL := 2.5
 const DECEL := 2.8
 
@@ -54,6 +55,7 @@ var _head_mat: StandardMaterial3D
 var _tail_mat: StandardMaterial3D
 var _dome: OmniLight3D
 var _snd: Node3D   ## car_sound.gd
+var sense: RoadSense   ## stops for people in the way
 var _engine_on := true
 var _walker: Node3D
 
@@ -80,6 +82,7 @@ func setup(p_world, p_person: Dictionary, bay: Vector3) -> void:
 	HAND_REST = st + Vector3(-0.05, 0.98, 0.42)
 	HAND_OUT = Vector3(-_model.half_width - 0.54, 1.22, st.z + 0.1)
 	_build_path(bay)
+	sense = RoadSense.new(self, str(person.get("name", "")), person.get("ghost", false))
 
 
 func _ready() -> void:
@@ -156,7 +159,11 @@ func _drive(delta: float) -> void:
 	if state == "entering" and _dist > _curve.get_closest_offset(Vector3(LANE_X, G, -4.0)):
 		vmax = 2.6   # creeping into the bay
 	var want := minf(vmax, sqrt(2.0 * DECEL * remaining))
-	if _speed < want:
+	var dir := signf(_target - _dist)
+	var limit := sense.speed_limit(_curve, _dist, dir, _model.front_plate_z if dir > 0.0 else -_model.rear_plate_z, _model.half_width, remaining, _speed, delta)
+	if limit < want:
+		_speed = sense.slow(_speed, limit, delta) if _speed > limit else minf(limit, _speed + ACCEL * delta)
+	elif _speed < want:
 		_speed = minf(want, _speed + ACCEL * delta)
 	else:
 		_speed = want
@@ -315,7 +322,7 @@ func _update_lights() -> void:
 	for h in _heads:
 		h.visible = on
 	_head_mat.emission_energy_multiplier = 3.0 if on else 0.0
-	var braking := on and (state == "waiting" or (_speed < 1.5 and state in ["approach", "entering"]))
+	var braking := on and (state == "waiting" or sense.held or (_speed < 1.5 and state in ["approach", "entering"]))
 	_tail_mat.emission_energy_multiplier = (3.5 if braking else 1.2) if on else 0.0
 	var dome_want := 0.12 if state == "waiting" else 0.0   # just enough for a faint outline
 	_dome.light_energy = move_toward(_dome.light_energy, dome_want, get_process_delta_time() * 0.8)

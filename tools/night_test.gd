@@ -239,13 +239,15 @@ func _night_three() -> void:
 	await roam.get_up()
 	roam._set_outside(true)
 	for z in [0.4, 1.4, -0.6]:
-		world.camera.position = Vector3(-2.6, world.camera.floor_y + 1.5, z)
+		world.camera.position = Vector3(8.0, world.camera.floor_y + 1.5, 4.0)   # (they stop for you if you're there first)
 		var d2 := []
 		var someone: Array = story.arrivals.filter(func(p): return not p.get("ghost", false) and p.has("reg"))
 		var c2 = await pull_up(someone[0], d2)   # (the list's different every night)
+		world.camera.position = Vector3(-2.6, world.camera.floor_y + 1.5, z)
 		await pause(0.5)
 		var at := Vector2(world.camera.position.x, world.camera.position.z)
-		check("a car pulls up where you're standing (z %.1f): you can still move" % z, roam._lot_free(at), at)
+		check("a car where you're standing (z %.1f): you can still move" % z, roam._lot_free(at), at)
+		world.camera.position = Vector3(8.0, world.camera.floor_y + 1.5, 4.0)
 		story._on_raise()
 		await until(func(): return not d2.is_empty())
 	roam._set_outside(false)

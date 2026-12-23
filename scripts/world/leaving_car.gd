@@ -20,6 +20,8 @@ var _curve: Curve3D
 var _dist := 0.0
 var _speed := 0.0
 const CarSound := preload("res://scripts/world/car_sound.gd")
+const RoadSense := preload("res://scripts/world/road_sense.gd")
+var sense := RoadSense.new(self)   ## stops for people in the way
 var _snd: Node3D   ## car_sound.gd
 var _heads: Array[SpotLight3D] = []
 var _gate_open := false
@@ -131,7 +133,12 @@ func _process(delta: float) -> void:
 	var remaining := maxf(stop_at - _dist, 0.0)
 	var vmax := MAX_SPEED if _dist > gate_d else 2.8
 	var want := minf(vmax, sqrt(2.0 * 2.8 * remaining))
-	_speed = move_toward(_speed, want, (2.4 if _speed < want else 6.0) * delta)
+	var limit := sense.speed_limit(_curve, _dist, 1.0, _model.front_plate_z, _model.half_width, length - _dist, _speed, delta)
+	if limit < want and _speed > limit:
+		_speed = sense.slow(_speed, limit, delta)
+	else:
+		want = minf(want, limit)
+		_speed = move_toward(_speed, want, (2.4 if _speed < want else 6.0) * delta)
 	var d0 := _dist
 	_dist = minf(_dist + _speed * delta, length)
 	_model.roll_wheels(_dist - d0)
@@ -142,7 +149,7 @@ func _process(delta: float) -> void:
 	if fwd.length() > 0.001:
 		global_transform = Transform3D(Basis.looking_at(-fwd.normalized(), Vector3.UP), _curve.sample_baked(_dist))
 	_snd.speed = _speed
-	var braking := _speed < 1.2
+	var braking := _speed < 1.2 or sense.held
 	_model.tail_mat.emission_energy_multiplier = 3.5 if braking else 1.2
 	if _dist >= length - 0.05:
 		state = "gone"

@@ -4,6 +4,7 @@ extends Camera3D
 ##  * pointing at an Interactable shows its name, left click uses it,
 ##  * clicking the CRT leans in to the screen; right click (or Esc) sits back.
 
+signal shouted_at(who: String, line: String)   ## a driver, when you're stood in the road
 signal hover_changed(prompt: String)
 signal zoom_changed(zoomed: bool)
 signal focus_changed(focus: Interactable)  ## zoomed in to something (null = sat back)

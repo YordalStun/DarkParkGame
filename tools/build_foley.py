@@ -160,7 +160,7 @@ LEVEL = {
     "type_key": -34, "type_bell": -28,
     "car_door": -29, "car_door_open": -31, "boot_open": -30, "boot_close": -29,
     "engine_petrol": -31, "engine_tired": -31, "engine_diesel": -31, "engine_van": -31, "engine_breath": -31,
-    "engine_start": -28, "tyres_wet": -28, "road_car": -28, "van_arrive": -27, "car_alarm": -20,
+    "engine_start": -28, "tyres_wet": -28, "road_car": -28, "van_arrive": -27, "car_alarm": -20, "car_horn": -21,
     "step_floor": -34, "step_wet": -33, "puddle_step": -27, "puddle_car": -23,
     "lamp_buzz": -29, "light_flicker": -28, "shop_bell": -27, "shop_till": -27, "mast_fix": -29, "police_radio": -31,
     "night_dog": -28, "night_owl": -28, "night_siren": -28, "night_bell": -26, "train_pass": -25,
@@ -567,6 +567,19 @@ def car_alarm():
     y = x[:k].copy()
     y[: len(x) - k] += x[k:]
     save("car_alarm", y)
+
+
+@sound
+def car_horn():
+    """Somebody's stood in the road (the same horn as the alarm's). 1: a tap, 2: two taps, 3: leaning on it."""
+    h = level(bp(rec("0258", 0.15, 1.35), 180, 3000), 5.0)
+
+    def honk(sec):
+        k = int(sec * SR)
+        return fade(norm(h[int(0.25 * SR): int(0.25 * SR) + k]), 0.008, 0.04)
+    save("car_horn_1", room(mix((honk(0.16), 0, -2), dur=0.5), 0.3, 0.12, 1800))
+    save("car_horn_2", room(mix((honk(0.13), 0, -2), (honk(0.24), 0.24, -1), dur=0.8), 0.3, 0.12, 1800))
+    save("car_horn_3", room(mix((honk(0.92), 0, -1), dur=1.3), 0.3, 0.12, 1800))
 
 
 # ---------------------------------------------------------------- feet
