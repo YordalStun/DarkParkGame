@@ -15,9 +15,9 @@ const LOCAL := ["readout", "flicker", "booth_a", "booth_b"]
 const KEEPS := ["coins", "reset", "hut", "crate", "picklock", "wedge", "scanner", "clockout", "leave", "report",
 	"masts", "link", "radio_kit"]
 ## Things that only exist from night three on.
-const NIGHT_THREE := ["hut", "alarm", "police", "baxter", "crate", "picklock", "wedge", "scanner", "radio_kit", "masts", "link"]
+const NIGHT_THREE := ["hut", "alarm", "police", "owner", "baxter", "crate", "picklock", "wedge", "scanner", "radio_kit", "masts", "link"]
 ## Things that make no sense once it's gone 07:00.
-const BEFORE_SEVEN := ["time_1", "time_455", "time_658", "next_car", "car_now", "leaver", "alarm", "police", "baxter"]
+const BEFORE_SEVEN := ["time_1", "time_455", "time_658", "next_car", "car_now", "leaver", "alarm", "police", "owner", "baxter"]
 ## (the back room, br_, and Baxter's moods, bx_, are both of those things)
 const CLOCK := {"time_1": [1, 0], "time_455": [4, 55], "time_658": [6, 58]}
 
@@ -102,6 +102,11 @@ func _no(id: String) -> String:
 		"police":
 			if is_instance_valid(story.events.police):
 				return "There's an officer out there already."
+		"owner":
+			if is_instance_valid(story.events.owners.figure):
+				return "Somebody's walking back to their car already."
+			if story.events.owners._pick() == null:
+				return "There's no parked car for anybody to come back to."
 		"baxter":
 			if is_instance_valid(story.events.baxter):
 				return "Baxter's out there already, by the back fence."
@@ -155,6 +160,7 @@ func _do(id: String, from: int) -> String:
 		"readout": hud.toggle_debug()
 		"alarm": story.events.start_alarm()
 		"police": story.events.police_walk()
+		"owner": story.events.owners.come()
 		"baxter": story.events.baxter_outside(SaveGame.story("baxter_deal"), 300.0)
 		"hut": story.events.debug_unlock_hut()
 		"radio_kit":

@@ -62,6 +62,10 @@ func setup(p_story) -> void:
 	_build_shop()
 	_build_hut()
 	_setup_radio()
+	owners = Owners.new()
+	owners.name = "Owners"
+	add_child(owners)
+	owners.setup(story, world, hud)
 
 
 func task_open(id: String) -> bool:
@@ -621,6 +625,10 @@ func _baxter_cb(who: int) -> void:
 	story.add_risk(RADIO_BAXTER_RISK)
 	give(who, "radio_kit")
 	story._tell(who, "A CB radio and aerial (-%d, +%d%% risk: it's stolen). One goes on the back of the booth, one on the side of the old hut." % [RADIO_BAXTER_COST, RADIO_BAXTER_RISK], 6.0)
+
+
+const Owners := preload("res://scripts/story/owners.gd")
+var owners: Node          ## people coming back to their cars (night four on)
 
 
 # ------------------------------------------------------------------ the police walk-round
@@ -1703,6 +1711,8 @@ func send_to(id: int) -> void:
 # ------------------------------------------------------------------ co-op
 ## On a guest: what the host sent. Returns true if it was one of these.
 func guest_event(what: String, a: Array) -> bool:
+	if owners.guest_event(what, a):
+		return true
 	match what:
 		"n3_alarm":
 			_alarm_go(int(a[0]))

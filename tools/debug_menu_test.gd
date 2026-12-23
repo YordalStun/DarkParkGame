@@ -172,11 +172,14 @@ func _see_it_through(seconds: float) -> String:
 
 
 ## On the end screen: pays the bills and goes on to the next night. Returns what's saved.
+var _lost := ""      ## why there wasn't a next night ("CAUGHT"...), or ""
 func next_night() -> Dictionary:
+	_lost = ""
 	for c in story.get_children():
 		if c.has_method("_on_next"):
 			await pause(25.0)
 			var old: int = main.get_instance_id()
+			_lost = str(c.lost_reason)
 			c._on_next()
 			await until(func(): return current_scene != null and current_scene.get_instance_id() != old, 5.0)
 			var d: Dictionary = sg.peek(1)
@@ -452,7 +455,7 @@ func _jumps() -> void:
 
 # ------------------------------------------------------------------ anything, any time
 const ANY := ["time_1", "time_455", "time_658", "next_car", "car_now", "next_car", "car_now", "leaver", "w_clear", "w_rain", "w_storm", "w_fog",
-	"w_flash", "booth_a", "booth_b", "flicker", "gate", "gate", "hut", "alarm", "police", "baxter", "crate", "picklock", "wedge", "scanner", "coins", "readout",
+	"w_flash", "booth_a", "booth_b", "flicker", "gate", "gate", "hut", "alarm", "police", "owner", "baxter", "crate", "picklock", "wedge", "scanner", "coins", "readout",
 	"br_in", "br_file", "br_keith", "br_trace", "br_police", "bx_greedy", "bx_jumpy", "bx_want", "radio_kit", "link"]
 
 
@@ -495,4 +498,5 @@ func _monkey() -> void:
 			wrong = sane()
 		check("night %d, %d random presses%s: it holds together" % [n, pressed.size(), (", then '%s'" % finish) if finish != "" else ""], wrong == "", wrong + "\n   " + ", ".join(pressed.slice(-25)))
 		var d := await next_night()
-		check("...and the next night's saved", d.night == n + 1, d.night)
+		var want := {"": n + 1, "CAUGHT": n}      # (too much risk by the end of it: the night starts again)
+		check("...and the next night's saved" + ("" if _lost == "" else " (%s: it's the same one again)" % _lost), d.night == want.get(_lost, 1), [d.night, _lost])

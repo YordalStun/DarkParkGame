@@ -905,6 +905,21 @@ func _apply_args() -> void:
 			world.camera.state = world.camera.State.WALK
 			story._open_boot(m)
 			get_tree().create_timer(1.2).timeout.connect(func(): world.camera.zoom_to(m.boot_interact)))
+	if _args.has("owner"):   # testing: --owner[=caught] somebody nearly back at lot car 1 (its boot's up; "caught": you're at it)
+		var mine: CarModel = world.lot.cars[1]
+		mine.set_meta("opened", true)
+		mine.set_meta("gone", ["guitar"])
+		story._show_boot_open(mine, ["toolbox", "tv"], true)
+		await story.roam.get_up()
+		story.roam._set_outside(true)
+		if str(_args.owner) == "caught":
+			world.camera.global_position = mine.global_transform * Vector3(0.3, 1.5, mine.rear_plate_z - 1.0)
+		else:
+			world.camera.global_position = Vector3(1.2, 1.35, -5.4)
+		story.events.owners.come(mine)
+		story.events.owners.figure.global_position = Vector3(-2.0, -0.15, -7.4)
+		if str(_args.owner) == "caught":
+			story.events.owners._look()
 	if _args.has("boottest"):   # testing: open a lot car's boot as if standing behind it
 		get_tree().create_timer(1.5).timeout.connect(func():
 			if story.roam:

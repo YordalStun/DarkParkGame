@@ -418,6 +418,8 @@ func _leaver_go(c) -> void:
 	while is_instance_valid(c) and waited < 60.0 and _guards_at(c.global_position, 4.0) > 0:
 		await _wait(0.5)
 		waited += 0.5
+	while events and events.owners.car == model:     # (somebody's at it, getting their glasses)
+		await _wait(0.5)
 	if not is_instance_valid(c) or c.state != "parked":
 		return
 	if model.boot_open:
@@ -495,6 +497,8 @@ func start() -> void:
 	_run_leavers()
 	_run_buyer()
 	_run_inspection()
+	if events:
+		events.owners.run()
 	var police_after := randi_range(2, 3)   # night three on: the police walk-round, after the 2nd or 3rd car
 	var baxter_queued: bool = not (night >= 3 and not SaveGame.story("baxter_met"))
 	var i := -1
@@ -2147,8 +2151,10 @@ func _show_boot_close(model: CarModel) -> void:
 func _watch_boot(model: CarModel) -> void:
 	while not ending and is_instance_valid(model):
 		await _wait(0.25)
-		if not is_instance_valid(model):
+		if not is_instance_valid(model) or model.get_meta("resolved", false):   # (the owner's been, or driven off in it)
 			return
+		if events and events.owners.car == model:     # (they're on their way back to it: it's up to what they see)
+			continue
 		# Everyone's walked away from it (in co-op, every guard) before it counts.
 		if _guards_at(model.global_position, 10.0) > 0:
 			continue
