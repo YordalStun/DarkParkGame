@@ -38,6 +38,7 @@ var _log_list: Label
 var smudge := false          ## rain-soaked paperwork: water stains over the ID card and the list (night two on)
 var _page: Control           ## the logbook page (previous operator's notes and doodles)
 var _print: Control          ## a printed sheet (night three's staff newsletter), with the printer's footer
+var _news: Panel             ## the Ashford Gazette's front page
 var _log_pick := ""
 var _log_cb: Callable        ## func(reg, name)
 var _log_entries: Callable   ## func() -> Array of {time, reg, name}
@@ -413,6 +414,8 @@ func _open(caption: String) -> void:
 		_page.visible = false
 	if _print:
 		_print.visible = false
+	if _news:
+		_news.visible = false
 	if _notes:
 		_notes.visible = false
 	if _notes_box:
@@ -486,6 +489,10 @@ func _layout() -> void:
 		var pp := minf(s * 0.95, vs.y * 0.78 / _print.size.y)
 		_print.scale = Vector2(pp, pp)
 		_print.position = (vs - _print.size * pp) * 0.5 - Vector2(0, vs.y * 0.035)   # clear of the DONE button
+	if _news and _news.visible:
+		var np := minf(s * 0.95, vs.y * 0.755 / _news.size.y)
+		_news.scale = Vector2(np, np)
+		_news.position = Vector2((vs.x - _news.size.x * np) * 0.5, vs.y * 0.103)   # under the meters, clear of DONE
 	if _log and _log.visible:
 		# Clipboard under a smaller plate close-up.
 		var ls := s * 0.95
@@ -653,6 +660,123 @@ func show_print(title: String, body: String, footer: String) -> void:
 	_print.visible = true
 	_button("DONE", Color(0.75, 0.75, 0.7), "done")
 	_layout()
+
+
+## Tonight's paper (scripts/story/gazette.gd's front()).
+func show_news(p: Dictionary, date: String) -> void:
+	_id_car = ""
+	_reg = "-"
+	_next_mode = "news"
+	_open("Right click, Esc or DONE to put it down.")
+	mode = "news"
+	_card.visible = false
+	_list.visible = false
+	_plate.visible = false
+	if _news:
+		_news.queue_free()
+	_build_news(p, date)
+	_button("DONE", Color(0.75, 0.75, 0.7), "done")
+	_layout()
+
+
+func _news_text(parent: Control, text: String, at: Rect2, font: String, px: int, align := HORIZONTAL_ALIGNMENT_LEFT, color := Color(0.09, 0.09, 0.1)) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", load("res://assets/fonts/LiberationSerif-%s.ttf" % font))
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_constant_override("line_spacing", 0)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = align
+	l.position = at.position
+	l.size = at.size
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+
+func _build_news(p: Dictionary, date: String) -> void:
+	_news = Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.86, 0.83, 0.74)
+	sb.border_color = Color(0.6, 0.57, 0.48)
+	sb.set_border_width_all(1)
+	sb.shadow_size = 18
+	sb.shadow_color = Color(0, 0, 0, 0.6)
+	_news.add_theme_stylebox_override("panel", sb)
+	_news.size = Vector2(820, 760)
+	_root.add_child(_news)
+	_root.move_child(_news, _plate.get_index())
+	var mid := HORIZONTAL_ALIGNMENT_CENTER
+	_news_text(_news, "The Ashford Gazette", Rect2(30, 14, 760, 60), "Bold", 50, mid)
+	_news_text(_news, date, Rect2(40, 82, 300, 22), "Regular", 15)
+	_news_text(_news, "Late edition", Rect2(260, 82, 300, 22), "Italic", 15, mid)
+	_news_text(_news, "18p", Rect2(480, 82, 300, 22), "Regular", 15, HORIZONTAL_ALIGNMENT_RIGHT)
+	var bold: Font = load("res://assets/fonts/LiberationSerif-Bold.ttf")
+	var px := 42        # as big as fits on two lines
+	while px > 26 and bold.get_multiline_string_size(p.head, mid, 740, px).y > px * 2.5:
+		px -= 2
+	var hh: float = bold.get_multiline_string_size(p.head, mid, 740, px).y
+	_news_text(_news, p.head, Rect2(40, 118, 740, hh), "Bold", px, mid)
+	var y := 118.0 + hh + 14.0
+	var left := 456.0
+	var x2 := 40.0 + left + 26.0
+	var right := 780.0 - x2
+	var regular: Font = load("res://assets/fonts/LiberationSerif-Regular.ttf")
+	var body: String = p.body
+	var quote := "\"%s\"" % p.quote
+	var qh: float = bold.get_multiline_string_size(quote, mid, left - 40, 23).y + 26.0
+	var bpx := 27       # the story's as big as there's room for
+	while bpx > 14 and regular.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, left, bpx).y > 726.0 - y - qh:
+		bpx -= 1
+	_news_text(_news, body, Rect2(40, y, left, 726.0 - y - qh), "Regular", bpx)
+	_news_text(_news, quote, Rect2(60, 736.0 - qh + 12.0, left - 40, qh - 20.0), "Bold", 23, mid, Color(0.2, 0.18, 0.16))
+	# The other column: a picture if there is one, the second story, and what else happened.
+	var y2 := y
+	if str(p.get("photo", "")) != "":
+		var pic := TextureRect.new()
+		pic.texture = load("res://assets/desktop/web/%s.png" % p.photo)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.clip_contents = true
+		pic.modulate = Color(0.95, 0.92, 0.82)
+		pic.position = Vector2(x2, y + 4)
+		pic.size = Vector2(right, 150)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_news.add_child(pic)
+		_news_text(_news, "Lot C. Picture: Gazette", Rect2(x2, y + 156, right, 18), "Italic", 13)
+		y2 += 184.0
+	var sh: float = bold.get_multiline_string_size(p.second[0], HORIZONTAL_ALIGNMENT_LEFT, right, 21).y
+	_news_text(_news, p.second[0], Rect2(x2, y2, right, sh), "Bold", 21)
+	_news_text(_news, p.second[1], Rect2(x2, y2 + sh + 6, right, 200), "Regular", 16)
+	y2 += sh + 6.0 + regular.get_multiline_string_size(p.second[1], HORIZONTAL_ALIGNMENT_LEFT, right, 16).y + 20.0
+	var rule := y2 - 8.0
+	_news_text(_news, "IN BRIEF", Rect2(x2, y2, right, 20), "Bold", 16)
+	var briefs := "\n".join(p.briefs.map(func(b): return "- " + str(b)))
+	_news_text(_news, briefs, Rect2(x2, y2 + 24, right, 180), "Regular", 16)
+	y2 += 24.0 + regular.get_multiline_string_size(briefs, HORIZONTAL_ALIGNMENT_LEFT, right, 16).y + 14.0
+	# The rest of it is adverts, like any paper.
+	var boxes := []
+	for ad in p.ads:
+		var ah: float = regular.get_multiline_string_size(ad[1], mid, right - 24, 16).y + 42.0
+		if y2 + ah > 730.0:
+			break
+		_news_text(_news, ad[0], Rect2(x2 + 8, y2 + 7, right - 16, 20), "Bold", 16, mid)
+		_news_text(_news, ad[1], Rect2(x2 + 12, y2 + 29, right - 24, ah - 34.0), "Regular", 16, mid)
+		boxes.append(Rect2(x2, y2, right, ah))
+		y2 += ah + 10.0
+	_news.draw.connect(func():
+		var ink := Color(0.12, 0.12, 0.13)
+		_news.draw_line(Vector2(40, 78), Vector2(780, 78), ink, 2.0)
+		_news.draw_line(Vector2(40, 105), Vector2(780, 105), ink, 1.0)
+		_news.draw_line(Vector2(x2 - 13, y + 4), Vector2(x2 - 13, 730), Color(ink, 0.5), 1.0)
+		_news.draw_line(Vector2(x2, rule), Vector2(780, rule), Color(ink, 0.5), 1.0)
+		_news.draw_line(Vector2(120, 736.0 - qh + 2.0), Vector2(40 + left - 80, 736.0 - qh + 2.0), Color(ink, 0.5), 1.0)
+		for b in boxes:
+			_news.draw_rect(b, ink, false, 1.5)
+		# The fold.
+		_news.draw_line(Vector2(0, 430), Vector2(820, 430), Color(0, 0, 0, 0.09), 3.0)
+		_news.draw_line(Vector2(0, 433), Vector2(820, 433), Color(1, 1, 1, 0.16), 2.0))
 
 
 func _build_print() -> void:

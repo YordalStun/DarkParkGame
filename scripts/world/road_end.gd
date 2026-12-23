@@ -26,7 +26,7 @@ func _ready() -> void:
 
 
 func _rails() -> void:
-	var wood := MK.mat(Color(0.42, 0.36, 0.3), "wood", 0.9, 0.6)
+	var wood := MK.mat(Color(0.36, 0.42, 0.48), "wood_desk", 0.9, 0.6)
 	for r in [[-14.9, -12.55], [-11.45, ROAD[0] - 0.5], [ROAD[1] + 0.5, 18.7]]:   # (round the oak)
 		var length: float = r[1] - r[0]
 		var n := maxi(1, int(round(length / 2.4)))

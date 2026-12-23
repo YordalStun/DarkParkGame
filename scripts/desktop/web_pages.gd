@@ -42,6 +42,9 @@ const INDEX := [
 const CANON := ["worldwire.com", "winnight.net", "findit.com", "nightwatch-security.com", "ashfordgazette.com", "ashfordparking.gov", "home.freeweb.net", "bbs.nightowls.net", "cityweather.net", "ashfordgeneral.org"]
 
 
+const Gazette := preload("res://scripts/story/gazette.gd")
+
+
 ## The hacker story is only in the Gazette on nights 2 and 3.
 static func hacker_story_shown() -> bool:
 	return SaveGame.night() in [2, 3]
@@ -89,11 +92,13 @@ static func get_page(url: String, vars: Dictionary) -> String:
 		html = _news_page(path, u.query)
 	elif host == "ashfordgeneral.org" and SaveGame.night() < 3:
 		html = ""   # the hospital's site only exists from night three
+	elif host + path == "ashfordgazette.com/lotctheft.html":
+		html = Gazette.web_page()   # (only after a night when something was missed)
 	elif host + path == "ashfordgazette.com/hacker.html" and not hacker_story_shown():
 		html = ""   # not in the paper yet (or any more)
 	else:
 		html = _SITES.get(host + path, "")
-	html = html.replace("{{HACKER_HEAD}}", HACKER_TEASER if hacker_story_shown() else "")
+	html = html.replace("{{HACKER_HEAD}}", Gazette.web_teaser() + (HACKER_TEASER if hacker_story_shown() else ""))
 	html = html.replace("{{STAFF}}", STAFF_NOTICEBOARD)
 	html = html.replace("{{BACKROOM}}", "<tr><td><a href=\"/backroom/\">(no subject)</a></td><td align=center>-</td><td>(no name)</td></tr>" if SaveGame.night() >= 3 else "")
 	html = html.replace("{{FORECAST}}", "Friday the 13th brings a deep area of low pressure from the west." if SaveGame.night() <= 1 \

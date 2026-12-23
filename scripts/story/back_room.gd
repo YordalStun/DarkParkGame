@@ -21,6 +21,7 @@ signal posted                  ## somebody's answered, or there's a new post
 signal plant_sold(hut: bool)   ## host: that was the police
 
 const Records := preload("res://scripts/story/records.gd")
+const Gazette := preload("res://scripts/story/gazette.gd")
 const HOST := "bbs.nightowls.net"
 const ROOT := "/backroom"
 const URL := "http://bbs.nightowls.net/backroom/"
@@ -525,6 +526,7 @@ func _sold(j: Dictionary, r: Dictionary) -> void:
 		_risk(3, r.side)
 	_heat(4.0 if not state.letters.has(rec) else 15.0)   # (they were promised nobody else would see it)
 	_done.append(j.id)
+	Gazette.record({"k": "files"})       # (somebody at the hospital will wonder, and tell the paper)
 	_mark(rec, "sold")
 
 

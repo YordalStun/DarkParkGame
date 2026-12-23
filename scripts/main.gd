@@ -237,6 +237,15 @@ func _ready() -> void:
 	if _args.has("newsletter"):   # testing: night three's staff newsletter, open on screen
 		world.props.show_newsletter()
 		story._read_newsletter()
+	if _args.has("paper"):   # testing: --paper=guitar+toolbox,radio (last night's thefts, a car each; "open", "van") on the desk; --read opens it
+		var cars := []
+		for c in str(_args.paper).split(","):
+			var got: Array = Array(c.split("+")).filter(func(id): return BootItems.ITEMS.has(id))
+			cars.append({"k": "theft", "who": "Michael Adeyemi" if "guitar" in got else "", "van": "van" in c, "ids": got, "open": "open" in c, "count": cars.size() + 1})
+		SaveGame.set_story("gazette", {SaveGame.night() - 1: cars})
+		world.props.set_paper(story.Gazette.front().head)
+	if _args.has("read"):
+		story._read_paper()
 	if _args.has("walktest"):   # testing: get up and walk into the walls; print where we end up
 		_walk_test()
 	if _args.has("walker"):

@@ -25,6 +25,8 @@ var logbook_interact: Interactable
 var notepad_interact: Interactable   ## the yellow pad by the phone (N)
 var newsletter: Node3D                ## night three: the staff newsletter Doris hands over (hidden until then)
 var newsletter_interact: Interactable
+var paper: Node3D                     ## tonight's Ashford Gazette (scripts/story/gazette.gd)
+var paper_interact: Interactable
 var _t := 0.0
 
 
@@ -38,6 +40,7 @@ func _ready() -> void:
 	_build_mug()
 	_build_flashlight()
 	_build_newsletter()
+	_build_paper()
 
 
 func _build_crt() -> void:
@@ -324,6 +327,55 @@ func show_newsletter() -> void:
 	newsletter_interact.enabled = true
 	newsletter.position.y = DESK_Y + 0.06
 	create_tween().tween_property(newsletter, "position:y", DESK_Y, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+## Tonight's Gazette, folded in half, between the clipboard and the torch.
+func _build_paper() -> void:
+	paper = Node3D.new()
+	paper.name = "Gazette"
+	paper.position = Vector3(-0.19, DESK_Y, -0.785)
+	paper.rotation_degrees = Vector3(0, 7, 0)
+	add_child(paper)
+	var sheet := MK.mat(Color(0.74, 0.71, 0.63), "", 0.95)
+	var under := MK.mat(Color(0.62, 0.59, 0.52), "", 0.95)
+	var ink := MK.mat(Color(0.1, 0.1, 0.11), "", 0.95)
+	var grey := MK.mat(Color(0.42, 0.41, 0.39), "", 0.95)
+	MK.box(paper, Vector3(0.372, 0.006, 0.262), Vector3(0.003, 0.003, 0.002), under)     # the pages underneath
+	MK.box(paper, Vector3(0.37, 0.003, 0.26), Vector3(0, 0.0075, 0), sheet)
+	MK.cyl(paper, 0.0045, 0.0045, 0.37, Vector3(0, 0.0045, 0.13), sheet, 6, Vector3(0, 0, 90))   # the fold
+	MK.box(paper, Vector3(0.34, 0.0004, 0.0015), Vector3(0, 0.0092, -0.082), ink)
+	for col in [-0.125, -0.042]:
+		for i in 9:
+			MK.box(paper, Vector3(0.074, 0.0004, 0.003), Vector3(col, 0.0092, -0.005 + i * 0.0145), grey)
+	MK.box(paper, Vector3(0.155, 0.002, 0.11), Vector3(0.09, 0.0095, 0.045), grey)       # a photograph
+	MK.box(paper, Vector3(0.151, 0.002, 0.035), Vector3(0.09, 0.0107, 0.081), ink)
+	for t in [["Masthead", "The Ashford Gazette", 40, -0.105, "LiberationSerif-Bold"], ["Headline", "", 34, -0.078, "LiberationSerif-Bold"]]:
+		var l := Label3D.new()
+		l.name = t[0]
+		l.text = t[1]
+		l.font = load("res://assets/fonts/%s.ttf" % t[4])
+		l.font_size = t[2]
+		l.pixel_size = 0.0007
+		l.outline_size = 0
+		l.modulate = Color(0.07, 0.07, 0.08)
+		l.shaded = true
+		l.double_sided = false
+		l.width = 480
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.line_spacing = -6.0
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER if t[0] == "Masthead" else VERTICAL_ALIGNMENT_TOP
+		l.position = Vector3(0, 0.0096, t[3])
+		l.rotation_degrees.x = -90
+		paper.add_child(l)
+	paper_interact = Interactable.new()
+	paper_interact.prompt = "Tonight's paper"
+	paper_interact.add_box(Vector3(0.37, 0.03, 0.26), Vector3(0, 0.012, 0))
+	paper.add_child(paper_interact)
+
+
+## The headline you can read from the chair.
+func set_paper(headline: String) -> void:
+	(paper.get_node("Headline") as Label3D).text = headline
 
 
 func _build_flashlight() -> void:

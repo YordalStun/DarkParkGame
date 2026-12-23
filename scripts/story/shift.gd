@@ -128,6 +128,7 @@ signal pc_added(station: Node)   ## another computer appeared (the second hut's)
 signal test_requested(id: String, from: int)   ## co-op: a guest pressed a testing-menu button (main.gd runs it)
 const ScreenShare := preload("res://scripts/net/screen_share.gd")
 const Journal := preload("res://scripts/story/journal.gd")
+const Gazette := preload("res://scripts/story/gazette.gd")
 const JournalUI := preload("res://scripts/ui/journal_ui.gd")
 var journal: Node            ## the journal's data (J): jobs, visitors, guards, mechanics
 var journal_ui: CanvasLayer  ## the book on screen
@@ -202,6 +203,8 @@ func setup(p_world, p_hud, p_inspect) -> void:
 		arrivals[i]["idx"] = i   # the same on every machine, so a car can be named by number
 	if night >= 2:
 		world.props.logbook_interact.prompt = "Read the logbook"
+	world.props.paper_interact.activated.connect(_read_paper)
+	world.props.set_paper(Gazette.front().head)
 	if guest:
 		world.props.phone_interact.activated.connect(func(): Net.request("phone"))
 	else:
@@ -465,6 +468,9 @@ func start() -> void:
 	var boots := _dale_boots_lines()
 	if not boots.is_empty() and opening.size() > 1:   # before his sign-off
 		opening = opening.slice(0, -1) + boots + [opening[-1]]
+	var read_it: Array = Gazette.dale_lines()
+	if not read_it.is_empty() and opening.size() > 1:
+		opening = opening.slice(0, -1) + read_it + [opening[-1]]
 	await _phone_call(opening + _dale_reports_lines())
 	hud.complete_objective("phone")
 	if night >= 3:   # night three on: required tasks that stay until they're done
@@ -2071,6 +2077,7 @@ func _host_take(model: CarModel, i: int, who: int) -> void:
 	if model.get_meta("resolved", false):   # (after the fact: straight on)
 		add_risk(_item_risk(model, id))
 		return
+	model.set_meta("gone", model.get_meta("gone", []) + [id])
 	model.set_meta("pending", int(model.get_meta("pending", 0)) + _item_risk(model, id))
 	model.set_meta("taken", int(model.get_meta("taken", 0)) + 1)
 
@@ -2150,6 +2157,7 @@ func _watch_boot(model: CarModel) -> void:
 		if model.boot_open:
 			model.set_meta("resolved", true)
 			add_risk(pending + LEFT_OPEN_RISK)
+			_in_the_paper(model, true)
 			if night >= 4:
 				add_report("You left %s boot wide open." % (model.boot_owner + "'s" if model.boot_owner != "" else "a"))
 			_owner_rings(model)
@@ -2165,10 +2173,16 @@ func _watch_boot(model: CarModel) -> void:
 			hud.notify("You got away clean: nobody will miss what you took. (No risk.)", 4.5)
 		else:
 			add_risk(pending)
+			_in_the_paper(model, false)
 			hud.notify("Someone's going to miss what you took. (+%d%% risk)" % pending, 4.5)
 			if night >= 4:
 				add_report("%s will notice someone's been in their boot." % (model.boot_owner if model.boot_owner != "" else "Someone"))
 		return
+
+
+## Somebody noticed: it'll be in tomorrow's Gazette. (Get away clean and it won't.)
+func _in_the_paper(model: CarModel, open: bool) -> void:
+	Gazette.record({"k": "theft", "who": model.boot_owner, "van": model.is_van(), "ids": model.get_meta("gone", []), "open": open})
 
 
 ## A boot left wide open: its owner comes out, sees it, and rings the booth.
@@ -2780,6 +2794,7 @@ func send_state_to(id: int) -> void:
 		Net.send_to(id, "n3_crate", [SaveGame.stash(), SaveGame.crate_hidden()])
 		Net.send_to(id, "n3_hutbox", [SaveGame.hut_stash()])
 	Net.send_to(id, "upgrades", [SaveGame.data.get("upgrades", {})])
+	Net.send_to(id, "gazette", [SaveGame.story("gazette", {}), bool(SaveGame.story("radio_link"))])
 	if journal:
 		journal.send_to(id)
 	if events:
@@ -3052,6 +3067,10 @@ func guest_event(what: String, a: Array) -> void:
 			leave_to_title(str(a[0]))
 		"newsletter":
 			world.props.show_newsletter()
+		"gazette":
+			SaveGame.set_story("gazette", a[0])
+			SaveGame.set_story("gazette_tv", bool(a[1]))
+			world.props.set_paper(Gazette.front().head)
 
 
 func _guest_car(idx: int, bay: Vector3, nm: String, person := {}) -> void:
@@ -3195,6 +3214,15 @@ func _hand_newsletter(who: String) -> void:
 	world.props.show_newsletter()
 	Net.send("newsletter")
 	hud.notify("%s hands you a newsletter through the window. It's on the desk." % who, 5.0)
+
+
+## Tonight's Gazette is always on the desk. It knows about last night.
+func _read_paper() -> void:
+	if inspect.is_open:
+		return
+	world.ambience.play_ui("newspaper", -14.0)
+	var d: Dictionary = NightClock.tonight()
+	inspect.show_news(Gazette.front(), "%s %d October 1989" % [["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.weekday], d.day])
 
 
 func _read_newsletter() -> void:
