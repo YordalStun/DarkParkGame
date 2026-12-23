@@ -8,7 +8,11 @@ func _initialize() -> void:
 	change_scene_to_file("res://scenes/main.tscn")
 	await create_timer(8.0).timeout
 	var scan = load("res://scripts/bot/surface_scan.gd").new()
-	var bad: Array = scan.run(root.get_node("Main").world)
+	var world = root.get_node("Main").world
+	if world == null:
+		print("RESULT: FAIL  (no night was running: run it with -- --night=1)")
+		return quit(1)
+	var bad: Array = scan.run(world)
 	for line in bad:
 		print("  FAIL  ", line)
 	print("  %d faces in %d objects, %d flickering" % [scan.faces(), scan.objects(), bad.size()])
