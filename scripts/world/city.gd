@@ -510,13 +510,13 @@ func _make_car(near: bool) -> Node3D:
 		red.omni_range = 4.0
 		n.add_child(red)
 		var snd := AudioStreamPlayer3D.new()
-		var st := load("res://assets/audio/engine_idle.ogg") as AudioStreamOggVorbis
+		var st := load("res://assets/audio/road_car.ogg") as AudioStreamOggVorbis
 		if st:
 			st = st.duplicate()
 			st.loop = true
 			snd.stream = st
-			snd.pitch_scale = _rng.randf_range(1.5, 1.9)
-			snd.volume_db = -4.0
+			snd.pitch_scale = _rng.randf_range(0.85, 1.15) * (0.85 if van else 1.0)
+			snd.volume_db = -9.0
 			snd.unit_size = 6.0
 			snd.max_distance = 90.0
 			snd.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP

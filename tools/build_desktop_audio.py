@@ -2,11 +2,10 @@
 """
 Synthesises the sound effects for the in-game desktop computer into assets/audio/:
   bios.ogg      POST beep
-  hdd.ogg       hard drive seeking
   chime.ogg     start-up chime
   click2.ogg    soft key/button click
   ding.ogg      dialog "ding"
-  dialup.ogg    modem dial-up handshake (about 11 s)
+(hdd.ogg and dialup.ogg come from tools/build_foley.py)
 
 All generated from scratch, so they are ours outright. Everything is kept quiet.
 Usage: python3 tools/build_desktop_audio.py      (requires ffmpeg and numpy)
@@ -51,21 +50,6 @@ def bios():
     out(x, "bios.ogg", -24)
 
 
-def hdd():
-    n = int(SR * 1.8)
-    x = np.zeros(n)
-    t = 0.05
-    while t < 1.7:
-        i = int(t * SR)
-        m = int(0.012 * SR)
-        k = np.arange(m) / SR
-        x[i:i + m] += rng.normal(0, 1, m) * np.exp(-k * 350) * rng.uniform(0.3, 1.0)
-        x[i:i + m] += np.sin(2 * np.pi * rng.uniform(900, 1500) * k) * np.exp(-k * 250) * 0.5
-        t += rng.uniform(0.02, 0.14)
-    x += BA.fft_filter(rng.normal(0, 1, (n, 1)).astype(np.float32), 60, 400)[:, 0] * 0.03
-    out(x, "hdd.ogg", -26)
-
-
 def chime():
     # A rising Cmaj9 arpeggio with a soft pad underneath. Original composition.
     n = int(SR * 4.0)
@@ -98,43 +82,7 @@ def ding():
     out(x, "ding.ogg", -24)
 
 
-def dialup():
-    parts = []
-    # DTMF for 5-5-5-0-1-4-3
-    dt = {"5": (770, 1336), "0": (941, 1336), "1": (697, 1209), "4": (770, 1209), "3": (697, 1477)}
-    for d in "5550143":
-        f1, f2 = dt[d]
-        parts.append((tone(f1, 0.09) + tone(f2, 0.09)) * 0.5)
-        parts.append(np.zeros(int(SR * 0.07)))
-    parts.append(np.zeros(int(SR * 0.6)))
-    # ring-back / answer tone
-    parts.append(tone(2100, 0.7, 0.6))
-    parts.append(np.zeros(int(SR * 0.25)))
-    # handshake: stepped tones with phase-modulated screech and band-limited noise
-    n = int(SR * 6.0)
-    t = np.arange(n) / SR
-    base = np.zeros(n)
-    seq = [980, 1180, 1650, 1850, 2225, 2100, 1300, 2400, 1200, 2600, 1750, 2000]
-    seg = n // len(seq)
-    for i, f in enumerate(seq):
-        s, e = i * seg, (i + 1) * seg
-        tt = t[s:e]
-        base[s:e] = np.sin(2 * np.pi * f * tt + 3.0 * np.sin(2 * np.pi * (f / 40) * tt)) * (0.55 + 0.15 * np.sin(2 * np.pi * 7 * tt))
-    noise = BA.fft_filter(rng.normal(0, 1, (n, 1)).astype(np.float32), 400, 3400)[:, 0]
-    burst = np.clip(np.sin(2 * np.pi * 1.7 * t) * 3, 0, 1)
-    hs = base * 0.7 + noise * 0.5 * burst + noise * 0.15
-    hs *= np.minimum(1, t / 0.05) * np.minimum(1, (6.0 - t) / 0.4)
-    parts.append(hs)
-    # tail: carrier hiss that fades out
-    tail = BA.fft_filter(rng.normal(0, 1, (int(SR * 1.2), 1)).astype(np.float32), 800, 3000)[:, 0] * 0.15
-    tail *= np.linspace(1, 0, tail.size)
-    parts.append(tail)
-    x = np.concatenate(parts)
-    x = BA.fft_filter(mono(x), 250, 3800)[:, 0]   # telephone band
-    out(x, "dialup.ogg", -24)
-
-
 if __name__ == "__main__":
-    for fn in (bios, hdd, chime, click2, ding, dialup):
+    for fn in (bios, chime, click2, ding):
         fn()
         print("built", fn.__name__)

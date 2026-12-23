@@ -41,8 +41,10 @@ The location and its ambience are done; missions and story come next.
 * **Trees:** every tree and bush sways in the wind. The bend increases with height,
   leaves flutter, and the shadows under the lamp move too.
 * **Sound:** layered rain (light, heavy, roof, window, gutter), wind, distant traffic,
-  thunder, fluorescent hum, CRT whine, lamp buzz, ticking clock and creaking trees.
-  Outdoor sounds are muffled through the glass and indoor sounds are positional.
+  thunder, fluorescent hum, CRT whine, lamp buzz, ticking clock and creaking trees, and now and
+  then something far off (a dog, an owl, a train, the church clock striking).
+  Outdoor sounds are muffled through the glass and indoor sounds are positional. Doors, engines,
+  footsteps, the phone and the barrier are real recordings; each caller has a voice of their own.
 * **PS1-era look:** 640×360 internal resolution, nearest-neighbour textures,
   15-bit colour with ordered dithering, film grain and a vignette.
 
@@ -226,7 +228,9 @@ assets/textures/           Generated PS1-style textures (replace with hand-made 
 assets/fonts/              VT323 terminal font, Liberation fonts for the desktop (SIL Open Font License)
 assets/desktop/            Generated icons and web graphics for the desktop
 tools/                     Scripts that rebuild the textures, sounds and desktop art;
-                           desktop_test.gd / desktop_interact_test.gd run the desktop on its own
+                           desktop_test.gd / desktop_interact_test.gd run the desktop on its own;
+                           night_test.gd / story_test.gd / sound_test.gd check the game's rules, story and
+                           sounds, and sound_check.py records the real mix and measures it
 ```
 
 The location is built in code, so tweaking a position or colour means changing one

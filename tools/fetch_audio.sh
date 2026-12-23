@@ -15,7 +15,6 @@ get windy_ambiance.ogg               windy_ambiance.ogg
 get sfx_100_v2.zip                   sfx_100_v2.zip
 get low-rumbling-176033.mp3          low-rumbling-176033.mp3
 get tree_creak.ogg                   tree_creak.ogg
-get buzz.ogg                         buzz.ogg
 get mouseclick.wav                   mouseclick.wav
 unzip -o -q "Rain OGG.zip" -d "Rain OGG"
 unzip -o -q sfx_100_v2.zip -d sfx_100_v2

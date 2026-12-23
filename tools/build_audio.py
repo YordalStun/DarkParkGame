@@ -2,11 +2,11 @@
 """
 Builds the game's ambience sound set into assets/audio/.
 
-Two kinds of sounds:
+Two kinds of sounds (tools/build_foley.py makes everything that gets touched, driven or walked on):
   * Recorded CC0 sounds from OpenGameArt.org (see assets/audio/CREDITS.md).
     Download them with tools/fetch_audio.sh, then this script trims them,
     normalises loudness and turns ambience beds into seamless loops.
-  * Synthesised sounds (fluorescent hum, CRT whine, clock tick, light zap).
+  * Synthesised sounds (fluorescent hum, CRT whine, clock tick).
     These are generated here from scratch, so they are ours outright.
 
 Usage:
@@ -136,9 +136,6 @@ def build_recorded(src):
     x = decode(p("tree_creak.ogg"), channels=1)
     encode(normalise(fade(x, 0.05, 0.5), -24), "tree_creak.ogg")
 
-    x = decode(p("buzz.ogg"), channels=1)
-    encode(normalise(make_loop(x, 0.25), -26), "lamp_buzz.ogg")
-
     x = decode(p("mouseclick.wav"), channels=1)
     encode(normalise(fade(x, 0.0, 0.01), -20), "mouse_click.ogg")
 
@@ -148,22 +145,22 @@ def build_synth():
     rng = np.random.default_rng(1989)
     print("Synthesised:")
 
-    # Fluorescent ballast hum: 120 Hz (60 Hz mains, US) + harmonics + gritty buzz.
+    # Fluorescent ballast hum: 100 Hz (twice the 50 Hz mains; this is Britain) + harmonics + gritty buzz.
     n = SR * 4
     t = np.arange(n) / SR
     x = np.zeros(n)
     for h, a in [(1, 1.0), (2, 0.55), (3, 0.30), (4, 0.18), (6, 0.10), (8, 0.05)]:
-        x += a * np.sin(2 * np.pi * 120 * h * t + rng.uniform(0, 6.28))
-    buzz = np.sign(np.sin(2 * np.pi * 120 * t)) * 0.06
+        x += a * np.sin(2 * np.pi * 100 * h * t + rng.uniform(0, 6.28))
+    buzz = np.sign(np.sin(2 * np.pi * 100 * t)) * 0.06
     noise = fft_filter(rng.normal(0, 1, (n, 1)).astype(np.float32), 2000, 7000)[:, 0] * 0.02
     x = (x + buzz) * (1 + 0.03 * np.sin(2 * np.pi * 0.25 * t)) + noise
     encode(normalise(x[:, None].astype(np.float32), -28), "fluorescent_hum.ogg")
 
-    # CRT: 60 Hz transformer hum, faint flyback whine (15.7 kHz) and static hiss.
+    # CRT: 50 Hz transformer hum, the faintest flyback whine (15.6 kHz: easy on young ears) and static hiss.
     n = SR * 4
     t = np.arange(n) / SR
-    hum = 0.5 * np.sin(2 * np.pi * 60 * t) + 0.25 * np.sin(2 * np.pi * 180 * t)
-    whine = 0.05 * np.sin(2 * np.pi * 15734 * t)
+    hum = 0.5 * np.sin(2 * np.pi * 50 * t) + 0.25 * np.sin(2 * np.pi * 150 * t)
+    whine = 0.015 * np.sin(2 * np.pi * 15625 * t)
     hiss = fft_filter(rng.normal(0, 1, (n, 1)).astype(np.float32), 3000, 9000)[:, 0] * 0.03
     x = hum + whine + hiss
     encode(normalise(x[:, None].astype(np.float32), -32), "crt_hum.ogg")
@@ -176,17 +173,6 @@ def build_synth():
     body += np.sin(2 * np.pi * 3300 * t) * np.exp(-t * 200) * 0.3
     x = (click * 0.4 + body)[:, None].astype(np.float32)
     encode(normalise(fade(x, 0.0, 0.01), -26), "clock_tick.ogg")
-
-    # Fluorescent flicker zap: crackly clicks + buzz burst.
-    n = int(SR * 0.6)
-    t = np.arange(n) / SR
-    x = np.zeros(n)
-    for c in rng.uniform(0, 0.45, 7):
-        i = int(c * SR)
-        m = min(n - i, int(0.03 * SR))
-        x[i:i + m] += rng.normal(0, 1, m) * np.exp(-np.arange(m) / SR * 160)
-    x += np.sign(np.sin(2 * np.pi * 120 * t)) * 0.25 * np.exp(-t * 6)
-    encode(normalise(fade(x[:, None].astype(np.float32), 0.0, 0.1), -22), "light_flicker.ogg")
 
 
 # ---------------------------------------------------------------- radio

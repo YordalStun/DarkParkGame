@@ -179,30 +179,3 @@ write("journal_write", pencil(0.9, 6, 1.0), 0.5)
 
 # Ticking a tab / clicking a line: a pencil tap.
 write("journal_tap", tap(), 0.45)
-
-
-# ---- puddles (scripts/world/puddles.gd)
-def slosh(sec, lo=250, hi=2600, bubbles=14):
-    """Water: a short slap and a scatter of little bubble chirps."""
-    n = int(sec * SR)
-    x = np.zeros(n)
-    t = np.arange(n) / SR
-    slap = band(noise(sec), lo, hi) * np.exp(-t / 0.035)
-    x += slap * 0.8
-    for _ in range(bubbles):
-        at = rng.uniform(0.0, sec * 0.6)
-        L = rng.uniform(0.015, 0.05)
-        m = int(L * SR)
-        tt = np.arange(m) / SR
-        f0 = rng.uniform(500, 1600)
-        chirp = np.sin(2 * np.pi * (f0 * tt + f0 * 2.5 * tt * tt / L)) * np.exp(-tt / (L / 3))
-        place(x, chirp * rng.uniform(0.1, 0.35), at)
-    return x
-
-
-for i in range(1, 4):
-    write(f"puddle_step_{i}", slosh(0.32, 220, 2400 + i * 300, 10 + i * 3), 0.6)
-b = buf(1.2)
-place(b, band(noise(1.1), 300, 5000) * np.sin(np.pi * np.linspace(0, 1, int(1.1 * SR))) ** 1.5 * 0.6, 0.0)
-place(b, slosh(0.6, 150, 3000, 30), 0.25)
-write("puddle_car", b, 0.7)

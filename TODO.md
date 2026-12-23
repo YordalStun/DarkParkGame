@@ -67,7 +67,7 @@ Story (in progress, see docs/design/night-three-lore.md):
 
 ## Polish
 
-- [ ] Sound pass on the radio, weather and ambience
+- [x] Sound pass on the radio, weather and ambience (all the foley is new: real recordings, see assets/audio/CREDITS.md)
 - [ ] Check the phone-width / small-window layout of the desktop UI
 - [ ] Review the lighting and rain performance on lower-end machines
 
