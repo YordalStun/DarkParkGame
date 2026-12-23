@@ -19,7 +19,8 @@ var _model: CarModel
 var _curve: Curve3D
 var _dist := 0.0
 var _speed := 0.0
-var _engine: AudioStreamPlayer3D
+const CarSound := preload("res://scripts/world/car_sound.gd")
+var _snd: Node3D   ## car_sound.gd
 var _heads: Array[SpotLight3D] = []
 var _gate_open := false
 
@@ -94,21 +95,15 @@ func go() -> void:
 		_curve.add_point(pts[i], -tan, tan)
 	_dist = 0.0
 	# Engine starts, lights on, a moment before moving off.
-	_engine = AudioStreamPlayer3D.new()
-	var s := load("res://assets/audio/engine_idle.ogg") as AudioStreamOggVorbis
-	s.loop = true
-	_engine.stream = s
-	_engine.bus = "Outside"
-	_engine.unit_size = 2.0
-	_engine.max_db = 0.0
-	_engine.position = Vector3(0, 0.6, 1.4)
-	add_child(_engine)
-	_engine.volume_db = -60.0
-	_engine.play()
-	create_tween().tween_property(_engine, "volume_db", -15.0 + Settings.mix_db("cars"), 0.8)
+	_snd = CarSound.new()
+	_snd.name = "Sound"
+	add_child(_snd)
+	_snd.setup(_model.style, reg)
 	if world:
 		world.ambience.play_at("car_door", global_position + global_basis * Vector3(-1.0, 1.0, 0), -10.0 + Settings.mix_db("cars"), "Outside", 6.0)
-	await get_tree().create_timer(1.8).timeout
+	await get_tree().create_timer(0.7).timeout
+	_snd.start()
+	await get_tree().create_timer(1.1).timeout
 	for h in _heads:
 		h.visible = true
 	_model.head_mat.emission_energy_multiplier = 3.0
@@ -146,8 +141,7 @@ func _process(delta: float) -> void:
 	fwd.y = 0.0
 	if fwd.length() > 0.001:
 		global_transform = Transform3D(Basis.looking_at(-fwd.normalized(), Vector3.UP), _curve.sample_baked(_dist))
-	_engine.pitch_scale = 0.9 + _speed * 0.11
-	_engine.volume_db = -15.0 + _speed * 0.6 + Settings.mix_db("cars")
+	_snd.speed = _speed
 	var braking := _speed < 1.2
 	_model.tail_mat.emission_energy_multiplier = 3.5 if braking else 1.2
 	if _dist >= length - 0.05:

@@ -59,7 +59,7 @@ func _ready() -> void:
 	if _args.has("night") or _args.has("autoplay"):   # testing: --night=2 starts on that night (no title screen)
 		_args["notitle"] = true
 		SaveGame.ensure_slot()
-		if _args.has("night"):
+		if _args.has("night") and not SaveGame.skip_title:   # (not again when the next night loads)
 			SaveGame.set_progress(SaveGame.coins(), int(_args.night))
 
 	if (_args.has("host") or _args.has("join")) and not Net.in_game:
@@ -149,7 +149,10 @@ func _ready() -> void:
 		var f = world.camera.focus
 		world.booth.chair_swivel = 0.0
 		world.booth.chair_follow("window" if f == world.booth.side_view else ("screen" if f == world.props.crt_interact else "desk")))
-	world.camera.footstep.connect(func(): world.ambience.play_at("footstep", world.camera.global_position - Vector3(0, 1.5, 0), -10.0 + randf_range(-2, 1), "Interior", 1.0))
+	world.camera.footstep.connect(func():
+		var wet: bool = world.camera.outside
+		world.ambience.play_at("step_wet" if wet else "step_floor", world.camera.global_position - Vector3(0, 1.5, 0),
+			-10.0 + randf_range(-2, 1), "Outside" if wet else "Interior", 1.5 if wet else 1.0))
 	_register_pc(world.props)
 	story.pc_added.connect(_register_pc)
 	if story.events and story.events.hut_pc:   # built before we were listening (co-op: the hut is there from the start)
@@ -1249,6 +1252,27 @@ func _perf_log() -> void:
 			Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
 			Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 			Engine.get_frames_per_second()])
+		_audio_log()
+
+
+## What's making a noise right now: every playing stream and how many of it, and each bus's level.
+## (Sounds that pile up, or one-shots that never end, show up here as a count that only grows.)
+func _audio_log() -> void:
+	var playing := {}
+	var idle := 0
+	for p in get_tree().root.find_children("*", "", true, false):
+		if p is AudioStreamPlayer or p is AudioStreamPlayer3D:
+			if p.playing and p.stream:
+				var n: String = p.stream.resource_path.get_file().get_basename()
+				if n == "":   # made on the spot (a voice): say whose it is
+					n = "(%s)" % p.get_path().get_concatenated_names().right(40)
+				playing[n] = int(playing.get(n, 0)) + 1
+			else:
+				idle += 1
+	var buses := ""
+	for i in AudioServer.bus_count:
+		buses += " %s=%.0f" % [AudioServer.get_bus_name(i), AudioServer.get_bus_peak_volume_left_db(i, 0)]
+	print("AUDIO playing=%s idle_players=%d peaks(dB)%s" % [playing, idle, buses])
 
 
 func _journal_test() -> void:

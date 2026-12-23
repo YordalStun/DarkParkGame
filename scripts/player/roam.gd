@@ -124,7 +124,7 @@ func get_up() -> void:
 	hud.set_look_back(false)
 	var spot: Vector3 = camera.seat_pos
 	var at := Vector2(0.42, 0.42) if spot.y < 1.4 else Vector2(spot.x, spot.z)   # P1 gets up beside the chair
-	world.ambience.play_at("window_slide", world.booth.chair.global_position + Vector3(0, 0.3, 0), -18.0)
+	world.ambience.play_at("chair_roll", world.booth.chair.global_position + Vector3(0, 0.3, 0), -9.0)
 	world.booth.push_chair_back()
 	in_chair = false
 	story.chair_use(false)

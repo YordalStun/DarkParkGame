@@ -242,7 +242,8 @@ func setup(p_world, p_hud, p_inspect) -> void:
 		roam.name = "Roam"
 		add_child(roam)
 		roam.setup(self)
-	world.booth.side_window_moved.connect(func(_o): world.ambience.play_at("window_slide", world.booth.side_pane.global_position, -6.0))
+	world.booth.side_window_moved.connect(func(o: bool):
+		world.ambience.play_at("window_open" if o else "window_close", world.booth.side_pane.global_position, -4.0))
 	_ring = AudioStreamPlayer3D.new()
 	var rs := load("res://assets/audio/phone_ring.ogg") as AudioStreamOggVorbis
 	rs.loop = true
@@ -250,7 +251,7 @@ func setup(p_world, p_hud, p_inspect) -> void:
 	_ring.bus = "Interior"
 	_ring.unit_size = 1.5
 	_ring.max_db = 0.0
-	_ring.volume_db = -6.0
+	_ring.volume_db = -3.0
 	world.props.add_child(_ring)
 	_ring.global_position = world.props.phone_interact.global_position
 	# Tonight's order: everyone but the 3am car, shuffled. On night two the ward's call comes
@@ -644,7 +645,7 @@ func open_notes() -> void:
 		if inspect.mode == "notes":
 			inspect.close("done")
 		return
-	world.ambience.play_ui("click2", -16.0)
+	world.ambience.play_ui("paper", -14.0)
 	inspect.show_notes(notes, func(t): notes = t)
 
 
@@ -987,7 +988,7 @@ func _shift_over() -> void:
 		hud.relay_paused = true   # the clock-out is the host's job (they press NEXT NIGHT too)
 	hud.add_objective("pc", "Shut down the PC")
 	hud.add_objective("out", "Clock out: sign the logbook")
-	world.ambience.play_ui("chime", -6.0)
+	world.ambience.strike(7)   # the church clock, over the canal
 	world.props.logbook_interact.prompt = "Logbook (clock out)"
 	hud.notify("07:00. Your shift is over. Turn off the PC and clock out.", 9.0)
 	hud.say("", "(07:00. The shift is over. Turn off the PC, then clock out in the logbook.)", 6.0)
@@ -1001,7 +1002,7 @@ func _shift_over() -> void:
 		hud.notify_local("You're outside. Go back in through the door to sign the logbook.", 6.0)
 	await clocked_out
 	hud.complete_objective("out")
-	world.ambience.play_ui("click2", -10.0)
+	world.ambience.play_ui("pen_sign", -10.0)
 	await _wait(1.0)
 	await _leave_booth()
 
@@ -1021,7 +1022,7 @@ func _leave_booth() -> void:
 		hud.complete_objective("getup")
 		inspect.close()
 		world.booth.push_chair_back()
-		world.ambience.play_at("window_slide", world.booth.chair.global_position + Vector3(0, 0.3, 0), -16.0)
+		world.ambience.play_at("chair_roll", world.booth.chair.global_position + Vector3(0, 0.3, 0), -8.0)
 		await camera.stand_up()
 	hud.set_look_left(false)
 	hud.set_look_back(false)
@@ -1035,7 +1036,7 @@ func _leave_booth() -> void:
 	booth.door_interact.activated.connect(func():
 		hud.notify("Press E to leave." if not booth.light_on else "Turn the light off first.", 3.0))
 	booth.light_switch.activated.connect(func():
-		world.ambience.play_at("radio_click", booth.light_switch.global_position, -4.0)
+		world.ambience.play_at("light_switch", booth.light_switch.global_position, -4.0)
 		if not booth.light_on:
 			hud.complete_objective("light"))
 	while true:
@@ -1061,7 +1062,7 @@ func _leave_booth() -> void:
 func _on_logbook() -> void:
 	if not _shift_done:
 		if night >= 2 and not inspect.is_open:
-			world.ambience.play_ui("click2", -16.0)
+			world.ambience.play_ui("book_open", -13.0)
 			inspect.show_page("LOGBOOK  -  BOOTH 2  -  the last operator's notes", LOGBOOK_PAGE)
 		else:
 			hud.notify_local("Your shift isn't over yet.", 3.0)
@@ -1170,14 +1171,14 @@ func _phone_call(lines: Array) -> void:
 		return
 	if Net.active() and _phone_owner != local_player_id:
 		hud.notify_local("%s answered the phone." % Net.label(_phone_owner), 3.0)
-	world.ambience.play_ui("handset", -8.0)
+	world.ambience.play_ui("handset_up", -9.0)
 	_lift_handset(true)
 	for l in lines:
 		if l is Dictionary:   # a conversation with replies: the person who answered the phone answers
 			await talk(l, _phone_owner)
 		else:
 			await hud.say(l[0], l[1], -1.0, true)
-	world.ambience.play_ui("handset", -8.0)
+	world.ambience.play_ui("handset_down", -9.0)
 	_lift_handset(false)
 	_in_call = false
 
@@ -1190,6 +1191,7 @@ func _on_phone(from_player := 1) -> void:
 
 
 func _lift_handset(up: bool) -> void:
+	hud.on_phone = up
 	Net.send("handset", [up])
 	var hs: Node3D = world.props.get_node_or_null("Phone/Handset")
 	if hs == null:
@@ -1306,7 +1308,7 @@ func _on_card(car, p: Dictionary, res: Dictionary) -> void:
 		return
 	_claim_talker(car, local_player_id)
 	_car(car, "take_card")
-	world.ambience.play_ui("click2", -16.0)
+	world.ambience.play_ui("id_card", -13.0)
 	res.checked = true
 	var choice: String = await _show_card(p)
 	await _card_choice(car, p, res, choice, local_player_id)
@@ -1392,7 +1394,7 @@ func _open_log() -> void:
 	var reg := ""
 	if current != null and is_instance_valid(current) and current.state == "waiting":
 		reg = current.person.reg
-	world.ambience.play_ui("click2", -16.0)
+	world.ambience.play_ui("clipboard", -13.0)
 	inspect.show_log(reg, log_list, date_text, log_entry, func(): return entries)
 	await inspect.closed
 
@@ -1863,7 +1865,7 @@ func _host_open_boot(model: CarModel, who: int) -> void:
 ## Everyone: the lid goes up (and the first time, the things inside are laid out, the same on every
 ## machine).
 func _show_boot_open(model: CarModel, ids: Array, first: bool) -> void:
-	world.ambience.play_at("car_door", model.global_position, -10.0, "Outside", 4.0)
+	world.ambience.play_at("boot_open", model.global_position, -7.0, "Outside", 4.0)
 	model.open_boot_lid()
 	model.boot_interact.zoom_marker = model.boot_view   # click it again to look in
 	model.boot_interact.prompt = ("Look in the back" if model.is_van() else "Look in the boot") + "   (E: close it)"
@@ -1961,7 +1963,7 @@ func _remove_boot_item(model: CarModel, i: int) -> void:
 	var items: Array = model.get_meta("items", [])
 	if i >= 0 and i < items.size() and is_instance_valid(items[i]):
 		items[i].queue_free()
-		world.ambience.play_at("click2", model.global_position, -12.0, "Outside", 2.0)
+		world.ambience.play_at("item_take", model.global_position, -8.0, "Outside", 2.0)
 
 
 ## This guard now has it in their hands.
@@ -2007,7 +2009,7 @@ func _show_boot_close(model: CarModel) -> void:
 	model.boot_interact.zoom_marker = null
 	model.boot_interact.prompt = "Open boot"
 	await _wait(t)
-	world.ambience.play_at("car_door", model.global_position, -6.0, "Outside", 4.0)
+	world.ambience.play_at("boot_close", model.global_position, -6.0, "Outside", 4.0)
 
 
 ## Keeps an eye on an opened boot: the police catching you looking in, and what happens when you
@@ -2078,7 +2080,7 @@ func _take_item(id: String, m: Node3D, model: CarModel = null) -> void:
 	carrying.append(id)
 	if is_instance_valid(m):
 		m.queue_free()
-	world.ambience.play_at("click2", camera.global_position, -10.0, "Outside", 2.0)
+	world.ambience.play_at("item_take", camera.global_position, -9.0, "Outside", 2.0)
 	_update_carry()
 	if model == null or model.get_meta("resolved", false):   # (after the fact: straight on)
 		add_risk(int(d[2]))
@@ -2147,7 +2149,7 @@ func _use_box(hut: bool) -> void:
 			"hide", "unhide":
 				world.booth.set_crate_hidden(a.act == "hide")
 				SaveGame.set_crate_hidden(a.act == "hide")
-				world.ambience.play_at("window_slide", world.booth.storage_node.global_position, -14.0)
+				world.ambience.play_at("crate_slide", world.booth.storage_node.global_position, -6.0)
 			_:
 				break
 		if hut:
@@ -2160,7 +2162,8 @@ func _use_box(hut: bool) -> void:
 			world.booth.show_crate(stash)
 			crate_sync()
 		_update_carry()
-		world.ambience.play_ui("click2", -14.0)
+		if a.act not in ["hide", "unhide"]:
+			world.ambience.play_ui("item_drop" if str(a.act).begins_with("put") else "item_take", -12.0)
 	camera.blocked = false
 	_crate_busy = false
 
@@ -2304,7 +2307,7 @@ func _run_inspection(now := false) -> void:
 	await _wait(1.0 if now else randf_range(260.0, 520.0))
 	if ending:
 		return
-	world.ambience.play_at("car_door", world.booth.door.global_position + Vector3(0, 0, 4), -4.0, "Outside", 8.0)
+	world.ambience.play_at("van_arrive", world.booth.door.global_position + Vector3(0, 0, 4), -4.0, "Outside", 8.0)
 	hud.notify("Headlights behind the hut: the area supervisor's van. He'll be in in a minute.", 7.0)
 	hud.tip("inspection", "The area supervisor checks the hut now and then. If the storage crate's out in the open with stolen things in it, he'll find them. Hide it under the desk (open the crate).")
 	await _wait(2.0 if now else 22.0)
@@ -2715,7 +2718,8 @@ func guest_event(what: String, a: Array) -> void:
 			else:
 				_ring.stop()
 		"handset":
-			world.ambience.play_ui("handset", -8.0)
+			world.ambience.play_ui("handset_up" if bool(a[0]) else "handset_down", -9.0)
+			hud.on_phone = bool(a[0])
 			var hs: Node3D = world.props.get_node_or_null("Phone/Handset")
 			if hs:
 				hs.visible = not bool(a[0])
@@ -2724,7 +2728,7 @@ func guest_event(what: String, a: Array) -> void:
 		"knock":
 			world.ambience.play_at("knock", world.booth.side_pane.global_position + Vector3(-0.05, 0, 0), -6.0)
 		"chime":
-			world.ambience.play_ui("chime", -6.0)
+			world.ambience.strike(7)
 		"leaver":
 			var i := int(a[0])
 			if i >= 0 and i < _leavers.size() and is_instance_valid(_leavers[i]):
@@ -2877,7 +2881,7 @@ func _guest_show_id(nm: String) -> void:
 	if car == null or not is_instance_valid(car) or inspect.is_open:
 		Net.request("card_choice", [nm, "ok"])
 		return
-	world.ambience.play_ui("click2", -16.0)
+	world.ambience.play_ui("id_card", -13.0)
 	var choice: String = await _show_card(car.person)
 	Net.request("card_choice", [nm, choice])
 
@@ -2945,7 +2949,7 @@ func _set_chair(id: int, sit: bool) -> bool:
 func _hand_newsletter(who: String) -> void:
 	if world.props.newsletter.visible:
 		return
-	world.ambience.play_ui("click2", -14.0)
+	world.ambience.play_ui("newspaper", -12.0)
 	world.props.show_newsletter()
 	Net.send("newsletter")
 	hud.notify("%s hands you a newsletter through the window. It's on the desk." % who, 5.0)
@@ -2954,7 +2958,7 @@ func _hand_newsletter(who: String) -> void:
 func _read_newsletter() -> void:
 	if inspect.is_open:
 		return
-	world.ambience.play_ui("click2", -16.0)
+	world.ambience.play_ui("newspaper", -14.0)
 	var n: Array = Doris.newsletter()
 	inspect.show_print(n[0], n[1], n[2])
 	if not guest:

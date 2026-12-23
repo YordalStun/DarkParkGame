@@ -40,8 +40,8 @@ const STEPS := {
 	"power": [11.6, 13.0],    # switch on: the lamp stutters, then the tip light comes on
 }
 ## [when, name]: sounds for the player's ears, sent out through `cue`.
-const CUES := [[0.55, "down"], [1.3, "bolt"], [1.6, "bolt"], [1.9, "bolt"], [2.7, "bolt"], [3.0, "bolt"], [3.3, "bolt"],
-	[4.9, "clank"], [5.5, "slide"], [6.15, "slide"], [6.8, "clank"], [8.1, "hook"], [8.9, "hook"], [10.0, "slide"],
+## ("fix" is the box going down, then the ratchet running the brackets' bolts in, 4.5 s of it.)
+const CUES := [[0.55, "fix"], [4.9, "clank"], [5.5, "slide"], [6.15, "slide"], [6.8, "clank"], [8.1, "hook"], [8.9, "hook"], [10.0, "slide"],
 	[11.3, "hook"], [11.7, "switch"], [11.9, "static"]]
 
 var reach := 0.1              ## the wall's face is this far behind the pole

@@ -13,6 +13,8 @@ extends Node
 ##   godot --path . -- --autoplay=coop_host --host # co-op: the host only clocks out; a guest running
 ##                                                   --autoplay --join=127.0.0.1 (net/coop_bot.gd) does the rest
 ##   add --speed=20 to run 20x faster, and --night=2 to start on that night
+##   --nights=4 plays that many in one sitting, going on from each end screen as a player would (anything
+##   that builds up between nights only shows then: tools/sound_check.py listens to a session like that)
 ##   (--headless works too). It prints "BOT ..." lines, then "BOT RESULT: PASS" (exit 0) when the
 ##   night's end screen shows, or "BOT RESULT: STUCK ..." (exit 2) with a dump of the state.
 
@@ -32,6 +34,7 @@ var _done := {}               ## one-off actions already taken (so we don't repe
 var _typing := false
 var _finished := false
 var _desk_off_sent := false
+static var _nights_played := 0   ## (the scene is loaded afresh for each night)
 
 
 func setup(p_story, p_world, p_hud, p_inspect, p_mode: String) -> void:
@@ -329,6 +332,15 @@ func _finish(ok: bool, why: String) -> void:
 			await get_tree().create_timer(3.0).timeout   # let the guest get the report
 		for w in ev.wrong:
 			print("BOT   wrong: ", w)
+		_nights_played += 1
+		if _nights_played < int(get_node("/root/Main")._args.get("nights", 1)):
+			await get_tree().create_timer(25.0).timeout   # let the adding-up finish
+			for c in story.get_children():
+				if c.has_method("_on_next"):
+					print("BOT on to the next night (%d played)" % _nights_played)
+					c._on_next()
+					return
+			print("BOT RESULT: STUCK - no way on from the end screen")
 	else:
 		print("BOT RESULT: STUCK - " + why)
 		var link = get_node_or_null("/root/Main/BotLink")

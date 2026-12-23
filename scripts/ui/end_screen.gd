@@ -373,7 +373,7 @@ func _fit() -> void:
 
 func _click() -> void:
 	var p := AudioStreamPlayer.new()
-	p.stream = load("res://assets/audio/click2.ogg")
+	p.stream = load("res://assets/audio/type_key.ogg")
 	p.volume_db = -14.0
 	p.bus = "UI"
 	add_child(p)
@@ -542,7 +542,7 @@ func show_unlock(title: String, text: String) -> void:
 	tw.tween_property(dim, "modulate:a", 1.0, 0.4)
 	tw.tween_property(box, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var p := AudioStreamPlayer.new()
-	p.stream = load("res://assets/audio/chime.ogg")
+	p.stream = load("res://assets/audio/type_bell.ogg")
 	p.bus = "UI"
 	add_child(p)
 	p.play()

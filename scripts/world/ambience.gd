@@ -1,6 +1,6 @@
 extends Node
 ## All ambient sound. Layers follow the Weather state. Outdoor sounds go through
-## an "Outside" bus with a low-pass filter (heard through the booth's glass);
+## an "Outside" bus that muffles them (heard through the booth's glass);
 ## indoor sounds are positional so they pan as the player looks around.
 
 var world  ## the World node (untyped: we read its builder fields)
@@ -10,13 +10,20 @@ var _tick_timer := 0.0
 var _tick_alt := false
 var _creak_timer := 20.0
 var _thunders: Array[AudioStream] = []
-var _outside_lp: AudioEffectLowPassFilter
+var _muffle: AudioEffectHighShelfFilter  ## the glass and the walls, over everything outside
+var _hour := -1
+var _far_timer := 40.0
 
+## Sounds with more than one recording (name_1, name_2...): never the same one twice running.
+const VARIANTS := {"car_door": 3, "step_floor": 4, "step_wet": 4, "puddle_step": 3, "night_dog": 2}
+static var _last := {}
+## No filter goes above this: half of the 8 kHz the poorest sound device runs at, less a bit.
+const MAX_FILTER_HZ := 3500.0
 
 
 func _ready() -> void:
 	setup_buses()
-	_outside_lp = AudioServer.get_bus_effect(AudioServer.get_bus_index("Outside"), 0)
+	_muffle = AudioServer.get_bus_effect(AudioServer.get_bus_index("Outside"), 0)
 	_thunders = [_stream("thunder_1"), _stream("thunder_2"), _stream("thunder_3")]
 
 	# Outdoor beds (non-positional, through the glass).
@@ -51,10 +58,18 @@ static func setup_buses() -> void:
 		AudioServer.set_bus_name(i, bus_name)
 		AudioServer.set_bus_send(i, "Master")
 	var out := AudioServer.get_bus_index("Outside")
-	var lp := AudioEffectLowPassFilter.new()
-	lp.cutoff_hz = 2600.0
-	lp.resonance = 0.6
-	AudioServer.add_bus_effect(out, lp)
+	# Turns the top down, rather than cutting it off at a frequency that moves. (It used to be a
+	# low-pass opening up to 20 kHz outdoors. A filter set above half the sound device's rate runs
+	# away: a full-volume shriek, then every sound dead until the game is restarted. A Bluetooth
+	# headset drops to 32, 16 or even 8 kHz while its microphone is on, so in a voice call that was
+	# one step outside. MAX_FILTER_HZ is safe on all of them, also when the device changes mid-game.)
+	var muffle := AudioEffectHighShelfFilter.new()
+	muffle.cutoff_hz = MAX_FILTER_HZ
+	muffle.resonance = 0.5
+	muffle.gain = db_to_linear(-12.0)
+	AudioServer.add_bus_effect(out, muffle)
+	# The same goes for the filter each 3D sound has for its distance (5 kHz if nobody sets it).
+	(Engine.get_main_loop() as SceneTree).node_added.connect(_safe_filter)
 	# Ear safety: the whole game sits a little lower, and a limiter on the master
 	# output means no combination of sounds can ever clip or spike past -1.5 dBFS.
 	Settings.set_fade(0.0)  # silent until fade_in() after loading (Settings owns the Master volume)
@@ -62,6 +77,23 @@ static func setup_buses() -> void:
 	limiter.ceiling_db = -1.5
 	limiter.release = 0.15
 	AudioServer.add_bus_effect(0, limiter)
+	# Down the phone: a voice with the top and the bottom cut off it, a bit crunchy.
+	AudioServer.add_bus()
+	var phone := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(phone, "Phone")
+	AudioServer.set_bus_send(phone, "UI")
+	var crunch := AudioEffectDistortion.new()
+	crunch.mode = AudioEffectDistortion.MODE_ATAN
+	crunch.drive = 0.12
+	crunch.post_gain = -3.0
+	AudioServer.add_bus_effect(phone, crunch)
+	var bottom := AudioEffectHighPassFilter.new()
+	bottom.cutoff_hz = 420.0
+	AudioServer.add_bus_effect(phone, bottom)
+	var top := AudioEffectLowPassFilter.new()
+	top.cutoff_hz = 3000.0
+	top.db = AudioEffectFilter.FILTER_12DB
+	AudioServer.add_bus_effect(phone, top)
 	var inside := AudioServer.get_bus_index("Interior")
 	var verb := AudioEffectReverb.new()
 	verb.room_size = 0.12
@@ -71,6 +103,11 @@ static func setup_buses() -> void:
 	AudioServer.add_bus_effect(inside, verb)
 
 
+static func _safe_filter(n: Node) -> void:
+	if n is AudioStreamPlayer3D:
+		n.attenuation_filter_cutoff_hz = minf(n.attenuation_filter_cutoff_hz, MAX_FILTER_HZ)
+
+
 ## Bring the sound up from silence (called when the loading screen goes away).
 func fade_in(seconds: float) -> void:
 	var tw := create_tween()
@@ -78,6 +115,11 @@ func fade_in(seconds: float) -> void:
 
 
 func _stream(n: String) -> AudioStream:
+	if VARIANTS.has(n):
+		var count: int = VARIANTS[n]
+		var i: int = (int(_last.get(n, randi() % count)) + randi_range(1, count - 1)) % count
+		_last[n] = i
+		n = "%s_%d" % [n, i + 1]
 	return load("res://assets/audio/%s.ogg" % n)
 
 
@@ -178,7 +220,7 @@ func _process(delta: float) -> void:
 	_vol("lamp_buzz", lamp_k, 2.0)
 
 	# Heavier rain also muffles the outside a bit less (it is louder against the glass).
-	_outside_lp.cutoff_hz = lerpf(lerpf(lerpf(2200.0, 3400.0, heavy), 9000.0, win), 20000.0, _out)
+	_muffle.gain = db_to_linear(lerpf(lerpf(lerpf(-13.0, -8.3, heavy), -1.9, win), 0.0, _out))
 
 	# Wall clock.
 	_tick_timer -= delta
@@ -194,6 +236,35 @@ func _process(delta: float) -> void:
 		if ws > 0.3 and not world.lot.trees.is_empty():
 			var t: Node3D = world.lot.trees[randi() % mini(9, world.lot.trees.size())]
 			_one_shot_3d("tree_creak", t.global_position + Vector3(0, 4, 0), -2.0 + Settings.mix_db("weather"), randf_range(0.8, 1.1), "Outside", 10.0)
+
+
+	_far_away(delta)
+
+
+## The rest of the town, a long way off: a dog, an owl by the canal, a siren going somewhere else.
+## Heavy rain drowns it, and for a while around three there's nothing out there at all.
+func _far_away(delta: float) -> void:
+	var h := NightClock.hours_f()
+	if NightClock.hour() != _hour:
+		if _hour >= 0 and NightClock.hour() in [0, 3]:
+			strike(12 if NightClock.hour() == 0 else 3)
+		_hour = NightClock.hour()
+	_far_timer -= delta
+	if _far_timer > 0.0:
+		return
+	_far_timer = randf_range(50.0, 130.0)
+	if Weather.rain > 0.75 or (h > 2.75 and h < 3.75):
+		return
+	var n: String = ["night_dog", "night_dog", "night_owl", "night_owl", "night_siren"].pick_random()
+	var a := randf() * TAU
+	_one_shot_3d(n, Vector3(cos(a) * 60.0, 6.0, sin(a) * 60.0), -5.0 - Weather.rain * 6.0 + Settings.mix_db("ambience"), randf_range(0.94, 1.06), "Outside", 40.0)
+
+
+## The church clock across the canal: midnight, three, and seven when the shift ends.
+func strike(times: int) -> void:
+	for i in times:
+		_one_shot_3d("night_bell", Vector3(-55.0, 20.0, 40.0), -4.0 + Settings.mix_db("ambience"), 1.0, "Outside", 50.0)
+		await get_tree().create_timer(2.2).timeout
 
 
 ## The wall clock ticks a little louder at 02:00 (about +7 dB, easing back over the next quarter hour).

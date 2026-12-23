@@ -143,12 +143,10 @@ func _alarm_go(i: int) -> void:
 	alarm_car = world.lot.cars[i]
 	_alarm_on = true
 	_alarm_t = 0.0
-	var ws := load("res://assets/audio/car_alarm.wav") as AudioStreamWAV
-	ws.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	ws.loop_begin = 0
-	ws.loop_end = ws.data.size() / 2
+	var horn := load("res://assets/audio/car_alarm.ogg") as AudioStreamOggVorbis
+	horn.loop = true
 	_alarm_snd = AudioStreamPlayer3D.new()
-	_alarm_snd.stream = ws
+	_alarm_snd.stream = horn
 	_alarm_snd.bus = "Outside"
 	_alarm_snd.unit_size = 9.0
 	_alarm_snd.volume_db = 0.0
@@ -204,9 +202,10 @@ func _alarm_go(i: int) -> void:
 	hud.notify("A car alarm is going off out in the lot.", 5.0)
 
 
-## Flashing, in time with the siren's four parts (car_alarm.wav, 6.9 s): rising whoops (the headlamps
-## wig-wag), a fast warble (everything strobes), a slow wail (slow wig-wag), then horn honks (the
-## lot flashes with each honk). The amber hazards blink twice a second the whole time.
+## Flashing, in time with the siren's four parts (car_alarm.ogg, 6.9 s): rising whoops (the headlamps
+## wig-wag), a warble (everything flashes with it), a slow wail (slow wig-wag), then horn honks (the
+## lot flashes with each honk). The amber hazards blink twice a second the whole time. Nothing here
+## flashes more than three times a second: faster than that can set off a seizure.
 const ALARM_LOOP := 6.9
 
 
@@ -222,8 +221,8 @@ func _alarm_frame(delta: float) -> void:
 	if pos < 2.0:                        # whoops
 		left = fmod(pos, 0.5) < 0.25
 		right = not left
-	elif pos < 3.8:                      # warble: hard strobe
-		horn = fmod(pos - 2.0, 0.18) < 0.09
+	elif pos < 3.8:                      # warble: all together
+		horn = fmod(pos - 2.0, 0.36) < 0.18
 		left = horn
 		right = horn
 	elif pos < 5.0:                      # wail: slow wig-wag
@@ -302,7 +301,7 @@ func _drop_note() -> void:
 func _read_note() -> void:
 	if story.inspect.is_open:
 		return
-	world.ambience.play_ui("click2", -14.0)
+	world.ambience.play_ui("paper", -12.0)
 	story.inspect.show_print("A FOLDED NOTE", "[b]DEALER[/b]\n\nBAXTER. Medical Records.\n\nBack of the lot, by the fence. Most nights.\nCash only. No names. Don't ring the ward.", "(Damp, written in biro. Somebody dropped it in a hurry.)")
 	if story.guest:
 		Net.request("n3_note")
@@ -578,6 +577,7 @@ func police_walk(quiet := false) -> void:
 	police.add_child(it)
 	it.activated.connect(_on_police)
 	_diverted = false
+	world.ambience.play_at("police_radio", police.global_position + Vector3(0, 1.3, 0), -4.0, "Outside", 5.0)
 	if not story.guest:
 		Net.send("n3_police")
 		if quiet:
@@ -757,7 +757,7 @@ func _pc_search() -> void:
 	_police_wait = true
 	_at_the_pc = false
 	var side := "hut" if _search_hut else "booth"
-	world.ambience.play_at("door_open_close", (HUT_POS + Vector3(0, 1, 1)) if _search_hut else world.booth.door.global_position, -6.0, "Outside" if _search_hut else "Interior", 3.0)
+	world.ambience.play_at("shed_door" if _search_hut else "door_open_close", (HUT_POS + Vector3(0, 1, 1)) if _search_hut else world.booth.door.global_position, -6.0, "Outside" if _search_hut else "Interior", 3.0)
 	if _search_hut:
 		await hud.say("Officer", "Somebody's been ringing the hospital's computer from in here. Let's see what's on this, then.", 4.5)
 	else:
@@ -881,7 +881,7 @@ func _police_search() -> void:
 ## An empty box: he puts a new padlock on it, and someone's going to ask who broke in.
 func _police_search_hut() -> void:
 	_police_wait = true
-	world.ambience.play_at("door_open_close", HUT_POS + Vector3(0, 1, 1), -6.0, "Outside", 3.0)
+	world.ambience.play_at("shed_door", HUT_POS + Vector3(0, 1, 1), -6.0, "Outside", 3.0)
 	await hud.say("Officer", "Padlock's been done on this. Let's have a look...", 3.5)
 	var hot := SaveGame.hut_stash().filter(func(id): return not BootItems.is_story(id))
 	if not hot.is_empty():
@@ -930,6 +930,7 @@ func _on_shop() -> void:
 		items.append(["scanner", "BootScan  -  %d coins  (shows what things in a boot are worth)" % SCANNER_COST])
 	if Net.active() and story.night >= RADIO_SHOP_NIGHT and kits_needed() > 0:
 		items.append(["radio", "Second-hand CB radio and aerial  -  %d coins  (from the card in the window)" % RADIO_COST])
+	world.ambience.play_at("shop_bell", world.lot.store.global_position, -8.0, "Outside", 4.0)
 	if items.is_empty():
 		hud.notify_local("\"That's all we've got, love. Come back when we've had a delivery.\"", 4.0)
 		return
@@ -970,7 +971,7 @@ func buy_scanner() -> void:
 	hud.set_money(story.money)
 	SaveGame.add_upgrade("boot_scanner")
 	story.send_upgrades()
-	world.ambience.play_at("ding", world.lot.store.global_position, -8.0, "Outside", 4.0)
+	world.ambience.play_at("shop_till", world.lot.store.global_position, -8.0, "Outside", 4.0)
 	hud.notify("You bought a BootScan (-%d). Boots you open from now on show what everything's worth." % SCANNER_COST, 5.5)
 
 
@@ -986,7 +987,7 @@ func buy_lock() -> void:
 	hud.set_money(story.money)
 	SaveGame.add_upgrade("pick_lock")
 	SaveGame.set_story("pick_lock_night", story.night)
-	world.ambience.play_at("ding", world.lot.store.global_position, -8.0, "Outside", 4.0)
+	world.ambience.play_at("shop_till", world.lot.store.global_position, -8.0, "Outside", 4.0)
 	hud.notify("You bought a pick lock (-%d). Cheap thing. It might snap." % PICK_LOCK_COST, 5.0)
 	_have_lock()
 	Net.send("n3_lock")
@@ -1152,8 +1153,10 @@ func hut_door(who: int) -> void:
 		story._tell(who, "You've got the pick lock, but not tonight: too many eyes about. Come back tomorrow night.", 5.0)
 		return
 	hud.say("", "(Working the pick lock...)", 2.5)
+	_lock_sound("pick")
 	await story._wait(2.5)
 	if randf() < PICK_BREAK_CHANCE:
+		_lock_sound("snap")
 		SaveGame.remove_upgrade("pick_lock")
 		_shop_it.enabled = true
 		_hut_prompt()
@@ -1171,6 +1174,13 @@ func hut_door(who: int) -> void:
 	hud.tip("hut_door", "Shut the hut's door behind you (click it). If the police see it standing open on their walk-round, they'll come and look inside.")
 
 
+## Everyone near enough hears someone at the padlock (and how it went).
+func _lock_sound(what: String) -> void:
+	world.ambience.play_at("pick_snap" if what == "snap" else "padlock_pick", HUT_POS + Vector3(0, 1, 1), -6.0, "Outside", 2.5)
+	if not story.guest:
+		Net.send("n3_lock_sound", [what])
+
+
 func _open_hut(animate: bool) -> void:
 	_hut_it.enabled = true
 	_hut_it.prompt = "Shut the hut door"
@@ -1182,6 +1192,7 @@ func _open_hut(animate: bool) -> void:
 				story.roam.extra_blockers.append(r)
 	if animate:
 		create_tween().tween_property(_hut_door, "rotation_degrees:y", -100.0, 1.2).set_trans(Tween.TRANS_SINE)
+		world.ambience.play_at("shed_door", HUT_POS + Vector3(0, 1, 1), -6.0, "Outside", 3.0)
 	else:
 		_hut_door.rotation_degrees.y = -100.0
 
@@ -1193,7 +1204,7 @@ func _set_hut_door(shut: bool, animate: bool) -> void:
 	var to := 0.0 if shut else -100.0
 	if animate:
 		create_tween().tween_property(_hut_door, "rotation_degrees:y", to, 0.8).set_trans(Tween.TRANS_SINE)
-		world.ambience.play_at("door_open_close", hut.global_position + Vector3(0, 1, 1), -8.0, "Outside", 3.0)
+		world.ambience.play_at("shed_door", hut.global_position + Vector3(0, 1, 1), -7.0, "Outside", 3.0)
 	else:
 		_hut_door.rotation_degrees.y = to
 	_hut_it.prompt = "Open the hut door" if shut else "Shut the hut door"
@@ -1378,7 +1389,7 @@ func buy_radio(who: int) -> void:
 	story.money -= RADIO_COST
 	story.spent_tonight += RADIO_COST
 	hud.set_money(story.money)
-	world.ambience.play_at("ding", world.lot.store.global_position, -8.0, "Outside", 4.0)
+	world.ambience.play_at("shop_till", world.lot.store.global_position, -8.0, "Outside", 4.0)
 	give(who, "radio_kit")
 	story._tell(who, "\"Bloke brought it in last week. Works, he says. No refunds.\" (-%d) A CB radio and aerial: one for each hut." % RADIO_COST, 6.0)
 
@@ -1458,8 +1469,8 @@ func _add_mast(which: String) -> Node3D:
 
 
 const MAST_SOUNDS := {
-	"down": ["knock", -14.0], "bolt": ["clock_tick", -5.0], "clank": ["car_door", -17.0], "slide": ["window_slide", -12.0],
-	"hook": ["handset", -9.0], "switch": ["radio_click", -3.0], "static": ["radio_static", -9.0],
+	"fix": ["mast_fix", -6.0], "clank": ["car_door", -17.0], "slide": ["window_open", -12.0], "hook": ["handset_down", -9.0],
+	"switch": ["radio_click", -3.0], "static": ["radio_static", -9.0],
 }
 
 
@@ -1624,6 +1635,8 @@ func guest_event(what: String, a: Array) -> bool:
 		"n3_lock":
 			SaveGame.add_upgrade("pick_lock")
 			_have_lock()
+		"n3_lock_sound":
+			_lock_sound(str(a[0]))
 		"n3_lock_broke":
 			SaveGame.remove_upgrade("pick_lock")
 			_shop_it.enabled = true

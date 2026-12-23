@@ -57,7 +57,7 @@ func splash(pos: Vector3, strength := 1.0, sound := true) -> bool:
 		_splashes.pop_front()
 	_push()
 	if sound and ambience:
-		var n := "puddle_car" if strength > 1.4 else "puddle_step_%d" % randi_range(1, 3)
+		var n := "puddle_car" if strength > 1.4 else "puddle_step"
 		ambience.play_at(n, Vector3(pos.x, -0.1, pos.z), -4.0 if strength > 1.4 else -8.0, "Outside", 3.0)
 	return true
 

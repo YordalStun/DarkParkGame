@@ -61,6 +61,8 @@ var look_back_btn: Button   ## the > arrow in the side-window view
 const VOICE_DB := -9.0
 const Babble := preload("res://scripts/ui/babble.gd")
 var _voice: AudioStreamPlayer   ## the babble that stands in for speech
+var _voice_id := 0              ## the line being spoken (a newer one makes older babble stale)
+var on_phone := false           ## the handset's up: whoever's talking is on the other end of it
 var _money_label: Label
 var _obj_box: PanelContainer
 var _obj_text: RichTextLabel
@@ -552,6 +554,7 @@ func _sleep(sec: float) -> void:
 func skip_line() -> bool:
 	if _sub_box.visible:
 		_sub_skip = true
+		_voice_id += 1
 		_voice.stop()
 		return true
 	return false
@@ -565,11 +568,19 @@ func clear_lines() -> void:
 
 
 func _speak(speaker: String, text: String) -> void:
-	if speaker == "":
-		_voice.stop()   # a narrated line: nobody is talking
+	_voice.stop()
+	_voice_id += 1
+	if speaker == "":   # a narrated line: nobody is talking
 		return
-	_voice.stream = Babble.make(text, speaker)
-	_voice.volume_db = VOICE_DB + Settings.mix_db("voices")
+	WorkerThreadPool.add_task(Babble.work.bind(text, speaker, _say_babble.bind(_voice_id)))   # (a tenth of a second's work)
+
+
+func _say_babble(wav: AudioStreamWAV, id: int) -> void:
+	if id != _voice_id or not _sub_box.visible:
+		return   # they've moved on
+	_voice.stream = wav
+	_voice.bus = "Phone" if on_phone else "UI"
+	_voice.volume_db = VOICE_DB + (1.0 if on_phone else 0.0) + Settings.mix_db("voices")
 	_voice.play()
 
 
