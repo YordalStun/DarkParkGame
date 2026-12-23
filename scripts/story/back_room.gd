@@ -768,7 +768,7 @@ func _board_page() -> String:
 	var t := "<h2>the back room</h2><p><font size=2>If you were given this address, you know what it's for. %s done.</font></p>" % ("You've no deals" if int(state.deals) == 0 else "%d deal%s" % [state.deals, "" if int(state.deals) == 1 else "s"])
 	if state.jobs.is_empty():
 		return t + "<p>Nobody's about yet. It's early.</p>"
-	t += "<table width=100% border=1 cellpadding=5><tr bgcolor=#2a2418><th align=left>Who's asking</th><th align=left>What they want</th></tr>"
+	t += "<p>"
 	for i in range(state.jobs.size() - 1, -1, -1):
 		var j: Dictionary = state.jobs[i]
 		var pay := "<b><font color=#8fd08f>%s</font></b>" % _coins(int(j.offer))
@@ -776,8 +776,8 @@ func _board_page() -> String:
 			pay = "<font color=#707070>sold</font>"
 		elif j.status == "gone":
 			pay = "<font color=#707070>gone</font>"
-		t += "<tr><td><a href=\"%sjob?id=%s\"><b>%s</b></a><br>%s<br><font size=2>since %s, %d deals</font></td><td>%s</td></tr>" % [URL, j.id, j.from, pay, j.since, int(j.deals), _start_of(str(j.ask))]
-	return t + "</table>"
+		t += "<a href=\"%sjob?id=%s\"><b>%s</b></a> &nbsp; %s &nbsp; <font size=2>here since %s, %d deals</font><br>%s<br><br>" % [URL, j.id, j.from, pay, j.since, int(j.deals), _start_of(str(j.ask))]
+	return t.trim_suffix("<br><br>") + "</p>"
 
 
 ## The first line or so of a post, cut at a word.

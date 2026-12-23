@@ -1157,6 +1157,10 @@ func _open_desktop_for_test() -> void:
 	for id in str(_args.get("brfiles", "")).split(",", false):
 		desk.vfs.make_dir("C:\\DOWNLOADS")
 		desk.vfs.write("C:\\DOWNLOADS\\" + story.Records.file_name(id), story.Records.text(id))
+	if _args.has("pcvisit"):   # --pcvisit=booth|hut : an officer's on his way to look at that PC, now
+		story.events.visiting = str(_args.pcvisit)
+		story.events.police_walk(true)
+		story.events.visit(_args.pcvisit == "hut")
 	if _args.has("brsay"):
 		_say_for_test(str(_args.brsay).split(",", false))
 	for id in str(_args.desktop).split(",", false):
