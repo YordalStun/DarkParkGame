@@ -61,7 +61,15 @@ func _once(key: String) -> bool:
 	return true
 
 
+var careful := true   ## gets rid of the files when the police are coming (--careless: leaves them)
 func _act() -> void:
+	# They've traced the call and somebody's on the way: get rid of the files, as you would.
+	if story.events != null and story.events.visiting != "" and careful and _once("clean_up"):
+		print("BOT %s: they've traced it: deleting the files" % NightClock.time_text())
+		story.back_room.wipe("booth")
+		story.back_room.wipe("hut")
+	if story.ending and _caught():
+		_finish(false, "caught by the police, and the night starts again\n" + _dump())
 	if mode == "coop_host":
 		hud.skip_line()
 		if story._shift_done:
@@ -302,6 +310,11 @@ func _watchdog() -> void:
 		_finish(false, "no progress for %d game seconds at %s\n%s" % [int(_t - _last_change), NightClock.time_text(), _dump()])
 	elif _t > MAX_NIGHT:
 		_finish(false, "the night did not finish in %d game seconds\n%s" % [int(MAX_NIGHT), _dump()])
+
+
+## The night was lost: the only thing on the screen is the button that starts it again.
+func _caught() -> bool:
+	return hud.find_children("*", "Button", true, false).any(func(b): return b.text == "START THE NIGHT AGAIN" and b.is_visible_in_tree())
 
 
 func _dump() -> String:

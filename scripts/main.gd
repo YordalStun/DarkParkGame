@@ -229,6 +229,7 @@ func _ready() -> void:
 		bot.name = "Autoplay"
 		add_child(bot)
 		bot.setup(story, world, hud, inspect, str(_args.autoplay))
+		bot.careful = not _args.has("careless")
 	if _args.has("pause"):
 		hud.set_paused(true)
 	if _args.has("roam") and story.roam:   # testing: --roam=up | out[,x,z,yaw_degrees] (night three on)
