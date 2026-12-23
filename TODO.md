@@ -53,7 +53,7 @@ Story (in progress, see docs/design/night-three-lore.md):
   - A mic picker and a voice volume slider on the pause screen. Recommend headphones (Godot has no echo cancellation).
   - Later: the walkie-talkie below on its own key for long distance.
 - [ ] Radios for co-op: a push-to-talk walkie-talkie between the booth and the lot (crackly, cuts out in heavy rain).
-- [ ] Tension cues: a heartbeat or a sting when the police get close to an open boot, the torch beam sweeping across the hut's window, and a warning if you're standing at an open boot when a car pulls in.
+- [x] Tension cues: a heartbeat (and the edges of your view closing in) when somebody who mustn't see gets near, the officer stopping to shine a torch in at the side window, and a jolt if a car pulls in while you're at an open boot (scripts/story/nerves.gd).
 - [x] Owners come back (night four on): somebody walks back from A&E to their car for something they forgot. Shut the boot and step away before they can see, or you've some explaining to do (scripts/story/owners.gd; TESTS, SOMEBODY BACK TO THEIR CAR).
 - [x] Tonight's Ashford Gazette is on the desk (and on the web): it prints what got noticed last night, whose it was and what they think about it. Get away clean and it says nothing. (scripts/story/gazette.gd)
 - [x] Haggling with Baxter: show him things, name your price, walk away. A different mood each night, and something he's been asked for.

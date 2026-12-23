@@ -66,6 +66,10 @@ func setup(p_story) -> void:
 	owners.name = "Owners"
 	add_child(owners)
 	owners.setup(story, world, hud)
+	nerves = Nerves.new()
+	nerves.name = "Nerves"
+	add_child(nerves)
+	nerves.setup(story)
 
 
 func task_open(id: String) -> bool:
@@ -627,6 +631,9 @@ func _baxter_cb(who: int) -> void:
 	story._tell(who, "A CB radio and aerial (-%d, +%d%% risk: it's stolen). One goes on the back of the booth, one on the side of the old hut." % [RADIO_BAXTER_COST, RADIO_BAXTER_RISK], 6.0)
 
 
+const Nerves := preload("res://scripts/story/nerves.gd")
+var nerves: Node          ## your heart, when somebody's about to see (each machine its own)
+
 const Fox := preload("res://scripts/world/fox.gd")
 var fox: Node3D
 
@@ -716,6 +723,8 @@ func police_walk(quiet := false) -> void:
 	police.add_child(it)
 	it.activated.connect(_on_police)
 	_diverted = false
+	_peer_t = 0.0
+	_peered = false
 	world.ambience.play_at("police_radio", police.global_position + Vector3(0, 1.3, 0), -4.0, "Outside", 5.0)
 	if not story.guest:
 		Net.send("n3_police")
@@ -733,6 +742,8 @@ func _police_frame(delta: float) -> void:
 			return
 		police.queue_free()
 		police = null
+		return
+	if _peer(delta):
 		return
 	var p := police.global_position
 	var to: Vector3 = _path[0] - p
@@ -783,6 +794,54 @@ func _police_frame(delta: float) -> void:
 
 
 ## On to the next bit of his round. At the end of a detour: in he goes for a look.
+## On his way past, he stops and shines his torch in at the side window. (Every machine does it at the same
+## place on the same path, so there's nothing to send.) True while he's doing it.
+const PEER := 3.6            ## seconds
+var _peer_t := 0.0
+var _glare: MeshInstance3D
+var _peered := false
+
+func _peer(delta: float) -> bool:
+	var p := police.global_position
+	if not _peered and not _diverted and p.z < 0.6 and p.z > -1.4 and absf(p.x + 4.4) < 1.4:
+		_peered = true
+		for c in get_tree().get_nodes_in_group("splash_car"):
+			if absf((c as Node3D).global_position.z) < 5.0 and absf((c as Node3D).global_position.x) < 6.5:
+				return false          # (there's a car in the way)
+		_peer_t = PEER
+		world.ambience.play_at("police_radio", p + Vector3(0, 1.3, 0), -9.0, "Outside", 4.0)
+	if _peer_t <= 0.0:
+		return false
+	_peer_t -= delta
+	Gait.stand(police)
+	var hut_at: Vector3 = world.booth.global_position
+	var d := hut_at + Vector3(0, 0, 0.1) - p
+	police.rotation.y = lerp_angle(police.rotation.y, atan2(d.x, d.z), minf(1.0, delta * 6.0))
+	# In at one end of the glass, along the back wall, and down over the desk.
+	var k := smoothstep(0.0, 1.0, 1.0 - _peer_t / PEER)
+	var spot := hut_at + Vector3(0.4, lerpf(1.75, 0.85, k * k), lerpf(1.3, -0.9, k))
+	_police_torch.look_at(spot, Vector3.UP)
+	_police_torch.light_energy = 11.0
+	# The glare of it, worst as it goes across you.
+	if _glare == null or not is_instance_valid(_glare):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/glow_sprite.gdshader")
+		m.set_shader_parameter("color", Color(1.0, 0.94, 0.78))
+		m.set_shader_parameter("intensity", 1.5)
+		_glare = MK.quad(police, Vector2(1.5, 1.5), Vector3(0.28, 1.24, 0.42), m)
+		_glare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	var on_you := 0.0
+	if cam:
+		on_you = clampf(((-_police_torch.global_basis.z).dot((cam.global_position - _police_torch.global_position).normalized()) - 0.8) * 5.0, 0.0, 1.0)
+	(_glare.material_override as ShaderMaterial).set_shader_parameter("flicker", 0.35 + 1.1 * on_you)
+	_glare.visible = _peer_t > 0.0
+	if _peer_t <= 0.0:
+		_police_torch.rotation_degrees = Vector3(-18, 180, 0)
+		_police_torch.light_energy = 3.0
+	return true
+
+
 func _police_next() -> void:
 	_path.pop_front()
 	if _path.is_empty() and _diverted and not story.guest:

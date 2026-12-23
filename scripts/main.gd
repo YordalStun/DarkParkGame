@@ -835,6 +835,14 @@ func _apply_args() -> void:
 		hud.overhearing = true
 		hud.say("Kevin", "Dog had me up at five. Biscuit. Spaniel. Daft as a brush.")
 		hud.show_choices([{"text": "Biscuit. Good name."}, {"text": "Bet he's the password to everything."}], 8.0, false, "P2")
+	if _args.has("peertest") and story.events:   # testing: the officer at the side window (--peertest=seconds into it)
+		story.events.police_walk(true)
+		story.events.police.global_position = Vector3(-4.4, -0.15, 0.5)
+		story.events._path.pop_front()
+		story.events._peer(0.01)
+		story.events._peer_t = 3.6 - float(_args.peertest)
+		var hold := func(): story.events._peer_t = 3.6 - float(_args.peertest)
+		get_tree().process_frame.connect(hold)
 	if _args.has("policetest") and story.events:   # testing: the police walk-round
 		story.events.police_walk()
 		if _args.has("policelog"):

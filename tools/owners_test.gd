@@ -189,6 +189,11 @@ func _seeing() -> void:
 	await until(func(): return own.state == "", 90.0)
 	check("...even with their camera in your hand", story.risk == before and story.carrying == ["camera"], [story.risk, story.carrying])
 
+	stand(FAR)
+	check("...though it may be missed later on", await until(func(): return car.get_meta("resolved", false), 10.0))
+	sg.data.reports = 1                      # (whether it was is down to luck)
+	story.risk = 0
+
 	print("---- caught at it")
 	car = world.lot.cars[1]
 	await open_up(car, ["toolbox"], 0)

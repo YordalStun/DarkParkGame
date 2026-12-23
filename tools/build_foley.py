@@ -164,7 +164,7 @@ LEVEL = {
     "step_floor": -34, "step_wet": -33, "puddle_step": -27, "puddle_car": -23,
     "lamp_buzz": -29, "light_flicker": -28, "shop_bell": -27, "shop_till": -27, "mast_fix": -29, "police_radio": -31,
     "night_dog": -28, "night_owl": -28, "night_siren": -28, "night_bell": -26, "train_pass": -25,
-    "dialup": -27, "hdd": -30,
+    "dialup": -27, "hdd": -30, "heartbeat": -34,
 }
 PEAK = -6.5     # and nothing is ever above this
 
@@ -429,6 +429,21 @@ def type_bell():
 
 
 # ---------------------------------------------------------------- cars
+@sound
+def heartbeat():
+    """Your own, in your ears: two soft thumps, felt more than heard. (Made up, not recorded.)"""
+    def thump(f, dur, k):
+        t = np.arange(int(dur * SR)) / SR
+        sweep = f * (1.0 + 0.7 * np.exp(-t * 45))
+        ph = 2 * np.pi * np.cumsum(sweep) / SR
+        # The low part for headphones, and enough an octave or two up that a laptop can say it.
+        x = np.sin(ph) + 0.55 * np.sin(2 * ph + 0.4) + 0.28 * np.sin(3 * ph + 1.1)
+        x *= (1 - np.exp(-t * 260)) * np.exp(-t * 24)
+        return (x + lp(rng.standard_normal(len(t)), 240, 2) * np.exp(-t * 55) * 0.25) * k
+    x = mix((thump(56, 0.3, 1.0), 0.0, 0), (thump(66, 0.24, 1.0), 0.19, -4))
+    save("heartbeat", fade(lp(x, 420, 2), 0.004, 0.08))
+
+
 @sound
 def car_door():
     """Three cars, three doors, heard from the gatehouse."""

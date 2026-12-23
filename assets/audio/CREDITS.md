@@ -104,6 +104,7 @@ Played through a "transistor radio" filter in `tools/build_audio.py`.
 - `tools/build_desktop_audio.py`: `bios.ogg`, `chime.ogg`, `click2.ogg`, `ding.ogg`
 - `tools/gen_journal_sfx.py`: `journal_open.ogg`, `journal_close.ogg`, `journal_page.ogg`, `journal_flick.ogg`,
   `journal_out.ogg`, `journal_pin.ogg`, `journal_tap.ogg`, `journal_write.ogg`
+- `tools/build_foley.py`: `heartbeat.ogg`
 - The voices (`scripts/ui/babble.gd`) are made as people speak: there are no files for them.
 
 ## Rebuilding
