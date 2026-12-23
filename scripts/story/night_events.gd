@@ -568,19 +568,14 @@ func _police_frame(delta: float) -> void:
 	var to: Vector3 = _path[0] - p
 	to.y = 0.0
 	if to.length() < 0.2:
-		_path.pop_front()
-		if _path.is_empty() and _diverted and not story.guest:
-			if _search_hut:
-				_police_search_hut()
-			else:
-				_police_search()
+		_police_next()
 		return
 	var dir := _steer(p, to.normalized())
 	if dir == Vector3.ZERO:   # boxed in: wait a moment, then give up on this waypoint
 		_stuck += delta
 		if _stuck > 4.0:
 			_stuck = 0.0
-			_path.pop_front()
+			_police_next()
 		return
 	_stuck = 0.0
 	police.global_position += dir * 1.2 * delta
@@ -604,6 +599,16 @@ func _police_frame(delta: float) -> void:
 		_path = [Vector3(15.65, G, -36.4), Vector3(15.65, G, -37.9)]
 		Net.send("n3_police_hut")
 		hud.notify("The officer's spotted the old hut's door standing open. He's going to look inside.", 6.0)
+
+
+## On to the next bit of his round. At the end of a detour: in he goes for a look.
+func _police_next() -> void:
+	_path.pop_front()
+	if _path.is_empty() and _diverted and not story.guest:
+		if _search_hut:
+			_police_search_hut()
+		else:
+			_police_search()
 
 
 var _stuck := 0.0
@@ -692,9 +697,10 @@ func _police_search() -> void:
 	for id in SaveGame.stash():   # hidden under the desk, only the big things still show
 		if not BootItems.is_story(id) and (not world.booth.crate_hidden or BootItems.is_big(id)):
 			hot.append(id)
-	for id in story.carrying:
-		if not BootItems.is_story(id):
-			hot.append(id)
+	if story.roam == null or not story.roam.outside:   # (what's in your hands only shows if you're in there with him)
+		for id in story.carrying:
+			if not BootItems.is_story(id):
+				hot.append(id)
 	var downloading: bool = story.hack != null and str(story.hack.state.downloading) != ""
 	if hot.is_empty() and not downloading:
 		await hud.say("Officer", "...Nothing here. Keep your eyes open. Night.", 3.0)

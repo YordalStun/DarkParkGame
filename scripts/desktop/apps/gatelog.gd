@@ -26,7 +26,7 @@ func setup(p_os: Node, _win: Control, _args: Dictionary) -> void:
 	add_child(box)
 
 	var h := Label.new()
-	h.text = "Tonight's list  -  FRI 13-OCT-1989  (select a name)"
+	h.text = "Tonight's list  -  %s  (select a name)" % NightClock.date_text(NightClock.tonight())
 	h.add_theme_font_override("font", W95.font("sansb"))
 	box.add_child(h)
 	_list = ItemList.new()

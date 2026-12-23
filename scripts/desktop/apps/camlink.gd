@@ -170,7 +170,7 @@ func _process(delta: float) -> void:
 	_blink += delta
 	var on := fmod(_blink, 1.0) < 0.6
 	# Game clock for hours:minutes; the seconds tick in real time like a recorder's counter.
-	var stamp := "13-10-89 %s:%02d" % [NightClock.time_text(), int(Time.get_ticks_msec() / 1000) % 60]
+	var stamp := "%s %s:%02d" % [NightClock.date_short(), NightClock.time_text(), int(Time.get_ticks_msec() / 1000) % 60]
 	for t in _tiles:
 		t.rec.visible = on and cctv != null
 		t.time.text = stamp

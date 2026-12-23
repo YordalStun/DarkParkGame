@@ -10,6 +10,8 @@ const DIM := Color(0.16, 0.5, 0.22)
 var _body: Label
 var _status: Label
 var _hint: Label
+var gate_fn: Callable      ## the story fills these in: is the barrier up, how many cars are on the lot
+var lot_fn: Callable
 var _cursor_on := true
 var _blink := 0.0
 var log_lines: Array[String] = [
@@ -91,8 +93,10 @@ func _process(delta: float) -> void:
 func _refresh() -> void:
 	if _status == null:
 		return
-	_status.text = "DATE  %s      TIME  %s\nWEATHER  %-12s  GATE  CLOSED\nVEHICLES ON LOT  4      PATROL DUE  00:00" % [
-		NightClock.DATE_TEXT, NightClock.time_text(), Weather.describe()]
+	var due := "00:00" if NightClock.hour() >= 12 else ("03:00" if NightClock.hour() < 3 else "--:--")
+	_status.text = "DATE  %-15s  TIME  %s\nWEATHER  %-12s  GATE  %s\nVEHICLES ON LOT  %-5d  PATROL DUE  %s" % [
+		NightClock.date_text(), NightClock.time_text(), Weather.describe(),
+		"OPEN" if gate_fn.is_valid() and gate_fn.call() else "CLOSED", lot_fn.call() if lot_fn.is_valid() else 4, due]
 	var t := "EVENT LOG\n"
 	for l in log_lines:
 		t += l + "\n"

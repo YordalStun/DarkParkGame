@@ -65,7 +65,7 @@ func _file_items() -> Array:
 func _edit_items() -> Array:
 	return [
 		{"text": "Select All", "act": func(): edit.select_all()},
-		{"text": "Time/Date", "act": func(): edit.insert_text_at_caret("%s %s" % [os.clock_text(), os.get_node("/root/NightClock").DATE_TEXT])},
+		{"text": "Time/Date", "act": func(): edit.insert_text_at_caret("%s %s" % [os.clock_text(), NightClock.date_text()])},
 		{"sep": true},
 		{"text": "Word Wrap", "check": edit.wrap_mode == TextEdit.LINE_WRAPPING_BOUNDARY, "act": func():
 			edit.wrap_mode = TextEdit.LINE_WRAPPING_NONE if edit.wrap_mode == TextEdit.LINE_WRAPPING_BOUNDARY else TextEdit.LINE_WRAPPING_BOUNDARY},

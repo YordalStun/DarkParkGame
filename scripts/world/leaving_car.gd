@@ -33,6 +33,7 @@ func park_at(bay: Vector3) -> void:
 func _ready() -> void:
 	add_to_group("splashers")
 	add_to_group("splash_car")
+	add_to_group("leavers")
 	_model = CarModel.new()
 	_model.paint = paint
 	_model.style = style
@@ -128,8 +129,10 @@ func _process(delta: float) -> void:
 		get_tree().create_timer(1.6).timeout.connect(func(): _gate_up = true)
 	if gate and not _gate_up:
 		stop_at = gate_d
-	if gate and _gate_up and p.z > 3.0 and gate.is_open:
-		gate.close(2.0)
+	if gate and _gate_up and not _gate_done and p.z > 3.0:
+		_gate_done = true
+		if gate.is_open and not _someone_behind():   # (the last one through lets it drop)
+			gate.close(2.0)
 	var remaining := maxf(stop_at - _dist, 0.0)
 	var vmax := MAX_SPEED if _dist > gate_d else 2.8
 	var want := minf(vmax, sqrt(2.0 * 2.8 * remaining))
@@ -154,3 +157,12 @@ func _process(delta: float) -> void:
 
 
 var _gate_up := false
+var _gate_done := false
+
+
+## Another car's at the exit barrier or on its way under it.
+func _someone_behind() -> bool:
+	for c in get_tree().get_nodes_in_group("leavers"):
+		if c != self and c.state == "leaving" and c._gate_open and not c._gate_done:
+			return true
+	return false

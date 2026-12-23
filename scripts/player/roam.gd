@@ -236,7 +236,7 @@ func _refresh() -> void:
 
 
 func _process(_delta: float) -> void:
-	if outside and standing():
+	if outside and standing() and not _busy:
 		_push_out_of_cars()
 
 
@@ -272,7 +272,8 @@ func _in_car(c: Node3D, p: Vector2, grow: float) -> bool:
 	return absf(local.x) < CAR_HALF.x + grow and absf(local.z) < CAR_HALF.y + grow
 
 
-## A car drove into you: step out of its way (to the nearer side).
+## A car drove into you: step out of its way (to the nearer side, or round its front or back if that side's
+## up against the booth, where you'd be wedged in and unable to move).
 func _push_out_of_cars() -> void:
 	var p := Vector2(camera.position.x, camera.position.z)
 	for c in _cars():
@@ -280,7 +281,26 @@ func _push_out_of_cars() -> void:
 			continue
 		var local: Vector3 = c.global_transform.affine_inverse() * Vector3(p.x, c.global_position.y, p.y)
 		var side := signf(local.x) if local.x != 0.0 else 1.0
-		local.x = side * (CAR_HALF.x + BODY_R + 0.05)
-		var w: Vector3 = c.global_transform * local
-		camera.position.x = w.x
-		camera.position.z = w.z
+		var end := signf(local.z) if local.z != 0.0 else 1.0
+		var x := CAR_HALF.x + BODY_R + 0.05
+		var z := CAR_HALF.y + BODY_R + 0.05
+		for way in [Vector2(side * x, local.z), Vector2(-side * x, local.z), Vector2(local.x, end * z), Vector2(local.x, -end * z)]:
+			var w: Vector3 = c.global_transform * Vector3(way.x, local.y, way.y)
+			if _lot_free(Vector2(w.x, w.z)):
+				camera.position.x = w.x
+				camera.position.z = w.z
+				return
+	if not _lot_free(p):
+		_get_unstuck(p)
+
+
+## Wedged somewhere you can't stand (it shouldn't happen): the nearest clear bit of tarmac.
+func _get_unstuck(p: Vector2) -> void:
+	for ring in 20:
+		var r := 0.2 * (ring + 1)
+		for i in 16:
+			var q := p + Vector2.from_angle(TAU * i / 16.0) * r
+			if _lot_free(q):
+				camera.position.x = q.x
+				camera.position.z = q.y
+				return

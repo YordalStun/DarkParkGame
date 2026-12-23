@@ -4,7 +4,7 @@ extends Node
 signal minute_changed(hour: int, minute: int)
 signal shift_ended   ## the clock reached 07:00 and stopped
 
-const DATE_TEXT := "FRI 13-OCT-1989"
+const FIRST_NIGHT := {"year": 1989, "month": 10, "day": 13, "hour": 12}   ## night one: Friday 13 October 1989
 
 ## Game minutes that pass per real second. 0.5 = an 8 hour shift takes 16 minutes.
 @export var time_scale := 0.5
@@ -53,3 +53,31 @@ func hours_f() -> float:
 
 func time_text() -> String:
 	return "%02d:%02d" % [hour(), minute()]
+
+
+## Today's date on the clock: the night's own date until midnight, then the next day.
+func today() -> Dictionary:
+	return _day(SaveGame.night() - 1 + (1 if _minutes < 12.0 * 60.0 else 0))
+
+
+## The date the shift started on (what tonight's list is headed), whatever the time is now.
+func tonight() -> Dictionary:
+	return _day(SaveGame.night() - 1)
+
+
+func _day(add: int) -> Dictionary:
+	return Time.get_datetime_dict_from_unix_time(Time.get_unix_time_from_datetime_dict(FIRST_NIGHT) + add * 86400)
+
+
+## "FRI 13-OCT-1989", as the computers write it.
+func date_text(d := {}) -> String:
+	if d.is_empty():
+		d = today()
+	return "%s %d-%s-%d" % [["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][d.weekday], d.day,
+		["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][d.month - 1], d.year]
+
+
+## "13-10-89", as the CCTV recorder stamps it.
+func date_short() -> String:
+	var d := today()
+	return "%02d-%02d-%02d" % [d.day, d.month, d.year % 100]

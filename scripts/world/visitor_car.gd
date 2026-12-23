@@ -30,6 +30,7 @@ var card_interact: Interactable
 var plate_interact: Interactable
 var card_out := false      ## the driver is holding the ID out of the window
 var card_with_guard := false
+var _settled := false      ## parked, engine off, driver out
 
 var _curve: Curve3D
 var _dist := 0.0
@@ -223,7 +224,19 @@ func _park() -> void:
 	if world:
 		world.ambience.play_at("car_door", global_position + global_basis * Vector3(-0.9, 1.0, 0), -10.0 + Settings.mix_db("cars"), "Outside", 6.0)
 	_start_walk()
+	_settled = true
 	parked.emit()
+
+
+## Nothing more to wait for: parked up with the driver on their way, or driven off.
+func is_done() -> bool:
+	return _settled or state == "gone"
+
+
+## The car goes (the 3am one does): so does anyone who was walking away from it.
+func _exit_tree() -> void:
+	if is_instance_valid(_walker):
+		_walker.queue_free()
 
 
 # ------------------------------------------------------------------ the ID card

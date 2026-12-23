@@ -109,10 +109,13 @@ static func run_command(os: Node, t: String) -> void:
 		"notepad": "notepad", "calc": "calc", "mspaint": "paint", "paint": "paint", "winmine": "mines",
 		"explorer": "explorer", "command": "dos", "cmd": "dos", "iexplore": "browser", "nnexplor": "browser",
 		"camlink": "camlink", "gatectl": "gatectl", "mail": "mail", "help": "help", "find": "find",
+		"gatelog": "gatelog", "solitaire": "solitaire", "sol": "solitaire", "snake": "snake", "nightlnk": "remote",
 	}
 	var key := low.get_basename() if low.contains(".") and not low.begins_with("http") else low
 	if low.begins_with("http://") or low.begins_with("https://") or low.begins_with("www."):
 		os.open_app("browser", {"url": t})
+	elif key == "control":
+		os.open_app("explorer", {"path": "CONTROL"})
 	elif table.has(key):
 		os.open_app(table[key])
 	elif os.vfs.is_dir(t):
@@ -153,7 +156,8 @@ static func download(os: Node, file_name: String, kb: int, host: String) -> void
 	var cancel: Button = os.button("Cancel", Vector2(75, 23))
 	cancel.position = Vector2(130, 106)
 	c.add_child(cancel)
-	var tw: Tween = os.create_tween()
+	os.show_dialog(win, false)
+	var tw: Tween = win.create_tween()   # (the window's: closing it, or switching the PC off, stops the download)
 	tw.tween_method(func(v: float):
 		bar.set_meta("v", v)
 		bar.queue_redraw()
@@ -167,7 +171,6 @@ static func download(os: Node, file_name: String, kb: int, host: String) -> void
 	cancel.pressed.connect(func():
 		tw.kill()
 		os.close_dialog(win))
-	os.show_dialog(win, false)
 
 
 ## MCARE95.EXE: the MediCare Remote setup. When it finishes, NightLink is added to the desktop.
@@ -184,7 +187,8 @@ static func install_medicare(os: Node) -> void:
 	c.add_child(_label("Installing MediCare Remote Client v1.2...\nCopying files to C:\\PROGRAM FILES\\MEDICARE", Vector2(14, 12)))
 	var bar := _bar(Vector2(14, 62), Vector2(290, 14), Color(0.05, 0.1, 0.55))
 	c.add_child(bar)
-	var tw: Tween = os.create_tween()
+	os.show_dialog(win)
+	var tw: Tween = win.create_tween()   # (the window's: close it and nothing gets installed)
 	tw.tween_method(func(v: float):
 		bar.set_meta("v", v)
 		bar.queue_redraw(), 0.0, 1.0, 6.0)
@@ -199,7 +203,6 @@ static func install_medicare(os: Node) -> void:
 			msgbox(os, "MediCare Remote Setup", "Setup is complete.\n\nNightLink has been added to your desktop and the Start menu.", "info")
 		else:
 			msgbox(os, "MediCare Remote Setup", r.msg, "warn"))
-	os.show_dialog(win)
 
 
 static func open_file(os: Node, path: String) -> void:
@@ -212,6 +215,12 @@ static func open_file(os: Node, path: String) -> void:
 	var up: String = n.name.to_upper()
 	if up == "MCARE95.EXE":
 		install_medicare(os)
+		return
+	if up == "CONTROL.EXE":
+		run_command(os, "control")
+		return
+	if up == "NIGHTLNK.EXE":
+		os.open_app("remote")
 		return
 	if os.vfs.EXE_APPS.has(up):
 		os.open_app(os.vfs.EXE_APPS[up])
@@ -360,9 +369,7 @@ static func datetime_props(os: Node) -> void:
 	ic.texture = W95.icon("clock")
 	ic.position = Vector2(14, 14)
 	c.add_child(ic)
-	var nc := os.get_node_or_null("/root/NightClock")
-	var date_text: String = nc.DATE_TEXT if nc else ""
-	c.add_child(_label("Date:  %s" % date_text, Vector2(64, 16)))
+	c.add_child(_label("Date:  %s" % NightClock.date_text(), Vector2(64, 16)))
 	c.add_child(_label("Time:  %s" % os.clock_text(), Vector2(64, 38)))
 	c.add_child(_label("Time zone: (GMT) Greenwich Mean Time", Vector2(14, 78)))
 	var ok: Button = os.button("OK")
@@ -429,11 +436,16 @@ static func dialup(os: Node, cb: Callable) -> void:
 	var cancel: Button = os.button("Cancel")
 	cancel.position = Vector2(174, 150)
 	cancel.size = Vector2(90, 23)
-	var cancelled := [false]
-	cancel.pressed.connect(func():
-		cancelled[0] = true
-		os.close_dialog(win)
-		cb.call(false))
+	# However it's closed (Cancel, the X, Esc, the computer going off) before it's through: not connected.
+	var over := [false]
+	cancel.pressed.connect(func(): os.close_dialog(win))
+	win.tree_exiting.connect(func():
+		if over[0]:
+			return
+		over[0] = true
+		os.busy = false
+		if os.state == "running":
+			cb.call(false))
 	c.add_child(cancel)
 	connect_btn.pressed.connect(func():
 		connect_btn.disabled = true
@@ -443,9 +455,9 @@ static func dialup(os: Node, cb: Callable) -> void:
 		for s in steps:
 			status.text = s
 			await os.get_tree().create_timer(1.6 if s != steps[0] else 2.2).timeout
-			if cancelled[0]:
-				os.busy = false
+			if over[0]:
 				return
+		over[0] = true
 		os.busy = false
 		os.net_connected = true
 		os.set_modem_icon(true)

@@ -120,6 +120,7 @@ const NightEvents := preload("res://scripts/story/night_events.gd")
 var events: Node              ## night three on: the alarm car, the police, Baxter, the Nite Stop, the tasks
 var spent_tonight := 0        ## coins spent during the night (the Nite Stop)
 var _in_call := false
+var _talk_car = null          ## the car whose driver the conversation is with (null: anyone else)
 signal pc_added(station: Node)
 signal test_requested(id: String)   ## co-op: a guest pressed a testing-menu button (main.gd runs it)   ## another computer appeared (the second hut's); main.gd drives it like the booth's
 const ScreenShare := preload("res://scripts/net/screen_share.gd")
@@ -200,6 +201,8 @@ func setup(p_world, p_hud, p_inspect) -> void:
 		world.props.phone_interact.activated.connect(func(): Net.request("phone"))
 	else:
 		world.props.phone_interact.activated.connect(_on_phone.bind(local_player_id))
+	world.props.terminal.lot_fn = _cars_on_lot
+	world.props.terminal.gate_fn = func() -> bool: return world.lot.gate.is_open
 	_setup_dialog()
 	if night >= 3:
 		_setup_hack()
@@ -217,8 +220,8 @@ func setup(p_world, p_hud, p_inspect) -> void:
 			pane.activated.disconnect(c.callable)
 		pane.activated.connect(func(): Net.request("window", [not world.booth.side_is_open]))
 	else:
-		world.booth.raise_button.activated.connect(_on_raise)
-		world.booth.lower_button.activated.connect(_on_lower)
+		world.booth.raise_button.activated.connect(func(): _on_raise())
+		world.booth.lower_button.activated.connect(func(): _on_lower())
 		world.booth.side_window_moved.connect(func(o: bool):
 			Net.send("window", [o])
 			if not _remote_window:
@@ -305,6 +308,19 @@ func setup(p_world, p_hud, p_inspect) -> void:
 		hud._hint.visible = not o)
 
 
+## Vehicles on the lot right now, for the green terminal: parked all night, the evening staff who haven't
+## gone home yet, and whoever you've let in.
+func _cars_on_lot() -> int:
+	var n: int = world.lot.cars.filter(func(c): return c is CarModel).size()
+	for c in _leavers:
+		if is_instance_valid(c) and c.state != "gone":
+			n += 1
+	for nm in net_cars:
+		if is_instance_valid(net_cars[nm]) and net_cars[nm].is_past_barrier():
+			n += 1
+	return n
+
+
 ## Which car is in which row-A bay (bay index -> car). A bay is free again once its car has
 ## driven off (or was turned away and reversed out).
 var _bay_cars := {}
@@ -361,7 +377,8 @@ func _spawn_leavers() -> void:
 func _all_leavers_gone() -> void:
 	for c in _leavers:
 		if is_instance_valid(c) and c.state == "parked":
-			_leaver_go(c)
+			await _leaver_go(c)
+			await _wait(6.0)   # one behind the other, not all at once
 	for c in _leavers:
 		while is_instance_valid(c):
 			await _wait(0.5)
@@ -375,11 +392,32 @@ func _run_leavers() -> void:
 		await _wait(randf_range(35.0, 110.0))
 		while current != null and is_instance_valid(current) and current.state == "entering":
 			await _wait(1.0)
-		if is_instance_valid(c):
+		if is_instance_valid(c) and c.state == "parked":
 			_leaver_go(c)
 
 
+## They come out to their car and go. Not while somebody's got their head in its boot: they hang back
+## until you've moved away (or a minute's gone by), and shut the lid themselves if you've left it up.
 func _leaver_go(c) -> void:
+	if c.has_meta("going"):
+		return
+	c.set_meta("going", true)
+	var model: CarModel = c._model
+	var waited := 0.0
+	while is_instance_valid(c) and waited < 60.0 and _guards_at(c.global_position, 4.0) > 0:
+		await _wait(0.5)
+		waited += 0.5
+	if not is_instance_valid(c) or c.state != "parked":
+		return
+	if model.boot_open:
+		_close_boot(model)
+		await _wait(1.5)
+	var pending := int(model.get_meta("pending", 0))
+	if pending > 0 and not model.get_meta("resolved", false):   # (you never walked off: they've noticed)
+		model.set_meta("resolved", true)
+		add_risk(pending)
+	if model.boot_interact:
+		model.boot_interact.enabled = false
 	Net.send("leaver", [_leavers.find(c)])
 	c.go()
 
@@ -566,7 +604,7 @@ func _ward_call() -> void:
 	Net.send("log_list", [log_list])
 	list_changed.emit()
 	hud.add_objective("notes", "Write down the changes: press N for your notepad")
-	hud.tip("notepad_call", "Changes to the list come by phone. Press N, type what you were told, then close it (Esc or N). It stays beside every ID card you check.")
+	hud.tip("notepad_call", "Changes to the list come by phone. Press N, type what you were told, then close it (Esc). It stays beside every ID card you check.")
 	# The night must never wait on this: it's ticked off whenever the notes change or the pad is
 	# opened (even if you'd already written them down during the call), and the next car comes anyway.
 	_watch_notes(notes_before_call)
@@ -825,15 +863,25 @@ func _player_label(id: int) -> String:
 
 ## Plays a conversation (see dialog.gd). `owner_id` is whoever is talking: the player who opened the
 ## window or took the ID, answered the phone, or walked up to the NPC. Returns the result dictionary.
-func talk(tree: Dictionary, owner_id := -1) -> Dictionary:
+## `car`: whose window it's at. If they've been let in or sent off by the time it's their turn, nobody talks.
+func talk(tree: Dictionary, owner_id := -1, car = null) -> Dictionary:
 	if owner_id < 0:
 		owner_id = local_player_id
+	# Co-op: one guard at the window, another out with the officer. One conversation at a time.
+	if dialog.active:
+		_tell(owner_id, "(%s is talking to somebody. Give it a moment.)" % ("Someone" if dialog.talker == owner_id else _player_label(dialog.talker)), 4.0)
+	while dialog.active:
+		await _frame()
+	if car != null and not _at_window(car):
+		return {}
 	var t := tree.duplicate()
 	t["player"] = _player_label(owner_id)
 	# Co-op: everyone who isn't in this conversation follows it in the small feed under the objectives.
 	Net.send("talker", [owner_id])
 	hud.overhearing = Net.active() and owner_id != local_player_id
+	_talk_car = car
 	var r: Dictionary = await dialog.run(t, owner_id)
+	_talk_car = null
 	Net.send("talker", [0])
 	hud.overhearing = false
 	return r
@@ -1012,18 +1060,24 @@ func _dale_call() -> Array:
 
 
 func _phone_call(lines: Array) -> void:
-	while _in_call:   # one call at a time
+	while _in_call and not ending:   # one call at a time
 		await _wait(1.0)
+	if ending:
+		return
 	_in_call = true
 	_phone_ringing = true
 	_phone_answered = false
 	_ring.play()
 	Net.send("ring", [true])
 	hud.notify("The phone is ringing.", 4.0)
-	while not _phone_answered:
+	while not _phone_answered and not ending:
 		await _frame()
 	_ring.stop()
 	Net.send("ring", [false])
+	if ending:   # the night's over: it can ring all it likes
+		_phone_ringing = false
+		_in_call = false
+		return
 	if Net.active() and _phone_owner != local_player_id:
 		hud.notify_local("%s answered the phone." % Net.label(_phone_owner), 3.0)
 	world.ambience.play_ui("handset", -8.0)
@@ -1097,35 +1151,38 @@ func _visitor(p: Dictionary) -> void:
 			_knock()
 			hud.say("", "(Knock knock on the side window.)", 2.5)
 	_claim_talker(car, _window_opener)
-	if journal and car.state == "waiting":
+	if journal and _at_window(car):
 		journal.met(p)
-	if car.state == "waiting":
+	# The barrier can go up at any point in this: they stop talking and drive in.
+	if _at_window(car):
 		await _wait(0.6)
 		for l in p.greet:
-			if car.state != "waiting":
+			if not _at_window(car):
 				break
 			await hud.say(_short(p), l)
 		# Night three on: some visitors have a conversation with replies instead of fixed lines.
-		if car.state == "waiting" and p.has("convo"):
-			await talk(p.convo, _talker_of(car))
+		if _at_window(car) and p.has("convo"):
+			await talk(p.convo, _talker_of(car), car)
 			if p.get("baxter", false) and flags.get("baxter_scared", false) and events:
 				SaveGame.set_story("baxter_met")
 				_baxter_later()
-		if car.state == "waiting" and p.get("hands", "") == "newsletter":
+		if _at_window(car) and p.get("hands", "") == "newsletter":
 			_hand_newsletter(_short(p))
-		if car.state == "waiting" and not res.checked:
+		if _at_window(car) and not res.checked:
 			_car(car, "offer_card")
-	# Until it drives in or reverses away.
-	while car.state in ["waiting", "approach"]:
+	# Until it drives in or reverses away. (It may have gone already: a car that's been sent off is freed.)
+	while is_instance_valid(car) and car.state in ["waiting", "approach"]:
 		await _frame()
-	if car.state == "entering":
-		if p.get("ghost", false):
-			await _ghost_parks(car)
-		else:
-			await car.parked
-	elif car.state == "leaving":
-		await car.gone
+	if p.get("ghost", false) and res.decided == "admitted":
+		await _ghost_parks(car)
+	while is_instance_valid(car) and not car.is_done():
+		await _frame()
 	current = null
+
+
+## Still at the side window with nothing decided: not let in, not sent off.
+func _at_window(car) -> bool:
+	return is_instance_valid(car) and car.state == "waiting" and not car.has_meta("told")
 
 
 ## Baxter, scared at the window, goes to the payphone a little later: the next talk is out there.
@@ -1151,7 +1208,7 @@ func _talker_of(car) -> int:
 
 
 func _on_card(car, p: Dictionary, res: Dictionary) -> void:
-	if car.state != "waiting" or inspect.is_open:
+	if not _at_window(car) or inspect.is_open:
 		return
 	_claim_talker(car, local_player_id)
 	_car(car, "take_card")
@@ -1169,14 +1226,16 @@ func _show_card(p: Dictionary) -> String:
 
 ## What the guard holding the ID card decided (`from` is that player). Runs on the host.
 func _card_choice(car, p: Dictionary, res: Dictionary, choice: String, from: int) -> void:
-	if not is_instance_valid(car) or car.state != "waiting":
+	if not _at_window(car):
 		return   # the barrier went up meanwhile (that hands the card back)
 	match choice:
 		"refuse":
 			_car(car, "return_card")
 			res.decided = "refused"
+			car.set_meta("told", "out")
 			await hud.say(_short(p), p.refused)
-			if car.state == "waiting":
+			# (Unless the barrier's gone up while they were still grumbling: then they've been let in.)
+			if is_instance_valid(car) and car.state == "waiting" and car.get_meta("told") == "out":
 				_car(car, "reverse_out")
 		"ok":
 			# Handed back, but nothing is decided until the barrier goes up.
@@ -1245,35 +1304,52 @@ func _open_log() -> void:
 
 
 # ------------------------------------------------------------------ the barrier
-func _on_raise() -> void:
-	world.ambience.play_at("barrier_button", world.booth.raise_button.global_position, -6.0)
+## Gate Control on the PC: exactly what the buttons do, from the desk.
+func gate_from_pc(open: bool) -> void:
+	if guest:
+		Net.request("raise" if open else "lower", ["REMOTE"])
+	elif open:
+		_on_raise("REMOTE")
+	else:
+		_on_lower("REMOTE")
+
+
+func _on_raise(from := "BOOTH") -> void:
+	if from == "BOOTH":
+		world.ambience.play_at("barrier_button", world.booth.raise_button.global_position, -6.0)
 	var gate = world.lot.gate
 	if not gate.is_open:
 		gate.open()
-		_term("GATE OPENED - BOOTH")
+		_term("GATE OPENED - " + from)
 	var car = current
-	if car != null and car.state == "waiting":
-		var res: Dictionary = results[results.size() - 1]
+	# (Once is enough: a second press while they're finding first gear changes nothing.)
+	if is_instance_valid(car) and car.state == "waiting" and car.get_meta("told", "") != "in":
+		var res: Dictionary = car.get_meta("res")
 		res.decided = "admitted"
+		car.set_meta("told", "in")
+		if _talk_car == car:
+			dialog.stop()
 		Net.send("close_inspect")
 		if inspect.is_open:
 			inspect.close("ok")
 		if car.card_with_guard:
 			_car(car, "return_card")
+		_car(car, "retract_card")   # nothing more to look at: they're going in
 		hud.say(_short(car.person), car.person.drive)
 		await _wait(1.0)
 		_car(car, "drive_in")
 		_auto_close(car)
 
 
-func _on_lower() -> void:
-	world.ambience.play_at("barrier_button", world.booth.lower_button.global_position, -6.0)
+func _on_lower(from := "BOOTH") -> void:
+	if from == "BOOTH":
+		world.ambience.play_at("barrier_button", world.booth.lower_button.global_position, -6.0)
 	var car = current
-	if car != null and car.state == "entering" and not car.is_past_barrier():
+	if is_instance_valid(car) and not car.is_past_barrier() and (car.state == "entering" or car.get_meta("told", "") == "in"):
 		return   # safety: won't drop on a car
 	if world.lot.gate.is_open:
 		world.lot.gate.close()
-		_term("GATE CLOSED - BOOTH")
+		_term("GATE CLOSED - " + from)
 
 
 ## The induction loop drops the barrier once the car is through.
@@ -1281,13 +1357,16 @@ func _auto_close(car) -> void:
 	while is_instance_valid(car) and not car.is_past_barrier():
 		await _frame()
 	await _wait(1.5)
+	if is_instance_valid(current) and current != car and current.state == "entering":
+		return   # (the next one's already on its way under it: theirs will drop it)
 	if world.lot.gate.is_open:
 		world.lot.gate.close()
 
 
 # ------------------------------------------------------------------ 3am
 func _ghost_parks(car) -> void:
-	await car.parked
+	while is_instance_valid(car) and not car.is_done():
+		await _frame()
 	Net.send("ghost", [car.name])
 	await _ghost_fx(car)
 
@@ -1364,17 +1443,18 @@ func evaluate() -> Dictionary:
 			if int(r.delta) > 0:
 				earned -= int(r.delta)
 				r.delta = 0
-		rows.append({"name": "Wages", "delta": 0, "verdict": "payroll's frozen this week - no pay tonight"})
+		rows.append({"name": "Payroll", "delta": 0, "verdict": "frozen - no pay tonight"})
 	if dialog_coins != 0:
 		earned += dialog_coins
 		rows.append({"name": "Conversations", "delta": dialog_coins, "verdict": "coins from what you said"})
-	if world.booth.peak_wet > 0.75:
+	if world and world.booth.peak_wet > 0.75:
 		wrong.append("[color=#ffb060]You left the side window open in the rain. The sill and floor were soaked; Dale noticed the puddle in the morning.[/color]")
 	var bonus := BONUS_PLATES if admitted > 0 and plates_ok == admitted and night != 3 else 0
 	var total := start_money + earned + bonus
 	return {"rows": rows, "wrong": wrong, "earned": earned, "bonus": bonus, "total": total,
 		"right_in": right_in, "wrong_in": wrong_in, "admitted": admitted, "plates_ok": plates_ok,
-		"start": start_money, "success": wrong_in == 0 and total > start_money}
+		"no_bonus": "(payroll's frozen)" if night == 3 else "",
+		"start": start_money, "success": wrong_in == 0 and right_in > 0}
 
 
 const NIGHT_WORDS := ["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN"]
@@ -1382,6 +1462,7 @@ const NIGHT_WORDS := ["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EI
 
 func _summary() -> void:
 	ending = true
+	hud.clear_lines()
 	var ev := evaluate()
 	_stash_carried()
 	if sales_tonight > 0:
@@ -1404,15 +1485,21 @@ func _summary() -> void:
 	hud.visible = false
 	var es = EndScreen.new()
 	add_child(es)
-	es.next_night.connect(func(coins):
+	var settle := func(coins):
 		for u in es.bought_upgrades():
 			SaveGame.add_upgrade(u)
 		SaveGame.finish_night(coins, ev.earned + ev.bonus, es.skipped_bills(), risk if not Net.active() else -1)
+	es.saved_quit.connect(func(coins):
+		settle.call(coins)
+		get_tree().quit())
+	es.next_night.connect(func(coins):
+		settle.call(coins)
 		Net.ready_ids = {1: true}
 		Net.send("next_night", [coins, SaveGame.night()])
 		_restart())
 	es.start_again.connect(func():
 		if es.lost_reason == "QUOTA MISSED":   # co-op: the team plays tonight again
+			SaveGame.undo_night()
 			SaveGame.set_progress(start_money, night)
 			Net.ready_ids = {1: true}
 			Net.send("next_night", [start_money, night])
@@ -1420,6 +1507,7 @@ func _summary() -> void:
 			return
 		if es.lost_reason == "CAUGHT" and not Net.active():
 			# Caught: tonight starts again, but Dale's reports (the suspicion) stay.
+			SaveGame.undo_night()
 			SaveGame.data["risk"] = 50
 			SaveGame.set_progress(start_money, night)
 			_restart()
@@ -1440,18 +1528,53 @@ func _summary() -> void:
 		es.show_unlock("CO-OP UNLOCKED", "From night three you'll be leaving the hut: boot checks, patrols and more.\nA second guard can join you for those nights.")
 
 
-## One line from Dale about the night (the first thing that went wrong, or a nod).
+## One line from Dale about the night: the worst thing that went wrong, or a nod.
 func _dale_note(ev: Dictionary) -> String:
-	if ev.wrong.is_empty():
-		return "Dale: \"Not bad, Dave. Same again tonight.\""
-	var re := RegEx.new()
-	re.compile("\\[[^\\]]*\\]")
-	var first: String = re.sub(str(ev.wrong[0]), "", true)
-	return "Dale: \"%s\"" % first.strip_edges()
+	return "Dale: \"%s\"" % _dale_says(ev)
+
+
+func _dale_says(_ev: Dictionary) -> String:
+	var let_in := ""
+	var sent_off := ""
+	var unseen := ""
+	var no_plate := ""
+	var keys := {}
+	for e in entries:
+		keys[e.key] = true
+	for r in results:
+		var in_: bool = r.decided == "admitted"
+		if in_ and not r.admit and let_in == "":
+			let_in = r.name
+		elif in_ and not r.checked and unseen == "":
+			unseen = r.name
+		elif in_ and not keys.has(_norm(r.reg)) and no_plate == "":
+			no_plate = r.reg
+		elif not in_ and r.admit and sent_off == "":
+			sent_off = r.name
+	if let_in == "R. Kessler":
+		return "I've got 'Kessler' let in here at gone three. If that's a joke, Dave, it's not funny."
+	if let_in != "":
+		return "Who let %s in? That's what the list's for, Dave. That's coming out of your money." % let_in
+	if sent_off != "":
+		return "%s rang me from the road, wet through. They were on the list, Dave. Read the list." % sent_off
+	if unseen != "":
+		return "You waved %s through without looking at the card. Look at the cards, Dave." % unseen
+	if no_plate != "":
+		return "There's a car in my car park with no plate in the log. %s. Write them down, Dave." % no_plate
+	var real := {}
+	for r in results:
+		real[_norm(r.reg)] = true
+	for e in entries:
+		if not real.has(e.key):
+			return "Who's %s when they're at home? No car like that came in. Type them right, Dave." % e.reg
+	if world and world.booth.peak_wet > 0.75:
+		return "There's a puddle on my floor. Shut the side window when it's raining, Dave."
+	return ["Not bad, Dave. Same again tonight.", "No complaints. Don't let it go to your head.", "All present and correct. Get some sleep, Dave."][night % 3]
 
 
 func _load_progress() -> void:
 	SaveGame.ensure_slot()
+	SaveGame.begin_night()
 	start_money = SaveGame.coins()
 	night = SaveGame.night()
 	money = start_money
@@ -1490,8 +1613,9 @@ func _hook_boot(model: CarModel, owner_name: String) -> void:
 
 ## The same car always has the same things in its boot (known owners have what they said).
 func _boot_contents(model: CarModel) -> Array:
-	if KNOWN_BOOTS.has(model.boot_owner):
-		return KNOWN_BOOTS[model.boot_owner].duplicate()
+	if KNOWN_BOOTS.has(model.boot_owner):   # (less whatever you've already had out of it on another night)
+		var gone: Array = SaveGame.story("taken_from", {}).get(model.boot_owner, [])
+		return KNOWN_BOOTS[model.boot_owner].filter(func(id): return not gone.has(id))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(model.get_path()) + str(night))
 	if model.is_van():   # a van: four or five good things (and a lot of risk)
@@ -1664,7 +1788,7 @@ func _spawn_boot_items(model: CarModel, ids: Array) -> void:
 		m.set_meta("id", id)
 		var it := Interactable.new()
 		it.outdoor = true   # used from the car park
-		var d: Array = BootItems.ITEMS[id]
+		var d: Array = BootItems.info(id)
 		var rk := _item_risk(model, id)
 		it.prompt = "Take %s  (+%d%% risk if it's missed)%s" % [_bare(str(d[0])), rk, "  BIG" if BootItems.is_big(id) else ""]
 		it.add_box(Vector3(0.6, 0.4, 0.6), Vector3(0, 0.15, 0))
@@ -1686,7 +1810,7 @@ func _spawn_boot_items(model: CarModel, ids: Array) -> void:
 
 ## Clicked something in a boot: there must be room in this guard's hands (they're each their own).
 func _on_take(model: CarModel, i: int, id: String) -> void:
-	if _slots(carrying) + int(BootItems.ITEMS[id][3]) > CARRY_SLOTS:
+	if _slots(carrying) + int(BootItems.info(id)[3]) > CARRY_SLOTS:
 		hud.notify_local("Your hands are full. Drop things in the storage crate in the hut first.", 4.0)
 		return
 	if guest:
@@ -1709,13 +1833,16 @@ func _host_take(model: CarModel, i: int, who: int) -> void:
 		return
 	_remove_boot_item(model, i)
 	Net.send("boot_item_gone", [_boot_key(model), i])
+	if KNOWN_BOOTS.has(model.boot_owner):
+		var had: Dictionary = SaveGame.story("taken_from", {})
+		had[model.boot_owner] = had.get(model.boot_owner, []) + [id]
+		SaveGame.set_story("taken_from", had)
 	if journal:
-		journal.took(_boot_owner(model), str(BootItems.ITEMS[id][0]))
+		journal.took(_boot_owner(model), str(BootItems.info(id)[0]))
 	if who == local_player_id:
 		_took(id)
 	else:
 		Net.send_to(who, "boot_took", [id])
-	var d: Array = BootItems.ITEMS[id]
 	if model.get_meta("resolved", false):   # (after the fact: straight on)
 		add_risk(_item_risk(model, id))
 		return
@@ -1739,14 +1866,14 @@ func _remove_boot_item(model: CarModel, i: int) -> void:
 
 ## This guard now has it in their hands.
 func _took(id: String) -> void:
-	var d: Array = BootItems.ITEMS[id]
+	var d: Array = BootItems.info(id)
 	carrying.append(id)
 	_update_carry()
 	hud.notify_local("You took %s.%s" % [d[0], "  It's big: it takes 2 spaces and won't hide under the desk." if BootItems.is_big(id) else ""], 3.5)
 
 
 func _item_risk(model: CarModel, id: String) -> int:
-	var rk: int = int(BootItems.ITEMS[id][2])
+	var rk: int = int(BootItems.info(id)[2])
 	return int(round(rk * VAN_RISK)) if model.is_van() else rk
 
 
@@ -1844,7 +1971,7 @@ func _dale_boots_lines() -> Array:
 
 ## (Kept for old test hooks.) Take a thing straight into this guard's hands.
 func _take_item(id: String, m: Node3D, model: CarModel = null) -> void:
-	var d: Array = BootItems.ITEMS[id]
+	var d: Array = BootItems.info(id)
 	if _slots(carrying) + int(d[3]) > CARRY_SLOTS:
 		hud.notify("Your hands are full. Drop things in the storage crate in the hut first.", 4.0)
 		return
@@ -1989,6 +2116,10 @@ func guest_sale(stash: Array) -> void:
 func _stash_carried() -> void:
 	if carrying.is_empty():
 		return
+	if guest:   # the host puts it in the crate (each guest sending their own copy would undo the others')
+		Net.request("crate_add", [carrying.duplicate()])
+		carrying.clear()
+		return
 	var stash: Array = SaveGame.stash().duplicate()
 	var lost := 0
 	for id in carrying:
@@ -2086,20 +2217,32 @@ func _run_inspection(now := false) -> void:
 	world.add_child(sup)
 	sup.global_position = world.booth.global_position + Vector3(0.9, 0.0, 1.2)
 	sup.rotation.y = PI
-	await hud.say("Supervisor", "Evening. Area supervisor. Just a spot check, don't mind me.", 3.5)
+	var in_hut: bool = roam == null or not roam.outside   # (he can't search your pockets if you're out in the lot)
+	if in_hut:
+		await hud.say("Supervisor", "Evening. Area supervisor. Just a spot check, don't mind me.", 3.5)
+	else:
+		hud.notify("The area supervisor's let himself into the hut while you're out here.", 5.0)
+		await _wait(8.0)
 	var stash: Array = SaveGame.stash()
 	var hot := []
 	for id in stash:   # hidden under the desk, only the big things still show
 		if not BootItems.is_story(id) and (not world.booth.crate_hidden or BootItems.is_big(id)):
 			hot.append(id)
-	for id in carrying:
-		if not BootItems.is_story(id):
-			hot.append(id)
+	if in_hut:
+		for id in carrying:
+			if not BootItems.is_story(id):
+				hot.append(id)
 	if hot.is_empty():
-		await hud.say("Supervisor", "All in order. Carry on.", 2.5)
+		if in_hut:
+			await hud.say("Supervisor", "All in order. Carry on.", 2.5)
+		else:
+			hud.notify("He's had a look round, left the light on and gone.", 5.0)
 	else:
-		await hud.say("Supervisor", "...Hang on. What's all this? Car radios? A %s? This lot's been reported stolen." % _bare(str(BootItems.info(hot[0])[0])), 4.5)
-		await hud.say("Supervisor", "I'm taking it. And Dale's hearing about this first thing.", 3.5)
+		if in_hut:
+			await hud.say("Supervisor", "...Hang on. What's all this? A %s? That's been reported stolen." % _bare(str(BootItems.info(hot[0])[0])), 4.5)
+			await hud.say("Supervisor", "I'm taking it. And Dale's hearing about this first thing.", 3.5)
+		else:
+			hud.notify("He's come out with a %s under his arm. He'll be ringing Dale." % _bare(str(BootItems.info(hot[0])[0])), 6.0)
 		var keep := []
 		for id in stash:
 			if BootItems.is_story(id) or (world.booth.crate_hidden and not BootItems.is_big(id)):
@@ -2108,7 +2251,7 @@ func _run_inspection(now := false) -> void:
 		world.booth.show_crate(keep)
 		var kept_hands := []
 		for id in carrying:
-			if BootItems.is_story(id):
+			if BootItems.is_story(id) or not in_hut:
 				kept_hands.append(id)
 		carrying = kept_hands
 		_update_carry()
@@ -2126,7 +2269,9 @@ func lose_night(title: String, why: String) -> void:
 		return
 	ending = true
 	camera.blocked = true
+	hud.clear_lines()
 	await hud.choose(title, why, ["START THE NIGHT AGAIN"])
+	SaveGame.undo_night()   # what you took, bought and sold tonight never happened
 	if not Net.active():
 		SaveGame.data["risk"] = maxi(SaveGame.risk(), 50)
 	SaveGame.set_progress(start_money, night)
@@ -2207,6 +2352,13 @@ func remote_action(from: int, what: String, args: Array) -> void:
 		"crate_set":   # a guest used the crate: it's the team's, so everyone gets the new contents
 			_crate_in(args[0], bool(args[1]))
 			crate_sync()
+		"crate_add":   # the end of the night: what that guard was holding
+			var all: Array = SaveGame.stash().duplicate()
+			for id in args[0]:
+				if _slots(all) + _slots([id]) <= SaveGame.CRATE_SIZE:
+					all.append(id)
+			_crate_in(all, SaveGame.crate_hidden())
+			crate_sync()
 		"hutbox_set":
 			_hut_box_in(args[0])
 			hut_box_sync()
@@ -2219,9 +2371,9 @@ func remote_action(from: int, what: String, args: Array) -> void:
 			world.booth.set_side_window(bool(args[0]))
 			_remote_window = false
 		"raise":
-			_on_raise()
+			_on_raise(str(args[0]) if args.size() > 0 else "BOOTH")
 		"lower":
-			_on_lower()
+			_on_lower(str(args[0]) if args.size() > 0 else "BOOTH")
 		"card":
 			var car = net_cars.get(str(args[0]))
 			if car != null and is_instance_valid(car) and car.state == "waiting" and car.card_interact.enabled:
@@ -2613,6 +2765,14 @@ func _guest_report(ev: Dictionary, title: String, date: String, note: String) ->
 	es.set_view_only("Only %s (the host) can start the next night." % Net.label(1))
 
 
+## TITLE on the pause screen. In co-op the night can't go on without its host: the others go back too.
+func quit_to_title() -> void:
+	if Net.active() and Net.is_host():
+		Net.send("ended", ["The host went back to the title screen."])
+		await get_tree().create_timer(0.3).timeout
+	leave_to_title("")
+
+
 ## Back to the title screen (the host left, or co-op ended). `why` is shown there.
 func leave_to_title(why: String) -> void:
 	Net.leave()
@@ -2624,6 +2784,7 @@ func leave_to_title(why: String) -> void:
 	NightClock.shift_over = false
 	NightClock.running = true
 	Weather.set_profile("rain_mist", 0.0)   # a guest's weather was the host's
+	Settings.set_fade(0.0)
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 

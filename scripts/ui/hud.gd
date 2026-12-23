@@ -235,6 +235,7 @@ func _process(_delta: float) -> void:
 ## Sliders on the pause screen: master volume (shared with the PC's tray volume) and
 ## one per part of the mix. All saved to disk.
 ## The pause screen's panel: SOUND / GRAPHICS / TESTING tabs, plus Resume and Quit.
+signal title_pressed          ## TITLE on the pause screen
 signal test_action(id: String)
 var _pages := {}
 var _tab_btns := {}
@@ -291,13 +292,7 @@ func _build_pause_menu() -> void:
 	tabs.add_child(resume)
 	var title := _menu_button("TITLE", 26)
 	title.tooltip_text = "Back to the title screen (tonight starts again next time)"
-	title.pressed.connect(func():
-		get_tree().paused = false
-		NightClock.set_time(23, 4)
-		NightClock.shift_over = false
-		NightClock.running = true
-		Settings.set_fade(0.0)
-		get_tree().reload_current_scene())
+	title.pressed.connect(func(): title_pressed.emit())
 	tabs.add_child(title)
 	var quit := _menu_button("QUIT", 26)
 	quit.pressed.connect(func(): get_tree().quit())
@@ -563,6 +558,7 @@ func skip_line() -> bool:
 func clear_lines() -> void:
 	_sub_id += 1
 	_sub_box.visible = false
+	waiting_click = false
 	_voice.stop()
 
 

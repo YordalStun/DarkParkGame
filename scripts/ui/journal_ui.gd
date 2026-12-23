@@ -933,7 +933,14 @@ func _people(list: Array, key: String, title: String, skip_l: bool, skip_r: bool
 		tex = photos.roy() if p.guard < 0 else photos.photo(p.key, Polaroids.guard_builder(int(p.guard)))
 	else:
 		tex = photos.photo("v:" + str(p.name), Polaroids.visitor_builder(p))
-	_polaroid(_right, tex, p.name.split(" ")[0] if key == "visitors" else ("Roy" if p.guard < 0 else p.name), hash(p.name))
+	# First names on the visitors' photos ("Dr Marsh" and "Kessler", not "Dr" and "R.").
+	var bits: PackedStringArray = p.name.split(" ")
+	var first: String = bits[0]
+	if first == "Dr":
+		first = "Dr " + bits[-1]
+	elif first.ends_with("."):
+		first = bits[-1]
+	_polaroid(_right, tex, first if key == "visitors" else ("Roy" if p.guard < 0 else p.name), hash(p.name))
 	var nm_l := Label.new()
 	nm_l.text = p.name
 	nm_l.add_theme_font_override("font", _script)

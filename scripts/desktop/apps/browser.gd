@@ -406,7 +406,7 @@ func _fake_fetch(url: String, g: int) -> void:
 		if i == 3:
 			status.text = "Opening page %s" % url
 	_visitors += 1
-	var html := Pages.get_page(url, {"TIME": os.clock_text(), "DATE": os.get_node("/root/NightClock").DATE_TEXT, "WEATHER": _weather(), "VISITORS": "%06d" % _visitors})
+	var html := Pages.get_page(url, {"TIME": os.clock_text(), "DATE": NightClock.date_text(), "WEATHER": _weather(), "VISITORS": "%06d" % _visitors})
 	_show_html(html, url, g)
 
 
@@ -498,7 +498,8 @@ func _set_bg(c: Color) -> void:
 func _show_error(url: String, head: String, why: String, g: int) -> void:
 	var html := "<html><head><title>%s</title></head><body bgcolor=#ffffff><h2>%s</h2><hr><p>%s</p><ul><li>Click the <b>Refresh</b> button, or try again later.<li>If you typed the page address, check that it is spelled correctly.<li>Open the <a href='%s'>NightNet Start Page</a> and look for links to the information you want.</ul><p><font size=2>%s</font></p></body></html>" % [head.xml_escape(), head.xml_escape(), why.xml_escape(), Pages.HOME, url.xml_escape()]
 	await _show_html(html, url, g, true)
-	_finish("Done")
+	if g == _gen:   # (not if they've already gone on to another page)
+		_finish("Done")
 
 
 func _show_image(body: PackedByteArray, ctype: String, url: String, g: int) -> void:

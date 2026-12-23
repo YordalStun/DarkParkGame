@@ -6,6 +6,17 @@ extends CanvasLayer
 const W := 760.0
 var _font: Font
 var _dim: ColorRect
+var _back: Callable   ## what Esc or a right click does while a panel's up (close it / not tonight)
+
+
+## Esc or right click: the same as CLOSE. (Otherwise Esc would bring up the pause menu behind the panel.)
+func _input(event: InputEvent) -> void:
+	if _dim == null or not _back.is_valid():
+		return
+	if (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) \
+			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
+		get_viewport().set_input_as_handled()
+		_back.call()
 
 
 func _ready() -> void:
@@ -142,7 +153,8 @@ func crate(stash: Array, carrying: Array, hidden: bool, slots_free: int, title :
 	else:
 		_label("Nobody comes back here. Just shut the door behind you.", 20, Color(0.75, 0.75, 0.7), v)
 	var c := _button("CLOSE", bottom)
-	c.pressed.connect(func(): picked[0] = {"act": "close"})
+	_back = func(): picked[0] = {"act": "close"}
+	c.pressed.connect(_back)
 	while picked[0].is_empty():
 		await get_tree().process_frame
 	_close()
@@ -164,7 +176,7 @@ func sale(stash: Array, offer_k := 1.0) -> Array:
 			if tk[0].button_pressed:
 				t += tk[1]
 		if total_l[0]:
-			total_l[0].text = "HE'LL GIVE YOU: %d coins" % t
+			total_l[0].text = "HE'LL GIVE YOU: %d coin%s" % [t, "" if t == 1 else "s"]
 	var any := false
 	for i in stash.size():
 		if BootItems.is_story(stash[i]):
@@ -209,7 +221,8 @@ func sale(stash: Array, offer_k := 1.0) -> Array:
 				out.append(tk[2])
 		picked[0] = out)
 	var no := _button("NOT TONIGHT", row)
-	no.pressed.connect(func(): picked[0] = [])
+	_back = func(): picked[0] = []
+	no.pressed.connect(_back)
 	if auto_sell and not ticks.is_empty():
 		ticks[0][0].button_pressed = true
 		await get_tree().create_timer(1.0).timeout

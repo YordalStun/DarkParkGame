@@ -6,7 +6,7 @@ extends SceneTree
 var os: SubViewport
 
 
-func _init() -> void:
+func _initialize() -> void:
 	var args := {}
 	for a in OS.get_cmdline_user_args():
 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)

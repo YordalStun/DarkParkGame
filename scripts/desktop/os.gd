@@ -192,6 +192,10 @@ func shut_down(mode: String) -> void:
 		return
 	state = "shutdown"
 	close_menus()
+	busy = false
+	if net_connected:   # the line drops with the computer: dial up again next time
+		net_connected = false
+		set_modem_icon(false)
 	for w in windows.duplicate():
 		close_window(w, true)
 	for c in dialog_layer.get_children():
@@ -968,6 +972,9 @@ func gate_is_open() -> bool:
 
 func set_gate(open: bool) -> void:
 	if world == null or world.lot == null:
+		return
+	if world.get("story") != null:   # the same as pressing the button: the car waiting there drives in
+		world.story.gate_from_pc(open)
 		return
 	if open:
 		world.lot.gate.open()

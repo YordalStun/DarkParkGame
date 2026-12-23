@@ -9,6 +9,7 @@ extends CanvasLayer
 
 signal next_night(coins: int)
 signal start_again
+signal saved_quit(coins: int)     ## QUIT once the night's settled: it counts, then the game closes
 
 const DESIGN := Vector2(1280, 720)
 const GOLD := Color(0.91, 0.75, 0.44)
@@ -45,6 +46,7 @@ var _after_val: Label
 var _big: Label
 var _bar_fill: ColorRect
 var _next_btn: Button
+var _quit_btn: Button
 var _warn: Label
 var _start := 0
 var _wages := 0
@@ -118,19 +120,30 @@ func _label(text: String, size: int, color := INK, parent: Control = null) -> La
 	return l
 
 
-func _row(parent: Control, left: String, right: String, rcol := INK, note := "", ncol := DIM) -> HBoxContainer:
+func _row(parent: Control, left: String, right: String, rcol := INK, note := "", ncol := DIM, size := 28) -> HBoxContainer:
 	var h := HBoxContainer.new()
-	h.custom_minimum_size = Vector2(0, 36)
+	h.custom_minimum_size = Vector2(0, size + 8)
 	h.add_theme_constant_override("separation", 10)
 	parent.add_child(h)
-	_label(left, 28, INK, h)
+	_label(left, size, INK, h)
 	if note != "":
-		_label(note, 28, ncol, h)
+		_label(note, size, ncol, h)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(sp)
-	_label(right, 28, rcol, h)
+	_label(right, size, rcol, h)
 	return h
+
+
+## The few words beside a line of tonight's pay: [text, colour].
+func _tag(verdict: String, delta: int) -> Array:
+	if verdict.begins_with("let in"):
+		if verdict.contains("should have been"):
+			return ["should've been turned away", RED]
+		return ["" if delta > 0 else "let in", DIM]
+	if verdict.begins_with("turned away"):
+		return ["was on the list", Color(1.0, 0.69, 0.38)] if verdict.contains("allowed in") else ["turned away", DIM]
+	return [verdict, DIM]   # (anything that isn't a car: what you sold, what you bought...)
 
 
 func _rule(parent: Control) -> void:
@@ -169,25 +182,19 @@ func _build(ev: Dictionary, night_title: String, date_text: String, note: String
 	cap.custom_minimum_size = Vector2(0, 38)
 	_rule(left)
 	var rows: Array = []
+	# The list has to end above Dale's note: a busy night's lines are set a bit smaller.
+	var fs: int = clampi(int(340.0 / (ev.rows.size() + 2)) - 8, 16, 28)
 	for r in ev.rows:
 		var d: int = r.delta
-		var v: String = str(r.verdict)
-		var tag := ""
-		var tcol := DIM
-		if d < 0:
-			tag = "should've been turned away"
-			tcol = RED
-		elif d == 0 and v.contains("allowed in"):
-			tag = "was on the list"
-			tcol = Color(1.0, 0.69, 0.38)
-		elif d == 0:
-			tag = "turned away"
-		rows.append(_row(left, r.name, "%+d" % d if d != 0 else "0", GREEN if d > 0 else (RED if d < 0 else DIM), tag, tcol))
+		var tag := _tag(str(r.verdict), d)
+		rows.append(_row(left, r.name, "%+d" % d if d != 0 else "0", GREEN if d > 0 else (RED if d < 0 else DIM), tag[0], tag[1], fs))
 	var missing: int = ev.admitted - ev.plates_ok
 	var bnote := "(every plate logged)" if ev.bonus > 0 else ("(%d missing)" % missing if ev.admitted > 0 else "(nobody to log)")
-	rows.append(_row(left, "Plate bonus", "%+d" % ev.bonus if ev.bonus else "0", GREEN if ev.bonus > 0 else DIM, bnote))
+	if ev.get("no_bonus", "") != "":
+		bnote = str(ev.no_bonus)
+	rows.append(_row(left, "Plate bonus", "%+d" % ev.bonus if ev.bonus else "0", GREEN if ev.bonus > 0 else DIM, bnote, DIM, fs))
 	_rule(left)
-	rows.append(_row(left, "Wages", "%+d" % _wages, GREEN if _wages > 0 else (RED if _wages < 0 else DIM)))
+	rows.append(_row(left, "Tonight", "%+d" % _wages if _wages != 0 else "0", GREEN if _wages > 0 else (RED if _wages < 0 else DIM), "", DIM, fs))
 
 	# ---- bills
 	var right := VBoxContainer.new()
@@ -276,17 +283,24 @@ func _build(ev: Dictionary, night_title: String, date_text: String, note: String
 	_big = _label("", 56, INK, right)
 	_big.custom_minimum_size = Vector2(0, 70)
 
-	var foot := _label(note, 28, DIM, _stage)
-	foot.position = Vector2(90, 650)
-	foot.size = Vector2(760, 40)
-	foot.clip_text = true
+	var foot := _label("", 26, DIM, _stage)
+	foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	foot.position = Vector2(90, 622)
+	foot.size = Vector2(560, 78)
+	foot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	foot.text = note   # (after its size is set, so it wraps instead of running under the buttons)
 	_warn = _label("", 26, RED, _stage)
 	_warn.position = Vector2(680, 612)
 
 	# ---- buttons
-	var quit := _button("QUIT", false)
-	quit.position = Vector2(876, 636)
-	quit.pressed.connect(func(): get_tree().quit())
+	_quit_btn = _button("SAVE & QUIT", false)
+	_quit_btn.position = Vector2(808, 636)
+	_quit_btn.custom_minimum_size.x = 176
+	_quit_btn.pressed.connect(func():
+		if _can_go_on():   # (tonight's done: it counts, even if you don't start the next one now)
+			saved_quit.emit(coins_left())
+		else:
+			get_tree().quit())
 	_next_btn = _button("NEXT NIGHT", true)
 	_next_btn.position = Vector2(1004, 636)
 	_next_btn.pressed.connect(_on_next)
@@ -296,6 +310,8 @@ func _build(ev: Dictionary, night_title: String, date_text: String, note: String
 		r.modulate.a = 0.0
 	right.modulate.a = 0.0
 	_recalc()
+	if view_only:
+		_lock()
 	await get_tree().create_timer(0.8).timeout
 	for r in rows:
 		create_tween().tween_property(r, "modulate:a", 1.0, 0.15)
@@ -449,21 +465,31 @@ func _recalc() -> void:
 		_warn.text = ""
 		_next_btn.text = "NEXT NIGHT"
 		_next_btn.disabled = false
+	_quit_btn.text = "SAVE & QUIT" if _can_go_on() else "QUIT"
+
+
+## The night's settled and there's a next one to go to.
+func _can_go_on() -> bool:
+	return not view_only and not _broke and coins_left() >= 0
 
 
 ## Co-op guest: the same report, but the host decides (bills, upgrades, NEXT NIGHT).
 var view_only := false
+var _view_text := ""
 func set_view_only(text: String) -> void:
 	view_only = true
-	await get_tree().process_frame
+	_view_text = text
+	if _next_btn:   # (otherwise as soon as it's drawn, once the night has faded out)
+		_lock()
+
+
+func _lock() -> void:
 	for n in find_children("*", "BaseButton", true, false):
-		if n.text != "QUIT":
-			n.disabled = true
-	if _next_btn:
-		_next_btn.text = "WAITING..."
-	if _warn:
-		_warn.add_theme_color_override("font_color", DIM)
-		_warn.text = text
+		n.disabled = n != _quit_btn
+	_next_btn.text = "WAITING..."
+	_quit_btn.text = "QUIT"
+	_warn.add_theme_color_override("font_color", DIM)
+	_warn.text = _view_text
 
 
 ## A pop-up over the screen (e.g. "CO-OP UNLOCKED"). Click OK to carry on.

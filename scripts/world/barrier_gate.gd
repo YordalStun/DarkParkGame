@@ -7,6 +7,7 @@ signal moved(is_open: bool)
 @export var arm_length := 3.8
 var is_open := false
 var _pivot: Node3D
+var _tw: Tween
 
 
 func _ready() -> void:
@@ -38,7 +39,9 @@ func close(duration := 2.5) -> void:
 
 func _swing(to_open: bool, duration: float) -> void:
 	is_open = to_open
-	var tw := create_tween()
-	tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(_pivot, "rotation:z", -deg_to_rad(80.0) if to_open else 0.0, duration)
+	if _tw:
+		_tw.kill()   # (changed your mind half way: it turns round from where it is)
+	_tw = create_tween()
+	_tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_tw.tween_property(_pivot, "rotation:z", -deg_to_rad(80.0) if to_open else 0.0, duration)
 	moved.emit(to_open)

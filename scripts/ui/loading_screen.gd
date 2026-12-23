@@ -38,7 +38,7 @@ func _ready() -> void:
 	title.text = "DARK PARK"
 	box.add_child(title)
 	var sub := _label(font, 24, GREEN.darkened(0.45))
-	sub.text = "LOT C  -  BOOTH 2  -  FRI 13 OCT 1989"
+	sub.text = "LOT C  -  BOOTH 2  -  " + NightClock.date_text(NightClock.tonight()).replace("-", " ")
 	box.add_child(sub)
 
 	var spacer := Control.new()

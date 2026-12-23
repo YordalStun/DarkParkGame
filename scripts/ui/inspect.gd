@@ -331,7 +331,7 @@ func show_notes(text: String, on_change: Callable) -> void:
 	_id_car = ""
 	_reg = "-"
 	_next_mode = "notes"
-	_open("Your notepad. Type anything. Esc, N or DONE to put it down.")
+	_open("Your notepad. Type anything. Esc or DONE to put it down.")
 	mode = "notes"
 	_card.visible = false
 	_list.visible = false
@@ -860,13 +860,14 @@ func _draw_list() -> void:
 	ci.draw_string(_bold, Vector2(18, 44) * s, "NIGHT STAFF - CAR PARK C", HORIZONTAL_ALIGNMENT_LEFT, -1, int(19 * s), Color(0.1, 0.1, 0.12))
 	ci.draw_string(_sans, Vector2(18, 66) * s, _date_text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * s), Color(0.3, 0.3, 0.32))
 	var y := 100.0 * s
+	var line := minf(50.0, 340.0 / maxi(1, _staff_list.size())) * s   # (a long list closes up to stay above the footer)
 	for e in _staff_list:
 		ci.draw_string(_mono, Vector2(18 * s, y), "%-18s %s" % [e.name, e.staff_no], HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * s), Color(0.12, 0.12, 0.2))
 		ci.draw_string(_sans, Vector2(18 * s, y + 18 * s), e.dept, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * s), Color(0.35, 0.35, 0.4))
 		if e.has("reg"):
 			ci.draw_string(_bold, Vector2(sz.x - 112 * s, y + 18 * s), "CAR: " + e.reg, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color(0.15, 0.15, 0.35))
 		ci.draw_line(Vector2(14 * s, y + 27 * s), Vector2(sz.x - 14 * s, y + 27 * s), Color(0.6, 0.7, 0.85, 0.6), 1.0)
-		y += 50 * s
+		y += line
 	ci.draw_string(_sans, Vector2(18 * s, sz.y - 20 * s), "Cards must be in date. No list, no entry. - D.W.", HORIZONTAL_ALIGNMENT_LEFT, sz.x - 30 * s, int(12 * s), Color(0.6, 0.1, 0.1))
 
 

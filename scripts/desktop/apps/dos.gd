@@ -131,6 +131,12 @@ func run(cmd: String) -> void:
 	var parts := cmd.split(" ", false, 1)
 	var c := parts[0].to_lower()
 	var a := parts[1].strip_edges() if parts.size() > 1 else ""
+	if c.length() == 2 and c.ends_with(":"):   # change drive
+		if os.vfs.is_dir(c.to_upper() + "\\"):
+			cwd = c.to_upper() + "\\"
+		else:
+			out("Not ready reading drive %s\nAbort, Retry, Fail?" % c[0].to_upper())
+		return
 	match c:
 		"help", "?":
 			out("DIR  CD  TYPE  CLS  VER  DATE  TIME  ECHO  MEM  VOL  MD  DEL  EDIT  START  PING  WHO  EXIT")
@@ -141,7 +147,7 @@ func run(cmd: String) -> void:
 		"echo":
 			out(a)
 		"date":
-			out("Current date is " + os.get_node("/root/NightClock").DATE_TEXT)
+			out("Current date is " + NightClock.date_text())
 		"time":
 			out("Current time is " + os.clock_text())
 		"vol":
@@ -149,7 +155,8 @@ func run(cmd: String) -> void:
 		"mem":
 			out("\nMemory Type        Total       Used       Free\n----------------  --------  --------  --------\nConventional          640K      121K      519K\nExtended (XMS)     15,744K    4,310K   11,434K")
 		"who", "users", "whoami":
-			out("OPERATOR2    BOOTH 2    logged on\nR.KESSLER    BOOTH 2    (idle 14 days)")
+			# He was last seen on the 29th of September: a fortnight before night one, and counting.
+			out("OPERATOR2    BOOTH 2    logged on\nR.KESSLER    BOOTH 2    (idle %d days)" % (13 + SaveGame.night()))
 		"exit":
 			win.request_close()
 		"cd", "chdir":

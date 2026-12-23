@@ -1,7 +1,9 @@
 extends Node
 ## Save slots. The game saves between nights: when you press NEXT NIGHT on the end-of-shift
 ## screen, the slot gets the next night's number, the coins you have left, the bills you
-## skipped and a line of history. Quitting part-way through a night restarts that night.
+## skipped and a line of history. Quitting part-way through a night restarts that night, and so does
+## being caught: everything that night changed (the crate, what you bought, sold or found out) goes
+## back to how it was at 23:04, coins included. Only what's in KEPT carries on.
 ##
 ## Files: user://save_1.cfg .. save_3.cfg. (An old user://progress.cfg becomes slot 1.)
 
@@ -22,6 +24,9 @@ var slot := 0               ## the slot being played (1..3), 0 = none chosen yet
 var data := {}              ## the current slot's contents (see _blank)
 var skip_title := false     ## going straight into the next night (no title screen)
 var guest := false          ## a friend in someone else's co-op game: nothing is saved (the host's save counts)
+var _dusk := {}             ## the slot as it was when tonight began ({} = no night running)
+## What a night started again doesn't undo: Dale's complaints, the guide tips you've seen, playing time.
+const KEPT := ["reports", "tips", "playtime", "started", "saved", "coop_unlocked"]
 
 const COOP_NIGHT := 3       ## co-op starts on night three (it unlocks when night two is finished)
 
@@ -75,6 +80,7 @@ func latest() -> int:
 
 func new_game(n: int) -> void:
 	guest = false
+	_dusk = {}
 	slot = n
 	data = _blank()
 	_write()
@@ -106,6 +112,7 @@ func any_coop_unlocked() -> bool:
 func start_guest(night_: int, coins_: int) -> void:
 	guest = true
 	slot = 0
+	_dusk = {}
 	data = _blank()
 	data.night = night_
 	data.coins = coins_
@@ -119,6 +126,7 @@ func load_slot(n: int) -> bool:
 	guest = false
 	slot = n
 	data = d
+	_dusk = {}
 	return true
 
 
@@ -132,6 +140,26 @@ func ensure_slot() -> void:
 	if slot == 0 and not guest:
 		if not load_slot(1):
 			new_game(1)
+
+
+## The night starts: from here until finish_night() the file on disk stays as it is now (see KEPT).
+func begin_night() -> void:
+	_dusk = data.duplicate(true)
+
+
+## The night has to be played again (caught, quota missed): everything goes back to how it began.
+func undo_night() -> void:
+	if not _dusk.is_empty():
+		data = _as_it_was()
+		_dusk = {}
+
+
+func _as_it_was() -> Dictionary:
+	var out: Dictionary = _dusk.duplicate(true)
+	for k in KEPT:
+		if data.has(k):
+			out[k] = data[k]
+	return out
 
 
 func night() -> int:
@@ -274,12 +302,14 @@ func finish_night(coins_left: int, wages: int, skipped_bills: Array, risk_now :=
 		sk[b] = int(sk.get(b, 0)) + 1
 	data.coins = coins_left
 	data.night = night() + 1
+	_dusk = {}
 	_write()
 
 
-## Testing menu / broke: set the coins or night directly.
+## Testing menu / broke: set the coins or night directly (everything else stays as it is right now).
 func set_progress(coins_: int, night_: int) -> void:
 	ensure_slot()
+	_dusk = {}
 	data.coins = coins_
 	data.night = night_
 	_write()
@@ -294,9 +324,10 @@ func _write() -> void:
 	if guest or slot == 0:
 		return
 	data.saved = Time.get_datetime_string_from_system(false, true)
+	var out: Dictionary = data if _dusk.is_empty() else _as_it_was()
 	var cfg := ConfigFile.new()
-	for k in data:
-		cfg.set_value("save", k, data[k])
+	for k in out:
+		cfg.set_value("save", k, out[k])
 	cfg.save(_path(slot))
 
 

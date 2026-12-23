@@ -171,6 +171,7 @@ func _ready() -> void:
 	_apply_graphics()
 	Settings.graphics_changed.connect(_apply_graphics)
 	hud.test_action.connect(_on_test)
+	hud.title_pressed.connect(story.quit_to_title)
 	story.test_requested.connect(_on_test)   # co-op: a guest pressed a testing-menu button
 	await _warm_up()
 
@@ -604,6 +605,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if hud.waiting_click and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 			hud.skip_line()
+			return
+		# The weather, lights and barrier keys are the host's: a guest's would only change their own copy.
+		if story.guest and event.keycode >= KEY_F1 and event.keycode <= KEY_F8:
 			return
 		match event.keycode:
 			KEY_ESCAPE:

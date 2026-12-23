@@ -48,6 +48,7 @@ var time_left := 0.0
 var _total := 0.0
 var _entries: Array = []  ## the visible options for the current node: [{text, index (in the node), safe}]
 var _awaiting := false
+var _stop := false        ## stop() was called: whoever was talking has gone
 var _picked := -1
 var _picked_auto := false
 signal _decided
@@ -103,16 +104,19 @@ func run(tree: Dictionary, p_owner: int) -> Dictionary:
 		push_error("Dialog problems: " + "; ".join(errs))
 		return {"id": tree.get("id", "?"), "path": [], "effects": [], "timeouts": 0, "invalid": true}
 	active = true
+	_stop = false
 	talker = p_owner
 	var result := {"id": tree.id, "path": [], "effects": [], "timeouts": 0}
 	var player_name: String = tree.get("player", "YOU")
 	var nodes: Dictionary = tree.nodes
 	var current: String = tree.start
-	while current != "" and nodes.has(current):
+	while current != "" and nodes.has(current) and not _stop:
 		node_id = current
 		var n: Dictionary = nodes[current]
 		if str(n.get("text", "")) != "":
 			await say_fn.call(n.get("speaker", ""), n.text, false, false)
+			if _stop:
+				break
 		# Effects on a line itself apply once it has been said (what the player learns by hearing it).
 		for e in n.get("effects", []):
 			result.effects.append(e)
@@ -129,6 +133,8 @@ func run(tree: Dictionary, p_owner: int) -> Dictionary:
 			_entries.append({"text": o.text, "index": i, "safe": o.get("safe", false)})
 		_total = float(n.get("timeout", DEFAULT_TIMEOUT))
 		var idx := await _ask(current)
+		if _stop:
+			break
 		var opt: Dictionary = opts[_entries[idx].index]
 		result.path.append({"node": current, "index": _entries[idx].index, "text": opt.text, "player": talker, "auto": _picked_auto})
 		if _picked_auto:
@@ -142,6 +148,16 @@ func run(tree: Dictionary, p_owner: int) -> Dictionary:
 	node_id = ""
 	finished.emit(result)
 	return result
+
+
+## Cuts the conversation short (they've driven off): the choices go away and run() returns what there was.
+func stop() -> void:
+	if not active:
+		return
+	_stop = true
+	if _awaiting:
+		_picked_auto = false
+		_decided.emit()
 
 
 ## Shows the options and waits for submit_choice() or the timer. Returns the index into _entries.

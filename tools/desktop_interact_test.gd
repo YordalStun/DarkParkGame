@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dev harness: drives the desktop with synthetic input and prints PASS/FAIL checks.
-##   godot --path . --script tools/desktop_interact_test.gd -- --out=/tmp/x.png
+##   godot --path . --script tools/desktop_interact_test.gd -- --out=/tmp/x.png   (--headless works too: no picture)
 
 var os: SubViewport
 var fails := 0
@@ -60,7 +60,26 @@ func frames(n: int) -> void:
 		await process_frame
 
 
-func _init() -> void:
+## Waits until something's true (or the seconds run out), whatever the frame rate.
+func until(cond: Callable, seconds := 6.0) -> void:
+	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not cond.call() and Time.get_ticks_msec() < end:
+		await process_frame
+
+
+func top_dialog() -> Control:
+	var d: Array = os.dialog_layer.get_children().filter(func(c): return not c.is_queued_for_deletion())
+	return d[-1] if not d.is_empty() else null
+
+
+func close_dialogs() -> void:
+	while top_dialog() != null:
+		os.escape()
+		await frames(2)
+
+
+func _initialize() -> void:
+	Engine.max_fps = 60
 	var out := "/tmp/interact.png"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
@@ -160,15 +179,15 @@ func _init() -> void:
 
 	# --- Browser navigation (fake web)
 	var bw: Control = os.open_app("browser")
-	await frames(120)
+	await until(func(): return not bw.app.loading)
 	bw.app.navigate("lot c")
-	await frames(120)
+	await until(func(): return not bw.app.loading)
 	ok(bw.app.addr.text.contains("findit.com/search"), "Typing words in the address bar searches (%s)" % bw.app.addr.text)
 	bw.app.navigate("http://www.ashfordgazette.com/")
-	await frames(120)
+	await until(func(): return not bw.app.loading)
 	ok(bw.app.win.title.begins_with("The Ashford Gazette"), "Fake site loads (%s)" % bw.app.win.title)
 	bw.app.go_back()
-	await frames(120)
+	await until(func(): return not bw.app.loading)
 	ok(bw.app.addr.text.contains("findit.com/search"), "Back button works")
 
 	# --- Run dialog
@@ -183,8 +202,67 @@ func _init() -> void:
 	await frames(3)
 	ok(os.dialog_layer.get_child_count() > 0, "Run: unknown command shows an error")
 
+	await close_dialogs()
+
+	# --- Windows closed before they'd finished
+	os.net_connected = false
+	os.set_modem_icon(false)
+	var answers := []
+	D.dialup(os, func(yes): answers.append(yes))
+	await frames(2)
+	for b in top_dialog().client.get_children():
+		if b is Button and b.text == "Connect":
+			b.pressed.emit()
 	await frames(10)
-	await RenderingServer.frame_post_draw
-	os.get_texture().get_image().save_png(out)
+	ok(os.busy, "Dial-up: the pointer's busy while it connects")
+	os.escape()
+	await frames(5)
+	ok(not os.busy and answers == [false], "Dial-up closed half way: not busy, and told 'no' once (%s)" % str(answers))
+	D.dialup(os, func(yes): answers.append(yes))
+	await frames(2)
+	for b in top_dialog().client.get_children():
+		if b is Button and b.text == "Connect":
+			b.pressed.emit()
+	await until(func(): return answers.size() > 1, 12.0)
+	ok(os.net_connected and not os.busy and answers == [false, true], "Dial-up left alone connects (%s)" % str(answers))
+	D.download(os, "TEST.EXE", 30, "www.example.com")
+	await frames(5)
+	os.escape()
+	await frames(420)
+	ok(os.vfs.get_node("C:\\DOWNLOADS\\TEST.EXE") == null, "A download that's closed doesn't arrive anyway")
+
+	# --- Programs that used to do nothing
+	D.open_file(os, "C:\\WINDOWS\\CONTROL.EXE")
+	await frames(3)
+	ok(os.active_window != null and os.active_window.title == "Control Panel", "CONTROL.EXE opens Control Panel (%s)" % (os.active_window.title if os.active_window else "nothing"))
+	D.run_command(os, "gatelog")
+	await frames(3)
+	ok(os.active_window.app.name == "gatelog", "Run: 'gatelog' opens GateLog")
+	var dw2: Control = os.open_app("dos")
+	dw2.app.run("a:")
+	ok(dw2.app.cwd == "A:\\", "DOS 'a:' goes to the floppy (%s)" % dw2.app.cwd)
+
+	# --- The date is tonight's, and moves on at midnight
+	var clock = root.get_node("/root/NightClock")
+	var sg = root.get_node("/root/SaveGame")
+	sg.data["night"] = 1
+	clock.set_time(23, 30)
+	ok(clock.date_text() == "FRI 13-OCT-1989", "Night one starts on Friday the 13th (%s)" % clock.date_text())
+	clock.set_time(0, 30)
+	ok(clock.date_text() == "SAT 14-OCT-1989", "...and after midnight it's Saturday (%s)" % clock.date_text())
+	sg.data["night"] = 3
+	clock.set_time(23, 30)
+	ok(clock.date_text() == "SUN 15-OCT-1989" and clock.date_short() == "15-10-89", "Night three is Sunday the 15th (%s)" % clock.date_text())
+	clock.set_time(3, 0)
+	ok(clock.date_text(clock.tonight()) == "SUN 15-OCT-1989", "Tonight's list keeps the evening's date")
+
+	# --- Switching it off
+	os.shut_down("dos")
+	await until(func(): return os.state == "off")
+	ok(os.state == "off" and not os.net_connected and not os.busy, "Shut down: off, and the phone line's dropped")
+
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		os.get_texture().get_image().save_png(out)
 	print("FAILS: ", fails)
 	quit(fails)
