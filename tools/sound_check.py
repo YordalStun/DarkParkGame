@@ -73,15 +73,16 @@ def longest_silence(lv):
 
 
 def measure(name, x, sr, out, skip=12, loads=0):
-    """loads: how many times the game goes back through its loading screen (a few silent seconds each) in this."""
+    """loads: how many times the next night is loaded in this. It's allowed to be silent for a moment twice a night:
+    when it fades to black before the pay screen, and on the loading screen."""
     x = x[skip * sr:]
     lv = db(seconds_rms(x, sr))
     peak = float(db(np.abs(x).max()))
     med = float(np.median(lv))
     check(peak < -6.0, "%s: the loudest moment is %.1f dBFS (typically %.0f)" % (name, peak, med))
     dead = longest_silence(lv)
-    check(len(dead) <= loads and all(n <= 5 for _, n in dead), "%s: it never goes dead%s (quietest second %.0f dBFS, silences %s)" % (
-        name, " except while the next night loads" if loads else "", lv.min(), dead))
+    check(len(dead) <= (2 * loads + 1 if loads else 0) and all(n <= 5 for _, n in dead), "%s: it never goes dead%s (quietest second %.0f dBFS, silences %s)" % (
+        name, " except between nights" if loads else "", lv.min(), dead))
     ten = np.convolve(10 ** (lv / 10), np.ones(10) / 10, "valid")
     check(10 * np.log10(ten.max()) < med + 9.0, "%s: no ten seconds are more than 9 dB over the usual (%.1f)" % (name, 10 * np.log10(ten.max()) - med))
     piles = [m for m in re.findall(r'"([^"]+)": (\d+)', "\n".join(l for l in out.splitlines() if l.startswith("AUDIO"))) if int(m[1]) > 5]

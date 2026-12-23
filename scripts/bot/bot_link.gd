@@ -317,6 +317,7 @@ func _truth() -> Dictionary:
 		cars.append({"name": str(n.person.get("name", "")), "state": str(n.state), "id": n.get_instance_id(),
 			"at": [snappedf(n.global_position.x, 0.1), snappedf(n.global_position.z, 0.1)]})
 	t.cars = cars
+	t.tonight = story.arrivals.map(func(p): return str(p.get("name", "")))   # (everyone who'll turn up)
 	var car = story.current
 	if car != null and is_instance_valid(car):
 		t.car = {"name": str(car.person.get("name", "")), "state": str(car.state), "reg": str(car.person.get("reg", "")),
@@ -355,13 +356,30 @@ func _find_script(file: String) -> Array:
 	return out
 
 
-## The figures standing or walking about outside (not the drivers in their cars): [name, x, z].
+## The figures standing or walking about in the car park (not the drivers in their cars, or people out in
+## the streets): [name, x, z]. person_model.gd builds them, and marks them with their skin and sleeves.
+var _people_seen: Array = []
+var _people_ago := 0
+
 func _people() -> Array:
-	var out := []
-	for n in _find_script("person_model.gd"):
-		if n.is_visible_in_tree():
-			out.append([str(n.name), snappedf(n.global_position.x, 0.1), snappedf(n.global_position.z, 0.1)])
-	return out.slice(0, 20)
+	_people_ago -= 1
+	if _people_ago > 0:
+		return _people_seen
+	_people_ago = 4     # (it means going through the whole scene: every fourth state is plenty)
+	_people_seen = []
+	var lot := Rect2(-15, -44, 34, 50)
+	var stack: Array = [main.world]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is SubViewport:   # (a photograph)
+			continue
+		if n is Node3D and n.has_meta("sleeve") and n.has_meta("skin"):
+			var at := Vector2(n.global_position.x, n.global_position.z)
+			if n.is_visible_in_tree() and lot.has_point(at):
+				_people_seen.append([str(n.get_parent().name) if n.name == "Person" else str(n.name), snappedf(at.x, 0.1), snappedf(at.y, 0.1)])
+			continue
+		stack.append_array(n.get_children())
+	return _people_seen
 
 
 ## Text a player can't read all of: it runs off the screen, or it's too long for its box.
@@ -1139,6 +1157,8 @@ func _act_use(id: String, how: String, deep := 0) -> Dictionary:
 	if cam.blocked:
 		return {"ok": false, "msg": "something is open on screen (notepad, journal, a card or a menu): close it first (ESCAPE, or its button)"}
 	if cam.state == cam.State.WALK:
+		if it.requires_focus != null:   # (the window catch, the barrier switches, the driver's card)
+			return {"ok": false, "msg": "%s can't be reached standing up: %s" % [what, "go back inside and sit down first" if cam.outside else "sit back down first (key G)"]}
 		var r := await _face(it)
 		if not r.ok:
 			return r
@@ -1152,10 +1172,15 @@ func _act_use(id: String, how: String, deep := 0) -> Dictionary:
 	if how == "e":
 		return {"ok": false, "msg": "E does nothing while seated (it only works standing up, e.g. at the door). Seated, click things instead: action use"}
 	var first := ""
-	if cam.focus != null and it.requires_focus != cam.focus:   # leaned in to something else: sit back, like a player would
+	# (Looking down into a car's boot, the things in it are right there.)
+	var in_view: bool = cam.focus != null and cam.focus.outdoor and it.outdoor \
+			and _aim_point(it).distance_to(_aim_point(cam.focus)) < 1.6 and it != cam.focus
+	if cam.focus != null and it.requires_focus != cam.focus and not in_view:   # leaned in to something else: sit back, like a player would
 		first = "sat back from the %s, " % cam.focus.prompt
 		if not await _sit_back():
 			return {"ok": false, "msg": "couldn't sit back from the %s" % cam.focus.prompt}
+		if cam.state == cam.State.WALK:   # (it was looked at standing up)
+			return await _act_use(id, how, deep) if deep < 2 else {"ok": false, "msg": "too far away"}
 	if it.requires_focus != null and cam.focus != it.requires_focus:
 		var r := await _act_use(_id_of(it.requires_focus), "click", deep + 1) if deep == 0 else {"ok": false, "msg": "too far away"}
 		if not r.ok or cam.focus != it.requires_focus:
@@ -1167,10 +1192,12 @@ func _act_use(id: String, how: String, deep := 0) -> Dictionary:
 		_aim_blocker = ""
 		var target := await _aim_seated(it)
 		if target.x < -1.5:
+			if not is_instance_valid(it):
+				return {"ok": false, "msg": "%s went away before you got to it" % what}
 			var why := "it's behind you or out of reach from the chair: turn to face it first (look left/right)"
 			if _aim_blocker != "":
 				why = "the pointer lands on %s instead" % _aim_blocker
-			return {"ok": false, "msg": "can't point at %s from here: %s" % [it.prompt, why]}
+			return {"ok": false, "msg": "can't point at %s from here: %s" % [what, why]}
 		landed = await _click_it(it, (target * 0.5 + Vector2(0.5, 0.5)) * Vector2(get_tree().root.size), false)
 		if landed or not is_instance_valid(it) or not it.enabled:
 			break
@@ -1287,13 +1314,14 @@ func _button_at(px: Vector2) -> bool:
 
 ## Standing: turn to it and walk up to it until it's under the crosshair.
 func _face(it: Interactable) -> Dictionary:
+	var what := str(it.prompt)
 	var r := await _act_go_to(_id_of(it))
 	if not r.ok:
 		return r
 	var cam = _cam()
 	if cam.hovered == it:
 		return {"ok": true}
-	return {"ok": false, "msg": "walked up to %s but couldn't get it under the crosshair (%s)" % [it.prompt, r.msg]}
+	return {"ok": false, "msg": "walked up to %s but couldn't get it under the crosshair (%s)" % [what, r.msg]}
 
 
 func _turn_to(p: Vector3) -> void:
@@ -1309,27 +1337,44 @@ func _turn_to(p: Vector3) -> void:
 		await get_tree().process_frame
 
 
+## Walking at a pace it can steer at: with the night running at 14 times the speed, every frame is a metre's stride
+## and it goes straight past the door.
+func _on_foot(walk: Callable) -> Dictionary:
+	var was := Engine.time_scale
+	Engine.time_scale = minf(was, 3.0)
+	var r: Dictionary = await walk.call()
+	if is_equal_approx(Engine.time_scale, minf(was, 3.0)):   # (unless it was changed on the way)
+		Engine.time_scale = was
+	return r
+
+
 func _act_go_to(id: String) -> Dictionary:
+	return await _on_foot(_go_to.bind(id))
+
+
+func _go_to(id: String) -> Dictionary:
 	var it := _thing(id)
 	if it == null:
 		return {"ok": false, "msg": "no such thing (%s)" % id}
 	var cam = _cam()
 	if cam.state != cam.State.WALK:
 		return {"ok": false, "msg": "you're sitting in the chair: you can't walk around from here"}
+	var what := str(it.prompt)   # (it can go while you're on your way: a car drives off, a card's put away)
 	var p := _aim_point(it)
-	for q in _way(Vector2(cam.global_position.x, cam.global_position.z), Vector2(p.x, p.z)):
-		if Vector2(q.x - p.x, q.y - p.z).length() < 0.8 or not await _walk_straight(q, 0.35):
-			break
+	await _walk_round(Vector2(p.x, p.z), 0.8)
 	var last: Vector3 = cam.global_position
 	var still := 0.0
 	var t := 0.0
 	var side := 1.0
 	while t < 40.0:
+		if not is_instance_valid(it):
+			cam.auto_walk = Vector2.ZERO
+			return {"ok": false, "msg": "%s went away before you got to it" % what}
 		await _turn_to(p)
 		var flat: float = Vector2(p.x - cam.global_position.x, p.z - cam.global_position.z).length()
 		if cam.hovered == it:
 			cam.auto_walk = Vector2.ZERO
-			return {"ok": true, "msg": "at %s" % it.prompt}
+			return {"ok": true, "msg": "at %s" % what}
 		if flat < 1.0:
 			break
 		cam.auto_walk = Vector2(0, -1)
@@ -1350,22 +1395,22 @@ func _act_go_to(id: String) -> Dictionary:
 	for k in 4:
 		await get_tree().physics_frame
 	if cam.hovered == it:
-		return {"ok": true, "msg": "at %s" % it.prompt}
-	return {"ok": false, "msg": "couldn't reach %s (got within %.1f m)" % [it.prompt, Vector2(p.x - cam.global_position.x, p.z - cam.global_position.z).length()]}
+		return {"ok": true, "msg": "at %s" % what}
+	return {"ok": false, "msg": "couldn't reach %s (got within %.1f m)" % [what, Vector2(p.x - cam.global_position.x, p.z - cam.global_position.z).length()]}
 
 
 ## Walks to a spot in the car park (metres), round whatever's in the way. For the testbot's hunts.
 func _act_walk_to(x: float, z: float, near: float) -> Dictionary:
+	return await _on_foot(_walk_to.bind(x, z, near))
+
+
+func _walk_to(x: float, z: float, near: float) -> Dictionary:
 	var cam = _cam()
 	if cam.state != cam.State.WALK:
 		return {"ok": false, "msg": "you're sitting in the chair: you can't walk around from here"}
 	var goal := Vector2(x, z)
-	for go in 3:   # (the way is worked out again if something gets in it)
-		for p in _way(Vector2(cam.global_position.x, cam.global_position.z), goal):
-			if not await _walk_straight(p, 0.35):
-				break
-		if await _walk_straight(goal, near):
-			break
+	await _walk_round(goal, near)
+	await _walk_straight(goal, near)
 	cam.auto_walk = Vector2.ZERO
 	var left := Vector2(x - cam.global_position.x, z - cam.global_position.z).length()
 	return {"ok": left < near + 0.1, "msg": "at %.1f, %.1f (%.1f m short)" % [cam.global_position.x, cam.global_position.z, left]}
@@ -1392,6 +1437,27 @@ func _walk_straight(to: Vector2, near: float) -> bool:
 	return false
 
 
+## Walks round what's in the way until it's within `near` of a place (or as close as you can stand). If it bumps
+## into something it works out a new way from there.
+func _walk_round(to: Vector2, near: float) -> bool:
+	var cam = _cam()
+	for go in 5:
+		var at := Vector2(cam.global_position.x, cam.global_position.z)
+		if at.distance_to(to) < near:
+			return true
+		var got_there := true
+		for q in _way(at, to):
+			if not await _walk_straight(q, 0.2):
+				got_there = false
+				break
+		if got_there:
+			return true
+		cam.auto_walk = Vector2([-1, 1][go % 2], 0)   # (a step to the side, off whatever it is)
+		await _settle(0.25)
+		cam.auto_walk = Vector2.ZERO
+	return false
+
+
 ## Corners to walk by to get from a to b, on a 0.4 m grid of where a person can stand ([] = no idea: go straight).
 func _way(a: Vector2, b: Vector2) -> Array:
 	var story = _story()
@@ -1399,13 +1465,24 @@ func _way(a: Vector2, b: Vector2) -> Array:
 		return []
 	const G := 0.4
 	var start := Vector2i((a / G).round())
+	var free := func(q: Vector2i) -> bool: return story.roam._lot_free(Vector2(q) * G)
+	# (A door or a car's boot isn't somewhere you can stand: go for the nearest spot to it that is.)
 	var goal := Vector2i((b / G).round())
+	var spots := []
+	for x in range(-6, 7):
+		for z in range(-6, 7):
+			spots.append(goal + Vector2i(x, z))
+	spots.sort_custom(func(u, v): return (Vector2(u) * G).distance_to(b) < (Vector2(v) * G).distance_to(b))
+	for q in spots:
+		if free.call(q):
+			goal = q
+			break
 	var open := [[0.0, start]]
 	var from := {start: start}
 	var cost := {start: 0.0}
 	var best := start
 	var looked := 0
-	while not open.is_empty() and looked < 6000:
+	while not open.is_empty() and looked < 4000:
 		looked += 1
 		var k := 0
 		for i in open.size():
@@ -1420,8 +1497,10 @@ func _way(a: Vector2, b: Vector2) -> Array:
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
 			var n: Vector2i = here + d
 			var c: float = cost[here] + Vector2(d).length()
-			if (cost.has(n) and cost[n] <= c) or not story.roam._lot_free(Vector2(n) * G):
+			if (cost.has(n) and cost[n] <= c) or not free.call(n):
 				continue
+			if d.x != 0 and d.y != 0 and not (free.call(here + Vector2i(d.x, 0)) and free.call(here + Vector2i(0, d.y))):
+				continue   # (not across the corner of something)
 			cost[n] = c
 			from[n] = here
 			open.append([c + Vector2(n).distance_to(Vector2(goal)), n])
@@ -1484,6 +1563,8 @@ func _act_type(text: String) -> Dictionary:
 		var code := KEY_SPACE if ch == " " else OS.find_keycode_from_string(ch.to_upper())
 		if ch == "\n":
 			code = KEY_ENTER
+		elif ch == "\b":
+			code = KEY_BACKSPACE
 		if code == KEY_NONE:
 			continue
 		_key(code, true, ch)
