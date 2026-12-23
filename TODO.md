@@ -23,6 +23,7 @@ Watch for these, and note anything that was confusing, boring or broken:
 - [ ] Do you both understand the objectives in the top right without being told?
 - [ ] Do you notice the car alarm and go out? Do you find the note?
 - [ ] Does Baxter turn up after the note, and does the window option / payphone deal make sense?
+- [ ] Baxter's haggling: can you tell his mood before he speaks? Are the prices fair, and is it fun to push him? (TESTS, BAXTER TONIGHT has a button for each mood.)
 - [ ] Can the guest see Baxter and sell to him? Does the crate stay the same for both of you?
 - [ ] The police walk-round: does it feel tense? Did you talk to him?
 - [ ] The Nite Stop pick lock and the second hut: can you find both? Does breaking in the next night work?
@@ -55,7 +56,8 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [ ] Tension cues: a heartbeat or a sting when the police get close to an open boot, the torch beam sweeping across the hut's window, and a warning if you're standing at an open boot when a car pulls in.
 - [ ] Owners come back: a car's owner sometimes walks back to their car mid-shift (for something they forgot) and finds the open boot.
 - [ ] Consequences you can see: the next night's Ashford Gazette on the desk reports last night's thefts, and Dale's call mentions what happened.
-- [ ] Haggling with Baxter, and Baxter's own arc (why he's ill, who he sells for).
+- [x] Haggling with Baxter: show him things, name your price, walk away. A different mood each night, and something he's been asked for.
+- [ ] Baxter's own arc (why he's ill, who he sells for). His lines hint at it now (money he owes "them", being ill), nothing is decided.
 - [ ] Spread night three's new things out: a lot happens at once (tasks, the alarm, the police, Baxter, the shop). Maybe move some to night four.
 - [ ] Kessler and the car in Row C: a payoff for the creepy thread from nights one and two.
 - [ ] Quality of life: save and quit mid-night, mouse sensitivity and key rebinding, a list of the controls on the pause screen.
@@ -281,10 +283,10 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] Storage crate in the hut (10 slots, kept between nights, holds story items too, can be hidden under the desk).
 - [x] The man by the payphone turns up in person some time in the night; talk to him and pick what to sell from the crate.
 - [x] Area supervisor spot checks: a van warning, then if the crate is out (or you're carrying stolen goods) he takes it all, reports you twice and adds risk.
-- [ ] Buyer (Baxter): haggling over the price (for now he pays a fixed price for each item).
+- [x] Buyer (Baxter): haggling over the price (scripts/story/haggle.gd).
 - [x] Buyer: sell radio parts for the second hut's link (see "Co-op: second hut"). (Co-op, night four on, while the huts need one: 3 coins and +6% risk, once a night.)
 - [x] Buyer: his own name and lines (Tom Baxter, Medical Records, unwell), and he comes back on later nights once you've made a deal.
-- [ ] Buyer: different moods on different nights (nervous, greedy, desperate), changing his prices.
+- [x] Buyer: different moods on different nights (nervous, greedy, desperate), changing his prices.
 - [x] Co-op: the guards share one crate (the host's).
 - [ ] Co-op: supervisor spot checks are single player only for now; decide how they work with several guards.
 - [ ] Spot checks (night 4 on): let the player stop him at the door with a dialog (stall him while someone hides the crate).

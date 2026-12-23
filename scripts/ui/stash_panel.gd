@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## The storage crate and the buyer's deal, as small panels in the middle of the screen.
 ##   await crate(stash, carrying, hidden)  -> {"act": "take"|"put"|"put_all"|"hide"|"unhide"|"close", "i": index}
-##   await sale(stash)                      -> Array of stash indices to sell (empty = not tonight)
+##   haggle(view) draws Baxter's side of the deal and `haggled` says what the player did about it
 
 const W := 760.0
 var _font: Font
@@ -161,73 +161,209 @@ func crate(stash: Array, carrying: Array, hidden: bool, slots_free: int, title :
 	return picked[0]
 
 
-## The buyer: tick what to sell from the crate. Returns the stash indices chosen.
-var auto_sell := false   ## testing: tick the first thing and sell it
+# ------------------------------------------------------------------ haggling (scripts/story/haggle.gd has the rules)
+signal haggled(what: String, arg)      ## what the player did: show (indices), ask (n), shake, ok, another, walk
+var auto_sell := false                 ## testing: show him the first thing, ask for one more, then shake on it
+var _ask_for := 0
+var _asked_auto := false
+const GOLD := Color(0.91, 0.75, 0.44)
+const PALE := Color(0.88, 0.88, 0.82)
+const DULL := Color(0.62, 0.62, 0.57)
 
 
-func sale(stash: Array, offer_k := 1.0) -> Array:
-	var v := _frame("BAXTER")
-	_label("\"What've you got for me, then?\"   (from your storage crate)", 24, Color(0.85, 0.85, 0.8), v)
+const HELP := {
+	"show": "Tick what to show him. He'll make you an offer for the lot.",
+	"talk": "Name your price, or shake on his. Listen to him: that's how you know how much further he'll go. Some nights he'll call you back if you walk away. Some nights he won't.",
+}
+
+
+func haggling() -> bool:
+	return _dim != null and _dim.has_meta("haggle")
+
+
+func end_haggle() -> void:
+	if haggling():
+		_close()
+
+
+## Draws what's going on (view() in haggle.gd): what he's saying, what's on the table and what you can do.
+func haggle(v: Dictionary) -> void:
+	end_haggle()
+	var box := _frame("BAXTER")
+	_dim.set_meta("haggle", true)
+	_dim.color = Color(0, 0, 0, 0.2)            # (low down, so you can still see him: he's half of what he's telling you)
+	var panel: PanelContainer = box.get_parent()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 14)
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var q := _label("\"%s\"" % str(v.say).strip_edges(), 27, PALE, box)
+	q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	q.custom_minimum_size = Vector2(W - 52, 0)
+	_label(v.looks, 21, DULL, box)
+	if not SaveGame.tip_seen("haggle_" + v.stage):   # the first time through
+		var t := _label(HELP.get(v.stage, ""), 20, Color(0.5, 0.78, 1.0), box)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size = Vector2(W - 52, 0)
+	_gap(box, 6)
+	if v.stage == "show":
+		_show_goods(v, box)
+	else:
+		_name_price(v, box)
+
+
+func _gap(parent: Control, h: float) -> void:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, h)
+	parent.add_child(c)
+
+
+## Whatever's pressed goes to the host once; the panel waits for his answer.
+func _do(what: String, arg = null) -> void:
+	if not haggling() or _dim.has_meta("sent"):
+		return
+	_dim.set_meta("sent", true)
+	if what in ["show", "shake"]:
+		SaveGame.mark_tip("haggle_show" if what == "show" else "haggle_talk")
+	haggled.emit(what, arg)
+
+
+func _coins(n: int) -> String:
+	return "%d coin%s" % [n, "" if n == 1 else "s"]
+
+
+func _ok_button(v: Dictionary, row: Control) -> void:
+	var ok := _button("ARE YOU ALL RIGHT?", row)
+	ok.visible = v.ok
+	ok.pressed.connect(func(): _do("ok"))
+
+
+func _show_goods(v: Dictionary, box: Control) -> void:
+	_label("FROM YOUR CRATE", 24, GOLD, box)
 	var ticks := []
-	var total_l := [null]   # (filled in below; the closure reads it from here)
+	var total := [null, null]   # (filled in below; the closure reads them from here)
 	var refresh := func():
 		var t := 0
+		var n := 0
 		for tk in ticks:
 			if tk[0].button_pressed:
 				t += tk[1]
-		if total_l[0]:
-			total_l[0].text = "HE'LL GIVE YOU: %d coin%s" % [t, "" if t == 1 else "s"]
-	var any := false
-	for i in stash.size():
-		if BootItems.is_story(stash[i]):
-			continue
-		any = true
-		var d: Array = BootItems.info(stash[i])
-		var price := maxi(1, int(round(int(d[1]) * offer_k)))
-		var h := _row(v)
-		var cb := CheckBox.new()
-		cb.text = "  " + str(d[0])
-		cb.focus_mode = Control.FOCUS_NONE
-		cb.add_theme_font_override("font", _font)
-		cb.add_theme_font_size_override("font_size", 22)
-		cb.add_theme_color_override("font_color", Color(0.88, 0.88, 0.82))
-		for st in [["checked", true], ["unchecked", false]]:
-			var img := Image.create(18, 18, false, Image.FORMAT_RGBA8)
-			for y in 18:
-				for x in 18:
-					if x < 2 or y < 2 or x > 15 or y > 15:
-						img.set_pixel(x, y, Color(0.85, 0.85, 0.8))
-					elif st[1] and x > 4 and y > 4 and x < 13 and y < 13:
-						img.set_pixel(x, y, Color(0.91, 0.75, 0.44))
-			cb.add_theme_icon_override(st[0], ImageTexture.create_from_image(img))
-		h.add_child(cb)
+				n += 1
+		if total[0]:
+			total[0].text = "WORTH ABOUT: %s" % _coins(t) if n > 0 else "Tick what you want to show him."
+			total[1].disabled = n == 0
+	for g in v.goods:
+		var d: Array = BootItems.info(g.id)
+		var h := _row(box)
+		var cb := _tick("  " + str(d[0]), h)
+		cb.disabled = g.no
 		_spacer(h)
-		_label("%d" % price, 22, Color(0.5, 0.88, 0.54), h)
-		ticks.append([cb, price, i])
+		if g.no:
+			_label("he won't be seen with it", 21, Color(0.85, 0.5, 0.4), h)
+		elif g.wants:
+			_label("worth %d, and he's after one" % d[1], 21, GOLD, h)
+		else:
+			_label("worth %d" % d[1], 21, Color(0.5, 0.88, 0.54), h)
+		ticks.append([cb, int(d[1]), g.i])
 		cb.toggled.connect(func(_on): refresh.call())
-	if not any:
-		_label("  Nothing in the crate he'd want.", 22, Color(0.55, 0.55, 0.5), v)
-	total_l[0] = _label("", 28, Color(0.91, 0.75, 0.44), v)
-	refresh.call()
-	var picked := [null]
-	var row := _row(v)
+	_gap(box, 4)
+	total[0] = _label("", 26, GOLD, box)
+	var row := _row(box)
+	_ok_button(v, row)
 	_spacer(row)
-	var sell := _button("SELL", row, true)
-	sell.disabled = not any
-	sell.pressed.connect(func():
+	var show_b := _button("SHOW HIM", row, true)
+	total[1] = show_b
+	var picks := func():
 		var out := []
 		for tk in ticks:
 			if tk[0].button_pressed:
 				out.append(tk[2])
-		picked[0] = out)
+		return out
+	show_b.pressed.connect(func(): _do("show", picks.call()))
 	var no := _button("NOT TONIGHT", row)
-	_back = func(): picked[0] = []
+	_back = func(): _do("walk")
 	no.pressed.connect(_back)
-	if auto_sell and not ticks.is_empty():
-		ticks[0][0].button_pressed = true
+	refresh.call()
+	if auto_sell:
 		await get_tree().create_timer(1.0).timeout
-		sell.pressed.emit()
-	while picked[0] == null:
-		await get_tree().process_frame
-	_close()
-	return picked[0]
+		for tk in ticks:
+			if is_instance_valid(tk[0]) and not tk[0].disabled:
+				tk[0].button_pressed = true
+				break
+		_asked_auto = false
+		_do("show", picks.call())
+
+
+func _name_price(v: Dictionary, box: Control) -> void:
+	var names := []
+	for id in v.lot:
+		names.append(str(BootItems.info(id)[0]))
+	var on := _label("ON THE GROUND BETWEEN YOU:  " + ", ".join(names), 22, PALE, box)
+	on.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	on.custom_minimum_size = Vector2(W - 52, 0)
+	_label("Worth about %s." % _coins(int(v.guide)), 21, DULL, box)
+	_gap(box, 4)
+	_label("HE'LL PAY:  %s" % _coins(int(v.offer)), 32, Color(0.5, 0.88, 0.54), box)
+	if not v.final:
+		_ask_for = maxi(_ask_for, int(v.offer) + 1) if v.lot == _last_lot else maxi(int(v.offer) + 1, int(v.guide))
+		_last_lot = v.lot
+		var h := _row(box)
+		_label("YOUR PRICE:", 26, GOLD, h)
+		var less := _button("  -  ", h)
+		var n := _label("", 30, PALE, h)
+		n.custom_minimum_size = Vector2(46, 0)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var more := _button("  +  ", h)
+		var ask := _button("", h, true)
+		var draw := func():
+			n.text = str(_ask_for)
+			ask.text = "ASK FOR %d" % _ask_for
+			less.disabled = _ask_for <= int(v.offer) + 1
+		less.pressed.connect(func():
+			_ask_for = maxi(_ask_for - 1, int(v.offer) + 1)
+			draw.call())
+		more.pressed.connect(func():
+			_ask_for = mini(_ask_for + 1, 99)
+			draw.call())
+		ask.pressed.connect(func(): _do("ask", _ask_for))
+		draw.call()
+	_gap(box, 6)
+	var row := _row(box)
+	_ok_button(v, row)
+	var other := _button("SHOW HIM SOMETHING ELSE", row)
+	other.pressed.connect(func(): _do("another"))
+	_spacer(row)
+	var yes := _button("SHAKE ON %d" % v.offer, row, true)
+	yes.pressed.connect(func(): _do("shake"))
+	var off := _button("WALK AWAY", row)
+	_back = func(): _do("walk")
+	off.pressed.connect(_back)
+	if auto_sell:
+		await get_tree().create_timer(1.0).timeout
+		if _asked_auto or v.final:
+			_do("shake")
+		else:
+			_asked_auto = true
+			_do("ask", int(v.offer) + 1)
+
+
+var _last_lot: Array = []
+
+
+func _tick(text: String, parent: Control) -> CheckBox:
+	var cb := CheckBox.new()
+	cb.text = text
+	cb.focus_mode = Control.FOCUS_NONE
+	cb.add_theme_font_override("font", _font)
+	cb.add_theme_font_size_override("font_size", 22)
+	cb.add_theme_color_override("font_color", PALE)
+	cb.add_theme_color_override("font_disabled_color", Color(0.45, 0.45, 0.42))
+	for st in [["checked", true, 0.85], ["unchecked", false, 0.85], ["unchecked_disabled", false, 0.35]]:
+		var img := Image.create(18, 18, false, Image.FORMAT_RGBA8)
+		for y in 18:
+			for x in 18:
+				if x < 2 or y < 2 or x > 15 or y > 15:
+					img.set_pixel(x, y, Color(st[2], st[2], st[2] - 0.05))
+				elif st[1] and x > 4 and y > 4 and x < 13 and y < 13:
+					img.set_pixel(x, y, GOLD)
+		cb.add_theme_icon_override(st[0], ImageTexture.create_from_image(img))
+	parent.add_child(cb)
+	return cb

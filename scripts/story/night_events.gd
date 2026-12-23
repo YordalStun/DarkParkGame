@@ -14,6 +14,7 @@ extends Node
 
 const NightThree := preload("res://scripts/story/dialogs/night_three.gd")
 const PersonModel := preload("res://scripts/world/person_model.gd")
+const Haggle := preload("res://scripts/story/haggle.gd")
 const G := -0.15                       ## the car park's ground
 const PICK_LOCK_COST := 2
 const PICK_BREAK_CHANCE := 0.3
@@ -328,17 +329,88 @@ func found_note() -> void:
 var baxter: Node3D
 var _baxter_busy := false
 var _baxter_sells := false
+var haggle: RefCounted            ## host: tonight's Baxter: his mood, what he's after, and how he's taking it
+var _mood := "steady"             ## everyone: how he stands and smokes
+var _baxter_go := false           ## he's had enough, and he's off
+var _baxter_visit := 0
+var test_mood := ""               ## testing: --mood=greedy (and the testing menu)
+var test_want := ""
+
+
+## Host: how he is tonight. If somebody's sold his file, or written to him about it, he's in a state for a night.
+func _tonights_baxter() -> void:
+	var r := RandomNumberGenerator.new()
+	r.randomize()
+	var first_time: bool = not SaveGame.story("baxter_deal")
+	var mood: String = Haggle.tonight(r, first_time, SaveGame.story("baxter_mood", ""))
+	var hello: String = Haggle.FIRST if first_time else ""
+	var mark: String = story.back_room._marks.get("baxter", "") if story.back_room else ""
+	if mark in ["sold", "paid"] and SaveGame.story("baxter_mark", "") != mark:
+		SaveGame.set_story("baxter_mark", mark)
+		mood = "jumpy"
+		hello = Haggle.SOLD_HELLO if mark == "sold" else Haggle.PAID_HELLO
+	if test_mood != "":
+		mood = test_mood
+		hello = ""
+	haggle = Haggle.new()
+	var want: String = SaveGame.story("baxter_want", "")
+	var asked: bool = want != ""            # (he told you last time)
+	if want == "" and not first_time:
+		want = haggle.next_want()
+	if test_want != "":
+		want = test_want
+	haggle.setup(mood, want, int(SaveGame.story("baxter_trust", 0)), hello)
+	if want != "":
+		haggle.say += "  " + ("Did you find %s?" if asked else "You've not come across %s, have you? Somebody's asking.") % BootItems.info(want)[0]
+	SaveGame.set_story("baxter_mood", mood)
+	_told_want = false
+
+
+var _told_want := false
+
+
+## Host: what he'd like you to look out for by next time.
+func _baxter_next(who: int) -> void:
+	if _told_want or haggle.stage != "done":
+		return
+	_told_want = true
+	var w: String = haggle.next_want()
+	SaveGame.set_story("baxter_want", w)
+	var name: String = BootItems.info(w)[0]
+	await hud.say("Baxter", "Oh, and I've somebody asking for %s. If you come across one. I'll see you right." % name, 4.0)
+	var note := "Baxter: he's after %s. He'll pay well over the odds for it" % name
+	story.notes += ("\n" if story.notes != "" else "") + note
+	if story.journal:
+		story.journal.learn(note)
+	story._tell(who, "Baxter wants %s next time." % name, 5.0)
+
+
+## Host: is there a policeman close enough to see who he's talking to?
+func copper_near() -> bool:
+	return is_instance_valid(police) and Vector2(police.global_position.x - BAXTER_SPOT.x, police.global_position.z - BAXTER_SPOT.z).length() < 12.0
 
 
 ## Host: Baxter waits at the back fence. `deal` = he already knows you (later nights): straight to selling.
 func baxter_outside(deal: bool, stay := 170.0) -> void:
 	if is_instance_valid(baxter):
 		return
-	_spawn_baxter(deal)
-	Net.send("n3_baxter", [deal])   # everyone sees him, and any guard can walk up and sell
-	await story._wait(stay)
+	_tonights_baxter()
+	_baxter_go = false
+	_baxter_visit += 1
+	var visit_no := _baxter_visit
+	_spawn_baxter(deal, haggle.mood)
+	Net.send("n3_baxter", [deal, haggle.mood])   # everyone sees him, and any guard can walk up and sell
+	var left := stay
+	while left > 0.0 and not _baxter_go and not story.ending:
+		await story._wait(1.0)
+		left -= 1.0
 	while _baxter_busy:   # not while someone's mid-deal
 		await story._wait(1.0)
+	if visit_no == _baxter_visit:
+		_baxter_gone()
+
+
+func _baxter_gone() -> void:
 	if is_instance_valid(baxter):
 		baxter.queue_free()
 		baxter = null
@@ -346,9 +418,10 @@ func baxter_outside(deal: bool, stay := 170.0) -> void:
 
 
 ## Everyone: Baxter by the payphone (just the figure; the host runs the talking).
-func _spawn_baxter(deal: bool) -> void:
+func _spawn_baxter(deal: bool, mood := "steady") -> void:
 	if is_instance_valid(baxter):
 		return
+	_mood = mood
 	var bd: Dictionary = NightThree.baxter(story.ARRIVALS)
 	# A records clerk, not a porter: shabby mac over a cardigan, no cap, grey and unwell.
 	baxter = PersonModel.build({"coat": "mid", "top": Color(0.42, 0.38, 0.3), "cardigan": Color(0.3, 0.26, 0.22),
@@ -399,7 +472,6 @@ var _ember: OmniLight3D
 var _wisp: CPUParticles3D
 var _puff: CPUParticles3D
 var _smoke_t := 0.0
-const SMOKE_CYCLE := 7.0   ## seconds between drags on the cigarette
 
 
 ## Soft grey smoke that drifts up and fades.
@@ -442,7 +514,17 @@ func _smoke_frame(delta: float) -> void:
 	if not is_instance_valid(baxter) or _ember_mat == null:
 		return
 	_smoke_t += delta
-	var c := fmod(_smoke_t, SMOKE_CYCLE)
+	# You can see what sort of night he's having from across the lot: how often he drags on it, and whether
+	# he can keep still.
+	var m: Dictionary = Haggle.MOODS[_mood]
+	var c := fmod(_smoke_t, float(m.smoke))
+	var shake: float = m.shake
+	baxter.position.x = BAXTER_SPOT.x + sin(_smoke_t * 31.0) * 0.004 * shake
+	baxter.rotation.z = sin(_smoke_t * 1.1) * 0.03 * shake
+	if _mood == "jumpy":                # looking over both shoulders
+		baxter.rotation.y = 0.35 + 0.9 * signf(sin(_smoke_t * 0.9)) * smoothstep(0.55, 0.8, absf(sin(_smoke_t * 0.9)))
+	elif _mood == "desperate":          # up and down
+		baxter.position.z = BAXTER_SPOT.z + sin(_smoke_t * 0.8) * 0.35
 	var t := 0.0
 	if c < 0.7:
 		t = c / 0.7                    # up to his mouth
@@ -489,20 +571,29 @@ func baxter_talk(who: int) -> void:
 	if me:
 		story.camera.blocked = true
 	await _baxter_cb(who)
-	if _baxter_sells:
-		await hud.say("Baxter", "You again. Go on. What've you got?", 3.0)
-		await story.sell_from_crate("Baxter", who)
+	if copper_near():
+		await hud.say("Baxter", Haggle.COPPER, 2.5)
+	elif _baxter_sells:
+		await _haggle_with(who)
 	else:
 		var sellable := SaveGame.stash().filter(func(id): return not BootItems.is_story(id))
 		await story.talk(NightThree.baxter_payphone(not sellable.is_empty()), who)
 		if story.flags.get("baxter_sell", false) or story.flags.get("baxter_deal", false):
 			SaveGame.set_story("baxter_deal")
 		if story.flags.get("baxter_sell", false):
-			await story.sell_from_crate("Baxter", who)
+			await _haggle_with(who)
 		_baxter_sells = SaveGame.story("baxter_deal")
 	if me:
 		story.camera.blocked = false
 	_baxter_busy = false
+
+
+func _haggle_with(who: int) -> void:
+	await story.sell_from_crate("Baxter", who)
+	await _baxter_next(who)
+	if haggle.mood == "jumpy" and haggle.stage == "gone":   # he meant it
+		_baxter_go = true
+		hud.notify("Baxter's gone.", 4.0)
 
 
 var _cb_offered := false          ## he only brings the CB set up once a night
@@ -1673,7 +1764,7 @@ func guest_event(what: String, a: Array) -> bool:
 				story.camera.unzoom()
 				hud.notify_local("%s is using the old PC." % Net.label(hut_pc_owner), 4.0)
 		"n3_baxter":
-			_spawn_baxter(bool(a[0]))
+			_spawn_baxter(bool(a[0]), str(a[1]) if a.size() > 1 else "steady")
 		"n3_baxter_gone":
 			if is_instance_valid(baxter):
 				baxter.queue_free()
@@ -1722,8 +1813,9 @@ func remote_action(from: int, what: String, _args: Array) -> bool:
 			baxter_talk(from)
 		"n3_hutpc":
 			set_hut_pc_owner(from if bool(_args[0]) else 0, from)
-		"n3_sale_picks":
-			story.sale_reply.emit(_args[0] if _args.size() > 0 else [])
+		"n3_haggle_do":
+			if _args.size() > 1:
+				story.haggle_reply.emit(from, str(_args[0]), _args[1])
 		_:
 			return false
 	return true

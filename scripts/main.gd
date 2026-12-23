@@ -391,7 +391,7 @@ func _on_test(id: String, who := 1) -> void:
 	if Net.active() and id in ["night_1", "night_2", "reset", "booth_a", "booth_b"]:
 		hud.notify_local("Co-op nights start at night three.", 3.0)
 		return
-	if id in ["hut", "alarm", "police", "baxter", "crate", "picklock", "radio_kit", "masts", "link"] and story.events == null:
+	if id.begins_with("bx_") and story.events == null or id in ["hut", "alarm", "police", "baxter", "crate", "picklock", "radio_kit", "masts", "link"] and story.events == null:
 		hud.notify_local("That's from night three on. Jump to night 3 first.", 3.5)
 		return
 	match id:
@@ -415,6 +415,20 @@ func _on_test(id: String, who := 1) -> void:
 		"br_in", "br_file", "br_keith", "br_trace", "br_police":
 			_back_room_test(id)
 		"baxter": story.events.baxter_outside(true, 300.0)
+		"bx_steady", "bx_greedy", "bx_jumpy", "bx_desperate", "bx_rough", "bx_want":
+			if story.events._baxter_busy:
+				return
+			story.events._baxter_gone()
+			if id == "bx_want":
+				story.events.test_want = "boombox"
+			else:
+				story.events.test_mood = id.trim_prefix("bx_")
+			if SaveGame.stash().filter(func(i): return not BootItems.is_story(i)).is_empty():
+				SaveGame.set_stash(SaveGame.stash() + ["guitar", "boombox", "camera"])
+				world.booth.show_crate(SaveGame.stash())
+				story.crate_sync()
+			await get_tree().process_frame
+			story.events.baxter_outside(true, 300.0)
 		"crate":
 			SaveGame.set_stash(["guitar", "radio", "camera", "cigs", "newsletter"])
 			world.booth.show_crate(SaveGame.stash())
@@ -920,7 +934,22 @@ func _apply_args() -> void:
 			for t in [10.0, 30.0, 50.0, 70.0, 90.0, 110.0]:
 				get_tree().create_timer(t).timeout.connect(func(): print("POLICE t=", t, " ", story.events.police.global_position if is_instance_valid(story.events.police) else "gone"))
 	if _args.has("baxtertest") and story.events:   # testing: Baxter by the payphone
-		story.events.baxter_outside(_args.has("deal"))
+		story.events.test_mood = str(_args.get("mood", ""))   # (--mood=greedy --want=tv --haggle: walk up and start)
+		story.events.test_want = str(_args.get("want", ""))
+		if _args.has("haggle"):
+			SaveGame.set_stash(["guitar", "boombox", "tv", "newsletter"])
+			SaveGame.set_story("baxter_deal")
+			get_tree().create_timer(2.0).timeout.connect(func():
+				await story.roam.get_up()
+				story.roam._set_outside(true)
+				await world.camera.walk_to(Vector3(11.2, world.camera.floor_y + world.camera.EYE, -40.0), 0.0, 0.1)
+				if _args.haggle is String and _args.haggle == "look":
+					return
+				if _args.haggle is String and _args.haggle == "offer":
+					get_tree().create_timer(3.0).timeout.connect(func(): story._stash_ui._do("show", [0, 1]))
+				story._stash_ui.auto_sell = str(_args.haggle) == "auto"
+				story.events._on_baxter())
+		story.events.baxter_outside(_args.has("deal"), 400.0)
 	if _args.has("hut") and story.events and story.events.hut == null:   # testing: the co-op hut
 		story.events._build_hut()
 	if _args.has("hutopen") and story.events:   # testing: the old hut picked, with things in its box

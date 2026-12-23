@@ -243,6 +243,20 @@ func sit_down() -> void:
 
 
 ## Move to a spot while standing (going through the door), facing `yaw`. Returns when there.
+## On foot: turn to somebody, with your eyes down a bit (`pitch`), so they sit above a panel at the bottom.
+func turn_to(at: Vector3, pitch: float, seconds := 0.35) -> void:
+	if state != State.WALK:
+		return
+	var d := at - global_position
+	var from := Vector2(_wpitch, _wyaw)
+	var to := Vector2(pitch, _wyaw + wrapf(atan2(-d.x, -d.z) - _wyaw, -PI, PI))
+	var tw := create_tween().set_trans(Tween.TRANS_SINE)
+	tw.tween_method(func(k: float):          # (sets the view itself: nothing else moves it while a panel's up)
+		_wpitch = lerpf(from.x, to.x, k)
+		_wyaw = lerpf(from.y, to.y, k)
+		rotation = Vector3(_wpitch, _wyaw, 0.0), 0.0, 1.0, seconds)
+
+
 func walk_to(p: Vector3, yaw: float, seconds: float) -> void:
 	state = State.MOVING
 	hovered = null

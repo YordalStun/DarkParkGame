@@ -420,6 +420,7 @@ const TESTS := [
 	["BOOTH", [["Night 1 look", "booth_a"], ["Night 2 look", "booth_b"], ["Light flicker", "flicker"], ["Barrier", "gate"]]],
 	["JUMP TO NIGHT", [["Night 1", "night_1"], ["Night 2", "night_2"], ["Night 3", "night_3"], ["Night 4", "night_4"]]],
 	["NIGHT THREE ON", [["Unlock second hut + PC", "hut"], ["Car alarm", "alarm"], ["Police walk-round", "police"], ["Baxter at the payphone", "baxter"], ["Fill the crate", "crate"], ["Buy pick lock (free)", "picklock"], ["Boot wedge (free)", "wedge"], ["BootScan (free)", "scanner"]]],
+	["BAXTER TONIGHT", [["Steady", "bx_steady"], ["Greedy", "bx_greedy"], ["Jumpy", "bx_jumpy"], ["Desperate", "bx_desperate"], ["Rough", "bx_rough"], ["Wants the ghetto blaster", "bx_want"]]],
 	["THE BACK ROOM", [["Log me in to the hospital", "br_in"], ["Janet Lowe's file on the PC", "br_file"], ["Keith on the line", "br_keith"], ["Trace the call", "br_trace"], ["Police to the PC", "br_police"]]],
 	["CO-OP: THE TWO HUTS", [["Radio set in my hands", "radio_kit"], ["Both masts up", "masts"], ["Radio link up", "link"]]],
 	["SAVE", [["+5 coins", "coins"], ["Reset to night 1", "reset"], ["Weather readout", "readout"]]],
@@ -575,8 +576,20 @@ func _speak(speaker: String, text: String) -> void:
 	WorkerThreadPool.add_task(Babble.work.bind(text, speaker, _say_babble.bind(_voice_id)))   # (a tenth of a second's work)
 
 
+## Somebody talking whose words are already on the screen (the haggling panel): just the voice.
+var _aside := false
+func voice_only(speaker: String, text: String) -> void:
+	_aside = true
+	_speak(speaker, text)
+
+
+func voice_stop() -> void:
+	_aside = false
+	_voice.stop()
+
+
 func _say_babble(wav: AudioStreamWAV, id: int) -> void:
-	if id != _voice_id or not _sub_box.visible:
+	if id != _voice_id or not (_sub_box.visible or _aside):
 		return   # they've moved on
 	_voice.stream = wav
 	_voice.bus = "Phone" if on_phone else "UI"

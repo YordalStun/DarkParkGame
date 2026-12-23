@@ -2204,15 +2204,33 @@ func _crate_in(stash: Array, hidden: bool) -> void:
 	world.booth.show_crate(stash)
 
 
-## A guest's sale panel (Baxter): pick from the team's crate, then tell the host.
-func guest_sale(stash: Array) -> void:
+## A guest haggling with Baxter: draw what the host says is going on, and send back what they press.
+func guest_haggle(view: Dictionary) -> void:
 	if _stash_ui == null:
-		Net.request("n3_sale_picks", [[]])
+		Net.request("n3_haggle_do", ["walk", null])
 		return
 	camera.blocked = true
-	var picks: Array = await _stash_ui.sale(stash)
+	_face_baxter()
+	if not _stash_ui.haggled.is_connected(_guest_haggled):
+		_stash_ui.haggled.connect(_guest_haggled)
+	_stash_ui.haggle(view)
+	hud.voice_only("Baxter", view.say)
+
+
+func _face_baxter() -> void:
+	if not _stash_ui.haggling() and is_instance_valid(events.baxter):
+		camera.turn_to(events.baxter.global_position, -0.33)
+
+
+func _guest_haggled(what: String, arg) -> void:
+	Net.request("n3_haggle_do", [what, arg])
+
+
+func guest_haggle_end() -> void:
+	if _stash_ui:
+		_stash_ui.end_haggle()
+	hud.voice_stop()
 	camera.blocked = false
-	Net.request("n3_sale_picks", [picks])
 
 
 ## End of the night: anything still in your hands goes in the crate (if there's room).
@@ -2250,54 +2268,134 @@ func _run_buyer() -> void:
 	events.baxter_outside(deal)
 
 
-## Sell from the crate (Baxter). `who` picks what to sell: in co-op the crate is the team's (the host's),
-## and a guest gets the sale panel on their own screen. Returns the coins made.
-signal sale_reply(picks: Array)
+## Haggle with Baxter over what's in the crate (scripts/story/haggle.gd). `who` does the talking: in co-op the
+## crate is the team's (the host's), and a guest gets the panel on their own screen. Returns the coins made.
+signal haggle_reply(from: int, what: String, arg)
+const HAGGLE_WAIT := 90.0     ## seconds a guard in a co-op game can stand there saying nothing
 
 
 func sell_from_crate(speaker: String, who := -1) -> int:
 	if who < 0:
 		who = local_player_id
-	var stash: Array = SaveGame.stash().duplicate()
-	if stash.filter(func(id): return not BootItems.is_story(id)).is_empty():   # (hidden or not: hiding is for the police)
+	var h = events.haggle
+	if SaveGame.stash().filter(func(id): return not BootItems.is_story(id)).is_empty():   # (hidden or not: hiding is for the police)
 		await hud.say(speaker, "Nothing? Bring it from your crate, then. I'm not hanging about all night.", 3.5)
 		return 0
-	var picks: Array = []
-	if who == local_player_id:
-		picks = await _stash_ui.sale(stash)
-	else:
-		Net.send_to(who, "n3_sale", [stash])
-		var got := [null]
-		var cb := func(p): got[0] = p
-		sale_reply.connect(cb, CONNECT_ONE_SHOT)
-		var waited := 0.0
-		while got[0] == null and waited < 90.0 and Net.ids().has(who):
-			await _wait(0.25)
-			waited += 0.25
-		if sale_reply.is_connected(cb):
-			sale_reply.disconnect(cb)
-		picks = got[0] if got[0] != null else []
-		picks = picks.filter(func(i): return int(i) >= 0 and int(i) < stash.size())
-	if picks.is_empty():
-		await hud.say(speaker, "Suit yourself.", 2.0)
-		return 0
+	if h.stage != "show":
+		h.again()
+	var last := ""
+	while h.stage in ["show", "talk"]:
+		var view: Dictionary = h.view(SaveGame.stash())
+		if h.say != last:
+			_overheard(who, speaker, h.say)
+			last = h.say
+		var a: Array = await _haggle_turn(who, view)
+		match str(a[0]):
+			"copper":
+				h.stage = "gone"
+				h.say = h.COPPER
+			"quiet":
+				h.stage = "gone"
+				h.say = "You've gone quiet. Never mind."
+			"show":
+				var ids := []
+				var stash: Array = SaveGame.stash()
+				for i in (a[1] if a[1] is Array else []):
+					if int(i) >= 0 and int(i) < stash.size():
+						ids.append(stash[int(i)])
+				h.act("show", ids)
+			_:
+				if a[0] == "ask":
+					_overheard(who, Net.label(who), "%d." % int(a[1]), true)
+				h.act(str(a[0]), a[1])
+				if a[0] == "ask" and h.stage == "talk":
+					world.ambience.play_ui("item_drop", -22.0)
+	_end_haggle(who)
 	var total := 0
-	picks.sort()
-	picks.reverse()
-	for i in picks:
-		total += int(BootItems.info(stash[i])[1])
-		stash.remove_at(i)
+	if h.stage == "done":
+		total = _take_the_goods(h)
+	SaveGame.set_story("baxter_trust", h.trust)
+	await hud.say(speaker, h.say, 3.5)
+	return total
+
+
+## Host: puts what's going on in front of whoever's haggling, and waits for them. A policeman ends it.
+func _haggle_turn(who: int, view: Dictionary) -> Array:
+	if events.copper_near():
+		return ["copper", null]
+	var got: Array = []
+	var local: bool = who == local_player_id
+	var on_local := func(what, arg): got.assign([what, arg])
+	var on_guest := func(from, what, arg):
+		if from == who:
+			got.assign([what, arg])
+	if local:
+		_face_baxter()
+		_stash_ui.haggled.connect(on_local)
+		_stash_ui.haggle(view)
+		hud.voice_only("Baxter", view.say)
+	else:
+		haggle_reply.connect(on_guest)
+		Net.send_to(who, "n3_haggle", [view])
+	var waited := 0.0
+	while got.is_empty():
+		await _frame()
+		waited += get_process_delta_time()
+		if events.copper_near():
+			got = ["copper", null]
+		elif not local and (waited > HAGGLE_WAIT or not Net.ids().has(who)) or ending:
+			got = ["quiet", null]
+	if local:
+		_stash_ui.haggled.disconnect(on_local)
+	else:
+		haggle_reply.disconnect(on_guest)
+	return got
+
+
+func _end_haggle(who: int) -> void:
+	if who == local_player_id:
+		_stash_ui.end_haggle()
+		hud.voice_stop()
+	else:
+		Net.send_to(who, "n3_haggle_end", [])
+
+
+## Co-op: everybody who isn't in it can follow it in the small feed.
+func _overheard(who: int, speaker: String, text: String, player := false) -> void:
+	if not Net.active():
+		return
+	Net.send("n3_overheard", [who, speaker, text, player])
+	if who != local_player_id:
+		_hear(speaker, text, player)
+
+
+func _hear(speaker: String, text: String, player: bool) -> void:
+	if player:
+		hud.overheard(speaker, text, Color(0.5, 0.78, 1.0))
+	else:
+		hud.overheard(speaker, text)
+
+
+## Host: he's paid. (By name, not by place: in co-op somebody may have moved things in the crate meanwhile.)
+func _take_the_goods(h) -> int:
+	var stash: Array = SaveGame.stash().duplicate()
+	for id in h.lot:
+		if not stash.has(id):
+			h.say = "Hang on. Where's it gone? ...Never mind. Sort yourselves out."
+			return 0
+	for id in h.lot:
+		stash.erase(id)
 	SaveGame.set_stash(stash)
 	world.booth.show_crate(stash)
 	crate_sync()
-	sales_tonight += total
+	sales_tonight += h.price
 	if journal:
 		journal.mark("sold")
-	money += total
+	money += h.price
 	hud.set_money(money)
+	world.ambience.play_ui("ding", -14.0)
 	add_risk(5)
-	await hud.say(speaker, "%d for the lot. You never saw me." % total, 3.5)
-	return total
+	return h.price
 
 
 ## Some nights the area supervisor pops in. His van pulls up first: hide the crate.
@@ -2683,8 +2781,13 @@ func guest_event(what: String, a: Array) -> void:
 			_took(str(a[0]))
 		"upgrades":
 			SaveGame.data["upgrades"] = (a[0] as Dictionary).duplicate()
-		"n3_sale":
-			guest_sale(a[0])
+		"n3_haggle":
+			guest_haggle(a[0])
+		"n3_haggle_end":
+			guest_haggle_end()
+		"n3_overheard":
+			if int(a[0]) != local_player_id:
+				_hear(str(a[1]), str(a[2]), bool(a[3]))
 		"talker":
 			hud.overhearing = int(a[0]) != 0 and int(a[0]) != local_player_id
 		"chair_pose":
