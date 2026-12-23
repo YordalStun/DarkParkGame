@@ -128,5 +128,12 @@ so the multiplayer build session can work from this file without the original ch
   asked for with `chair_use`), the back door both ways, the car park's edges and what's in the way, the
   torch, outdoor sound and rain. Other guards see you walk (pose state 0 chair / 1 standing / 2 outside),
   and the door swings when someone goes through it.
+- The radio link between the huts (`night_events.gd`, `radio_link.gd`): the host owns `radio` and
+  `link.state`. `n3_mast_up` tells everyone a mast's going up and who's fitting it (each machine animates
+  its own copy of `radio_mast.gd`; the fitting guard's camera and hands follow the same timeline, so
+  nothing else is sent). `n3_link` sends HutNet's state about once a second; a file's text only goes
+  across once, when it's arrived (`n3_link_file`). Guests ask with `n3_mast`, `link_share`, `link_send`,
+  `link_cancel` and `link_note`. Check it with `tools/link_test.gd`, and with two copies of the game:
+  `--host=2 --night=4 --linkhost` and `--join=127.0.0.1 --linkguest`.
 - Testing: `--autoplay=coop_host --host=2` and `--autoplay --join=127.0.0.1` (`scripts/net/coop_bot.gd`)
   play a whole night where the guest does all the work; both print a RESULT line.

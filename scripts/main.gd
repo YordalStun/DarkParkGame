@@ -341,8 +341,12 @@ func _apply_graphics(key := "") -> void:
 const LOCAL_TESTS := ["readout", "flicker", "booth_a", "booth_b"]
 
 
-func _on_test(id: String) -> void:
+## `who`: the guard who pressed it (a guest's buttons are done on the host).
+func _on_test(id: String, who := 1) -> void:
 	var resume := true
+	if id in ["radio_kit", "masts", "link"] and not Net.active():
+		hud.notify_local("The old PC and the radio link are co-op only: host a game first (you can start it on your own).", 5.0)
+		return
 	# Co-op: the host runs the night, so a guest's button is done there and everyone sees the result.
 	if Net.active() and story.guest and not id in LOCAL_TESTS:
 		Net.request("test", [id])
@@ -353,7 +357,7 @@ func _on_test(id: String) -> void:
 	if Net.active() and id in ["night_1", "night_2", "reset", "booth_a", "booth_b"]:
 		hud.notify_local("Co-op nights start at night three.", 3.0)
 		return
-	if id in ["hut", "alarm", "police", "baxter", "crate", "picklock"] and story.events == null:
+	if id in ["hut", "alarm", "police", "baxter", "crate", "picklock", "radio_kit", "masts", "link"] and story.events == null:
 		hud.notify_local("That's from night three on. Jump to night 3 first.", 3.5)
 		return
 	match id:
@@ -366,6 +370,10 @@ func _on_test(id: String) -> void:
 			story.send_upgrades()
 			hud.notify("TEST: you've got a boot wedge. Go out and click the back of a car to open its boot.", 5.0)
 		"hut": story.events.debug_unlock_hut()
+		"radio_kit":
+			story.events.give(who, "radio_kit")
+			story._tell(who, "TEST: a CB set and aerial. Go outside: one goes on the back wall of the booth (left end), one on the left side of the old hut.", 7.0)
+		"masts", "link": story.events.debug_link(id == "link", who)
 		"alarm":
 			if story.events.alarm_car == null:
 				story.events.start_alarm()
@@ -894,8 +902,37 @@ func _apply_args() -> void:
 			story.events.put_up_mast("booth", 1)
 			story.events.put_up_mast("hut", 1)
 			if rt in ["link", "linked"]:
+				for m in story.events._masts.values():
+					m.t = 100.0   # (already up)
 				story.events.start_link()
-				story.events.radio.progress = 0.38 if rt == "link" else 1.0
+				story.events.radio.progress = float(_args.get("progress", 0.38)) if rt == "link" else 0.9999
+				if _args.has("wizspeed"):   # (hurry the transfer along, for a clip)
+					var hurry := Timer.new()
+					hurry.wait_time = 0.1
+					hurry.autostart = true
+					add_child(hurry)
+					hurry.timeout.connect(func(): story.events.radio.progress += 0.1 * float(_args.wizspeed) / story.events.LINK_SECONDS if not story.events.radio.linked else 0.0)
+	if _args.has("linksend") and story.events:   # testing (co-op): --linksend=booth|hut sends a file from that PC (after --radiotest=linked)
+		get_tree().create_timer(float(_args.get("send_at", 6.0))).timeout.connect(func():
+			var from := str(_args.linksend)
+			var os = story.events.link.pc(from)
+			os.vfs.make_dir("C:\\DOWNLOADS")
+			os.vfs.write("C:\\DOWNLOADS\\ROTA.TXT", story.hack.file_text("rota"))
+			for f in story.events.link.files_on(os):
+				if f.name == "ROTA.TXT":
+					print("LINKSEND ", story.events.link.send_file(from, f, story.local_player_id)))
+	if _args.has("clean"):
+		hud.visible = false
+	if _args.has("linkguest"):   # testing (co-op guest): do the whole radio link as a guest, through the host
+		_link_guest_test()
+	if _args.has("linkhost"):   # testing (co-op host): what the host has after that
+		for t in [30.0, 60.0, 85.0]:
+			get_tree().create_timer(t).timeout.connect(func():
+				var ev = story.events
+				print("HOST t=", t, " radio=", ev.radio, " masts=", ev._masts.keys(), " fitting=", ev.fitting.keys(), " hut_owner=", ev.hut_pc_owner,
+					" share=", ev.link.state.share, " booth RECEIVED=", world.props.desktop.vfs.list("C:\\RECEIVED").map(func(n): return n.name), " log=", ev.link.state.log))
+	if _args.has("masttest") and story.events:   # testing (co-op): --masttest=booth|hut puts that mast up; with --watch it's another guard doing it
+		_mast_test(str(_args.masttest), _args.has("watch"))
 	if _args.has("inspecttest"):   # testing: the supervisor drops in with the crate out
 		SaveGame.set_stash(["guitar", "newsletter"])
 		world.booth.show_crate(SaveGame.stash())
@@ -935,6 +972,85 @@ func _apply_args() -> void:
 		world.camera.zoom_to(world.props.crt_interact)
 	if _args.has("desktop"):
 		_open_desktop_for_test()
+
+
+## --linkguest: a guest fits both masts, sets the link up, sends a file and tries the booth's switch.
+func _link_guest_test() -> void:
+	await get_tree().create_timer(14.0).timeout
+	var ev = story.events
+	var cam = world.camera
+	_on_test("hut")
+	story.roam._set_outside(true)
+	cam.state = cam.State.WALK
+	for which in ["booth", "hut"]:
+		story.carrying.append("radio_kit")
+		ev._on_mast(which)
+		await get_tree().create_timer(2.0).timeout
+		print("GUEST fitting ", which, ": mast=", ev._masts.has(which), " busy=", cam.state == cam.State.MOVING, " carrying=", story.carrying)
+		await get_tree().create_timer(13.0).timeout
+		print("GUEST fitted ", which, ": on=", ev._masts[which].on, " back on feet=", cam.state == cam.State.WALK)
+	var os = ev.hut_pc.desktop
+	os.power_on(true)
+	os.set_away(false)
+	await get_tree().create_timer(2.0).timeout
+	print("GUEST wizard=", is_instance_valid(ev._link_win), " owner=", ev.hut_pc_owner)
+	ev.start_link()
+	await get_tree().create_timer(3.0).timeout
+	print("GUEST progress=", ev.radio.progress)
+	Net.request("test", ["link"])   # (skips to the end of the transfer)
+	while not ev.radio.linked:
+		await get_tree().process_frame
+	await get_tree().create_timer(1.5).timeout
+	print("GUEST linked: offline=", os.offline, " hutnet=", os.windows.map(func(w): return w.app.name if w.app else ""), " signal=", ev.link.state.signal)
+	os.visited.emit("www.ashfordgeneral.org")
+	os.vfs.make_dir("C:\\DOWNLOADS")
+	os.vfs.write("C:\\DOWNLOADS\\GUEST.TXT", "from the guest")
+	for f in ev.link.files_on(os):
+		if f.name == "GUEST.TXT":
+			ev.link.send_file("hut", f, story.local_player_id)
+	await get_tree().create_timer(1.5).timeout
+	print("GUEST sending=", ev.link.state.send)
+	await get_tree().create_timer(9.0).timeout
+	print("GUEST sent; booth has ", world.props.desktop.vfs.list("C:\\RECEIVED").map(func(n): return n.name), " log=", ev.link.state.log)
+	ev.link.set_share(false, story.local_player_id, "booth")
+	await get_tree().create_timer(1.0).timeout
+	print("GUEST line cut: share=", ev.link.state.share, " offline=", os.offline)
+
+
+## --masttest: this guard fits a radio mast, or stands back and watches another one do it (--clean: no text over it).
+func _mast_test(which: String, watch: bool) -> void:
+	hud.visible = not _args.has("clean")
+	await get_tree().create_timer(float(_args.get("mast_at", 0.5))).timeout
+	var ev = story.events
+	var cam = world.camera
+	var spot: Array = ev._mast_spot(which)
+	var base: Node3D = world.booth if which == "booth" else ev.hut
+	var frame := base.global_transform * Transform3D(Basis(Vector3.UP, deg_to_rad(spot[1])), spot[0])
+	story.roam._set_outside(true)
+	story.roam.in_chair = false
+	cam.state = cam.State.WALK
+	cam.fov = 70.0
+	hud.set_look_left(false)
+	story.roam._refresh()
+	if not watch:
+		cam.global_transform = Transform3D(Basis.looking_at(frame.basis * Vector3(-0.2, -0.05, -1), Vector3.UP), frame * Vector3(0.5, 1.5, 2.6))
+		cam.let_go()
+		await get_tree().create_timer(0.6).timeout
+		story.carrying.append("radio_kit")
+		ev._on_mast(which)
+		return
+	var eye: Vector3 = frame * Vector3(-2.0, 1.5, 2.9)
+	cam.global_transform = Transform3D(Basis.looking_at(frame * Vector3(0.2, 1.75, 0.2) - eye, Vector3.UP), eye)
+	cam.let_go()
+	Net.players[2] = {"guard": 1}
+	coop._add_guard(2)
+	ev.put_up_mast(which, 2)
+	while true:
+		var m = ev._masts[which]
+		var e: Vector3 = m.view_point(m.t)
+		var look: Vector3 = m.look_point(m.t) - e
+		coop._on_pose(2, Transform3D(Basis.looking_at(look, Vector3.UP), e), 2)
+		await get_tree().process_frame
 
 
 ## --desktop: boot the desktop straight away and open the listed programs (for screenshots).

@@ -110,6 +110,7 @@ static func run_command(os: Node, t: String) -> void:
 		"explorer": "explorer", "command": "dos", "cmd": "dos", "iexplore": "browser", "nnexplor": "browser",
 		"camlink": "camlink", "gatectl": "gatectl", "mail": "mail", "help": "help", "find": "find",
 		"gatelog": "gatelog", "solitaire": "solitaire", "sol": "solitaire", "snake": "snake", "nightlnk": "remote",
+		"hutnet": "hutnet",
 	}
 	var key := low.get_basename() if low.contains(".") and not low.begins_with("http") else low
 	if low.begins_with("http://") or low.begins_with("https://") or low.begins_with("www."):
@@ -392,11 +393,15 @@ static func dialup(os: Node, cb: Callable) -> void:
 	if os.net_connected:
 		cb.call(true)
 		return
+	if os.offline and os.over_radio:
+		msgbox(os, "Connect To", "No dial tone.\n\nBOOTH2-PC isn't sharing its phone line.", "error")
+		cb.call(false)
+		return
 	if os.offline:
 		msgbox(os, "Connect To", "No dial tone.\n\nThere's no phone line on this computer.", "error")
 		cb.call(false)
 		return
-	if os.link_slow > 1.0:   # the old hut's PC: over the radio link, no dialling
+	if os.over_radio:   # the old hut's PC: over the radio link, no dialling
 		os.net_connected = true
 		os.set_modem_icon(true)
 		cb.call(true)

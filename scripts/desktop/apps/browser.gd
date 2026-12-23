@@ -379,6 +379,7 @@ func _about(url: String) -> String:
 
 
 func _fetch(url: String, host: String, g: int) -> void:
+	os.visited.emit(host)
 	if Pages.has_host(host):
 		_show_web(false)
 		_fake_fetch(url, g)

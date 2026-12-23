@@ -257,6 +257,23 @@ func walk_to(p: Vector3, yaw: float, seconds: float) -> void:
 	_sway_off = Vector2.ZERO
 
 
+## A job that takes both hands (fitting a radio mast): whoever called this moves the view until let_go().
+func hold() -> void:
+	state = State.MOVING
+	hovered = null
+	hover_changed.emit("")
+
+
+## Back on your feet, standing and looking just as the job left you.
+func let_go() -> void:
+	var e := global_transform.basis.get_euler()
+	_wyaw = e.y
+	_wpitch = clampf(e.x, deg_to_rad(-70), deg_to_rad(70))
+	_walk_amt = 0.0
+	_sway_off = Vector2.ZERO
+	state = State.WALK
+
+
 ## Mouse movement while standing (relative pixels).
 func look(rel: Vector2) -> void:
 	if state != State.WALK or blocked:

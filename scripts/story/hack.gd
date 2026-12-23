@@ -94,6 +94,8 @@ func _allowed(player_id: int, hut := false) -> String:
 	if hut:
 		if story.events == null or not story.events.radio_linked():
 			return "No connection. This PC isn't on any network."
+		if not story.events.link.online():
+			return "No dial tone: BOOTH2-PC isn't sharing its phone line."
 		var ho: int = story.events.hut_pc_owner
 		if ho != 0 and player_id != ho:
 			return "The old PC is being used by P%d." % ho
@@ -103,6 +105,20 @@ func _allowed(player_id: int, hut := false) -> String:
 	return ""
 
 
+## HutNet's log (the booth can read it): what the old PC's been up to.
+func _hut_note(hut: bool, text: String) -> void:
+	if hut and story.events and story.events.link:
+		story.events.link.add_log(text)
+
+
+## How fast a transfer runs: over the radio it's slower, and slower still in the rain.
+func speed() -> float:
+	if not state.get("via_hut", false):
+		return 1.0
+	var link = story.events.link if story.events else null
+	return HUT_SPEED * (link.download_rate() if link else 1.0)
+
+
 func connect_to(ip: String, player_id: int, hut := false) -> Dictionary:
 	if remote:
 		return _ask_host(["connect", ip, hut], "Dialling %s..." % ip.strip_edges())
@@ -110,6 +126,7 @@ func connect_to(ip: String, player_id: int, hut := false) -> Dictionary:
 	if why != "":
 		return {"ok": false, "msg": why}
 	state.via_hut = hut
+	_hut_note(hut, "CALL %s" % ip.strip_edges())
 	story.add_risk(1 if hut else 2)
 	if ip.strip_edges() != GATEWAY_IP:
 		_log("DIAL %s - NO ANSWER" % ip.strip_edges())
@@ -162,6 +179,7 @@ func start_download(file_id: String, player_id: int, hut := false) -> Dictionary
 	state.via_hut = hut
 	story.add_risk(int(ceil(int(FILES[file_id].risk) * (0.5 if hut else 1.0))))
 	_log("DOWNLOAD %s" % FILES[file_id].name)
+	_hut_note(hut, "DOWNLOADING %s" % FILES[file_id].name)
 	return {"ok": true, "msg": "Transfer started."}
 
 
@@ -192,8 +210,7 @@ func _process(delta: float) -> void:
 		state.lock_left = maxf(0.0, state.lock_left - delta)
 	if state.downloading != "":
 		var f: Dictionary = FILES[state.downloading]
-		var k := HUT_SPEED if state.get("via_hut", false) else 1.0
-		state.progress = minf(1.0, state.progress + delta * k / float(f.seconds))
+		state.progress = minf(1.0, state.progress + delta * speed() / float(f.seconds))
 		if state.progress >= 1.0:
 			var id: String = state.downloading
 			state.downloaded.append(id)

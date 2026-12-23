@@ -19,6 +19,7 @@ const TASKBAR_H := 28
 
 signal state_changed(running: bool)
 signal sound(name: String, db: float)
+signal visited(host: String)     ## a web site was opened (HutNet logs the old PC's)
 signal away_changed(away: bool)  ## the player sat back from (true) or leaned in to (false) the screen
 
 const APPS := {
@@ -35,6 +36,7 @@ const APPS := {
 	"camlink": {"title": "CamLink CCTV v1.3", "icon": "cam", "size": Vector2(420, 330), "min_size": Vector2(300, 240)},
 	"gatectl": {"title": "Gate Control", "icon": "gate", "size": Vector2(300, 190), "max": false, "resize": false},
 	"remote": {"title": "NightLink Remote Connect", "icon": "dos", "size": Vector2(440, 400), "max": false, "resize": false},
+	"hutnet": {"title": "HutNet - Radio Link", "icon": "network", "size": Vector2(436, 360), "max": false, "resize": false},
 	"gatelog": {"title": "GateLog - Vehicle Entry", "icon": "doc", "size": Vector2(470, 370), "min_size": Vector2(380, 300)},
 	"help": {"title": "NightWin Help", "icon": "help", "size": Vector2(420, 300)},
 	"find": {"title": "Find: All Files", "icon": "find", "size": Vector2(380, 280)},
@@ -47,7 +49,8 @@ var web: Node                ## Chromium web engine (web_engine.gd), shared by b
 var vfs := VFS.new()
 var net_connected := false
 var offline := false          ## no phone line and no link (the old hut's PC, until the radio link's up)
-var link_slow := 1.0          ## pages take this many times longer (the radio link)
+var over_radio := false       ## the old hut's PC, on the radio link to the booth: no dialling up
+var link_slow := 1.0          ## pages take this many times longer (the radio link, or sharing the line)
 var windows: Array = []
 var active_window: Control
 var busy := false
@@ -361,6 +364,7 @@ func _build_icons() -> void:
 	for d in defs:
 		_add_icon(d[0], d[1], d[2])
 	refresh_hack_icon()
+	refresh_link_icon()
 
 
 func _add_icon(label: String, icon_id: String, action: Callable) -> Control:
@@ -396,6 +400,21 @@ func refresh_hack_icon() -> void:
 		if ic.caption == "NightLink":
 			return
 	_add_icon("NightLink", "dos", func(): open_app("remote"))
+
+
+## HutNet is on both PCs once the radio link between the huts has been set up (co-op).
+func hutnet_installed() -> bool:
+	var st = world.story if world != null and "story" in world else null
+	return st != null and st.get("events") != null and st.events.radio_linked()
+
+
+func refresh_link_icon() -> void:
+	if not hutnet_installed():
+		return
+	for ic in _icons:
+		if ic.caption == "HutNet":
+			return
+	_add_icon("HutNet", "network", func(): open_app("hutnet"))
 
 
 func _icon_picked(ic: Control) -> void:
@@ -616,7 +635,13 @@ func open_app(id: String, args := {}) -> Control:
 	if not APPS.has(id):
 		return null
 	if offline and id in ["browser", "mail", "remote"]:
-		Dialogs.msgbox(self, "Network", "There's no network on this computer.\n\nNo modem line, no cable. Just games.", "error")
+		if over_radio:
+			Dialogs.msgbox(self, "Network", "BOOTH2-PC isn't sharing its phone line.\n\nIt can be switched back on in HutNet, on the booth's computer.", "error")
+		else:
+			Dialogs.msgbox(self, "Network", "There's no network on this computer.\n\nNo modem line, no cable. Just games.", "error")
+		return null
+	if id == "hutnet" and not hutnet_installed():
+		Dialogs.msgbox(self, "HutNet", "HutNet is not installed.", "error")
 		return null
 	if id == "remote" and not hack_installed():
 		Dialogs.msgbox(self, "NightLink", "NightLink is not installed.", "error")
@@ -831,7 +856,8 @@ func _start_items() -> Array:
 			{"text": "CamLink CCTV", "icon": _ico("cam"), "act": app.call("camlink")},
 			{"text": "Gate Control", "icon": _ico("gate"), "act": app.call("gatectl")},
 			{"text": "GateLog", "icon": _ico("doc"), "act": app.call("gatelog")},
-		] + ([{"text": "NightLink Remote", "icon": _ico("dos"), "act": app.call("remote")}] if hack_installed() else [])},
+		] + ([{"text": "NightLink Remote", "icon": _ico("dos"), "act": app.call("remote")}] if hack_installed() else [])
+			+ ([{"text": "HutNet", "icon": _ico("network"), "act": app.call("hutnet")}] if hutnet_installed() else [])},
 		{"sep": true},
 		{"text": "MS-DOS Prompt", "icon": _ico("dos"), "act": app.call("dos")},
 		{"text": "NightNet Explorer", "icon": _ico("globe"), "act": app.call("browser")},

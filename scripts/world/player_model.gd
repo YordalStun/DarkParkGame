@@ -203,3 +203,19 @@ static func _build_reading(g: Node3D) -> Node3D:
 	flip.visible = false
 	return r
 
+
+
+## Working on something in front of them: each arm points at what that hand's on (a global point, or null).
+static func set_working(g: Node3D, left, right) -> void:
+	for side in [["ArmL", left], ["ArmR", right]]:
+		var a := g.get_node_or_null(side[0]) as Node3D
+		if a == null:
+			continue
+		var want := 0.0
+		if side[1] != null:
+			var d: Vector3 = g.to_local(side[1]) - a.position
+			want = -atan2(maxf(d.z, 0.05), -d.y)
+		a.rotation.x = want + (0.18 if side[1] != null else 0.0)
+		var el := a.get_node_or_null("Elbow") as Node3D
+		if el:
+			el.rotation.x = -0.4 if side[1] != null else -0.12

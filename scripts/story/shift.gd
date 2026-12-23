@@ -123,7 +123,7 @@ var spent_tonight := 0        ## coins spent during the night (the Nite Stop)
 var _in_call := false
 var _talk_car = null          ## the car whose driver the conversation is with (null: anyone else)
 signal pc_added(station: Node)
-signal test_requested(id: String)   ## co-op: a guest pressed a testing-menu button (main.gd runs it)   ## another computer appeared (the second hut's); main.gd drives it like the booth's
+signal test_requested(id: String, who: int)   ## co-op: a guest pressed a testing-menu button (main.gd runs it)   ## another computer appeared (the second hut's); main.gd drives it like the booth's
 const ScreenShare := preload("res://scripts/net/screen_share.gd")
 const Journal := preload("res://scripts/story/journal.gd")
 const JournalUI := preload("res://scripts/ui/journal_ui.gd")
@@ -758,9 +758,10 @@ func _setup_hack() -> void:
 			_pc_use(false))
 	hack.installed_changed.connect(desk.refresh_hack_icon)
 	hack.download_finished.connect(func(id: String):
-		_save_download(id)
-		hud.notify("Download finished: " + Hack.FILES[id].name, 4.0)
-		Net.send("download", [id])
+		var hut: bool = hack.state.via_hut
+		_save_download(id, hut)
+		hud.notify("Download finished: %s%s" % [Hack.FILES[id].name, " (it's on the old PC)" if hut else ""], 4.0)
+		Net.send("download", [id, hut])
 		flags["got_" + id] = true)
 	if not guest:
 		hack.changed.connect(func(): _hack_dirty = true)
@@ -770,8 +771,9 @@ var _hack_dirty := false
 var _hack_sent := 0.0
 
 
-func _save_download(id: String) -> void:
-	var desk = world.props.desktop
+## It's saved on the PC that fetched it: the booth's, or the old one in the hut (co-op).
+func _save_download(id: String, hut := false) -> void:
+	var desk = events.hut_pc.desktop if hut and events and events.hut_pc else world.props.desktop
 	desk.vfs.make_dir("C:\\DOWNLOADS")
 	desk.vfs.write("C:\\DOWNLOADS\\" + Hack.FILES[id].name, hack.file_text(id))
 
@@ -2378,7 +2380,7 @@ func remote_action(from: int, what: String, args: Array) -> void:
 		"boot_caught":
 			lose_night("CAUGHT AT A CAR BOOT", "The officer walked round the car while %s had their head in a boot. The night starts again." % Net.label(from))
 		"test":
-			test_requested.emit(str(args[0]))
+			test_requested.emit(str(args[0]), from)
 		"crate_set":   # a guest used the crate: it's the team's, so everyone gets the new contents
 			_crate_in(args[0], bool(args[1]))
 			crate_sync()
@@ -2441,7 +2443,8 @@ func remote_action(from: int, what: String, args: Array) -> void:
 				"install":
 					r = hack.install(from)
 				"hang_up":
-					if hack.pc_owner == 0 or hack.pc_owner == from:
+					var o: int = events.hut_pc_owner if hack.state.via_hut and events else hack.pc_owner
+					if o == 0 or o == from:
 						hack.hang_up(str(args[1]))
 			if r.has("msg"):
 				Net.send_to(from, "hack_msg", [r.msg])
@@ -2693,7 +2696,7 @@ func guest_event(what: String, a: Array) -> void:
 				hack.message.emit(str(a[0]))
 		"download":
 			if hack:
-				_save_download(str(a[0]))
+				_save_download(str(a[0]), a.size() > 1 and bool(a[1]))
 		"report":
 			_guest_report(a[0], str(a[1]), str(a[2]), str(a[3]))
 		"next_night":

@@ -77,11 +77,11 @@ const JOBS := {
 			"Walk to the hut's door at the back right of the lot and click it."],
 		["masts", "The old PC works, but it's on no network at all: just games. Two huts, no cable between them... a radio link? A CB set and an aerial on each hut.",
 			"CB sets aren't cheap new. Has anybody round here got one going spare? Look at the cars' roofs, too.",
-			"The Nite Stop has a second-hand CB set (5 coins, from night four). From night six one parked car a night has a CB aerial on its roof, and a set in its boot. Carry one to the back of the booth and one to the left side of the old hut, and click the wall."],
+			"The Nite Stop has a second-hand CB set (5 coins, from night four), and Baxter sells one for 3 if you don't mind where it came from. From night six one parked car a night has a CB aerial on its roof, and a set in its boot. Carry one to the back of the booth and one to the left side of the old hut, and click the wall."],
 		["radio_link", "Both masts are up. The old PC should find the radio.",
 			"Turn the old PC on and see what it says.",
-			"Turn on the old PC in the hut and click \"Set up link\". It takes a couple of minutes, and it carries on if you walk away."],
-		["", "The radio link is up. The old PC can get online and use NightLink: slower than the booth's, but it can sit there downloading on its own, and the trace goes back to a hut nobody uses (half the risk).", "", ""]]},
+			"Turn on the old PC in the hut and click \"Set up link\". It takes a couple of minutes, and it carries on if you walk away. Rain slows it down."],
+		["", "The radio link is up. The old PC can get online and use NightLink: slower than the booth's, but it can sit there downloading on its own, and the trace goes back to a hut nobody uses (half the risk). HutNet's on both PCs: it sends files across, logs what the old PC does, and the booth can cut the line. Bad weather slows it all down.", "", ""]]},
 	"rowc": {"title": "The car in Row C", "steps": [
 		["", "Someone sits in a grey car in Row C every night since the flood, and nobody ever gets out. Keep an eye on it.", "", ""]]},
 }

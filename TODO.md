@@ -228,18 +228,18 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] Build a second hut for co-op only. It is super basic and has to be broken into. The only thing inside is a second PC. (v0.8.3-v0.8.5: back right of the lot, padlocked, lamp inside, a working separate PC.)
 - [x] Second PC starts with no internet and no connection to the main hut (v0.8.11: games only until the radio link). (For now it's a full working PC with internet, for testing; cut it off until the radio link is built.) Once connected, it can download files, surf the web and log things. Nothing else in the new hut.
 - [x] Hut access: walk to the second hut across the lot. Break in with a pick lock (Nite Stop, 2 coins, 30% chance to snap), the night after buying it.
-- [x] Link between the huts: radio link (v0.8.11). (Still to do: weaker in heavy rain.) It is weaker in heavy rain, so the link can get worse in storms.
+- [x] Link between the huts: radio link (v0.8.11). Rain weakens it, a storm leaves about a third, and close lightning knocks it out for a few seconds. It is weaker in heavy rain, so the link can get worse in storms.
 - [x] Link parts (v0.8.11: a CB set in one parked car's boot each night from night 6, or 5 coins second-hand at the Nite Stop from night 4). Original plan: two radios and an aerial each (one set for each hut). Too expensive for Dave to buy new, so there are two ways to get them without stealing:
   - Buy them from the weird guy who buys stolen goods (he also has a shop). Ties in with the stolen-goods buyer.
   - Buy second-hand from an online shop on the PC (a fallback for players who don't want the shop option). Cheaper than new, but it still costs coins and takes a day to deliver, like the boot wedge.
   - Stealing them from a car is still possible as a riskier option.
-- [x] Installing the link (v0.8.11, booth back wall and the hut): look up at the right point on each hut and click it. The prompt says "Install radio mast". The screen fades to black and comes back with the radio mast installed on the side of the hut. Do this for both huts.
-- [x] After both radios are installed, the PC gets new software. The player uses it to connect the two PCs.
+- [x] Installing the link (v0.8.11, booth back wall and the hut): look up at the right point on each hut and click it. The prompt says "Install radio mast". Now you fit it yourself instead of a fade to black: brackets and bolts, the pole, the top section, the CB set, the cable, the aerial, switch on (13 seconds, `scripts/world/radio_mast.gd`). You see your own hands do it, and the other guards see you doing it. Do this for both huts.
+- [x] After both radios are installed, the PC gets new software. The player uses it to connect the two PCs. (New Hardware Found shows each step of the set-up with an animated picture, then HutNet opens. HutNet is on both PCs from then on.)
 - [x] Setup takes a few minutes in game (about 2.5 minutes, and you can walk away).
-- [ ] Visibility: the main hut's PC logs each connection and file transfer, so the main player can see what the second hut is doing.
-- [ ] Second PC uses: download, browse, log, and transfer files from PC to PC between the two huts. The transfer is much faster than the internet but still slow.
-- [ ] Once connected, share the main hut's internet with the second hut. The link can be turned on and off from the main hut.
-- [ ] Shared internet is much slower, so the two huts can do two things at once, but each gets a slower connection.
+- [x] Visibility: the main hut's PC logs each connection and file transfer, so the main player can see what the second hut is doing. (HutNet's log: on, off, web sites, calls, downloads, files.)
+- [x] Second PC uses: download, browse, log, and transfer files from PC to PC between the two huts. The transfer is much faster than the internet but still slow.
+- [x] Once connected, share the main hut's internet with the second hut. The link can be turned on and off from the main hut. (HutNet: "Let OLD-PC use the phone line".)
+- [x] Shared internet is much slower, so the two huts can do two things at once, but each gets a slower connection.
 - [ ] Downloads are much slower than now. A download runs for the whole shift, or until the PC is left on to the next shift.
 
 ## Night 3 people and dialog
@@ -279,7 +279,7 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] The man by the payphone turns up in person some time in the night; talk to him and pick what to sell from the crate.
 - [x] Area supervisor spot checks: a van warning, then if the crate is out (or you're carrying stolen goods) he takes it all, reports you twice and adds risk.
 - [ ] Buyer (Baxter): haggling over the price (for now he pays a fixed price for each item).
-- [ ] Buyer: sell radio parts for the second hut's link (see "Co-op: second hut").
+- [x] Buyer: sell radio parts for the second hut's link (see "Co-op: second hut"). (Co-op, night four on, while the huts need one: 3 coins and +6% risk, once a night.)
 - [x] Buyer: his own name and lines (Tom Baxter, Medical Records, unwell), and he comes back on later nights once you've made a deal.
 - [ ] Buyer: different moods on different nights (nervous, greedy, desperate), changing his prices.
 - [x] Co-op: the guards share one crate (the host's).

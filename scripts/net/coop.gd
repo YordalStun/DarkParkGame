@@ -162,6 +162,11 @@ func guards_near(p: Vector3, r: float) -> int:
 func _update_guards(delta: float) -> void:
 	var k := 1.0 - exp(-delta * 12.0)
 	for id in _guards:
+		var job = story.events.fitting.get(id) if story.events else null
+		if is_instance_valid(job):
+			_guards[id]["work"] = job
+		else:
+			_guards[id].erase("work")
 		_place_guard(_guards[id], k)
 
 
@@ -219,6 +224,9 @@ func _place_guard(g: Dictionary, k: float) -> void:
 		if moving:
 			g.t += dt * clampf(speed / 1.6, 0.7, 1.6)
 		Gait.walk(n, g.t * 8.0, float(g.amp))
+		if g.has("work"):   # fitting a radio mast: their hands are on it
+			var h: Array = g.work.hands(g.work.t)
+			PlayerModel.set_working(n, h[0], h[1])
 	# Never draw a guard inside your own head.
 	var me: Vector3 = camera.global_position
 	var dist := Vector2(n.global_position.x - me.x, n.global_position.z - me.z).length()

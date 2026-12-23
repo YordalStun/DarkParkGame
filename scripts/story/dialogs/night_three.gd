@@ -326,6 +326,22 @@ static func baxter_payphone(has_stuff: bool) -> Dictionary:
 			"next": "", "effects": [{"flag": "baxter_deal"}]}}}
 
 
+## Baxter's got a CB set going (co-op, night four on, while the huts still need one): cheaper than the
+## Nite Stop's, but he wants to know what it's for. Sets "cb_deal".
+static func baxter_cb(cost: int) -> Dictionary:
+	return {"id": "baxter_cb", "start": "a", "nodes": {
+		"a": {"speaker": "Baxter", "text": "Before we start. You're not after a CB radio, are you? Came out of an artic. Aerial and all.", "options": [
+			{"text": "No. Not me.", "next": "b", "safe": true},
+			{"text": "How much?", "next": "c"}]},
+		"b": {"speaker": "Baxter", "text": "Please yourself.", "next": ""},
+		"c": {"speaker": "Baxter", "text": "%d coins. The shop'll have you for five. What d'you want it for, anyway?" % cost, "options": [
+			{"text": "On second thoughts, no.", "next": "b", "safe": true},
+			{"text": "Football scores. Here, %d." % cost, "next": "d", "effects": [{"flag": "cb_deal"}]},
+			{"text": "Better if you don't know. Here, %d." % cost, "next": "e", "effects": [{"flag": "cb_deal"}]}]},
+		"d": {"speaker": "Baxter", "text": "Football. At two in the morning. Right you are.", "next": ""},
+		"e": {"speaker": "Baxter", "text": "Then I never sold you it. And if it's hot, that's channel nineteen's problem.", "next": ""}}}
+
+
 ## The police doing a walk-round (night three on). Early on they find nothing.
 static func police() -> Dictionary:
 	return {"id": "police", "start": "a", "nodes": {
