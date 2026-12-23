@@ -245,9 +245,10 @@ func _refresh() -> void:
 		door.prompt = "Go back inside  [E]" if outside else "Go outside  [E]"
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if outside and standing() and not _busy:
 		_push_out_of_cars()
+	_road_end(delta)
 
 
 # ------------------------------------------------------------------ outside
@@ -275,6 +276,29 @@ func _cars() -> Array:
 	if story.current != null and is_instance_valid(story.current) and not out.has(story.current):
 		out.append(story.current)
 	return out
+
+
+## Up against the access road: why you're not going any further.
+const ROAD_LINES := ["No pavement past here, and they come off that road with their eyes shut.",
+	"If I walk off the site I don't get paid for the night.", "Home's that way. {hours} yet.",
+	"There's nothing down there but the ring road and the rain."]
+var _road_t := 0.0
+var _road_said := 0
+
+
+func _road_end(delta: float) -> void:
+	var out: bool = outside and standing() and not camera.blocked
+	if not out or camera.position.z < LOT.end.y - BODY_R - 0.12 or -camera.global_basis.z.z < 0.5:
+		_road_t = minf(_road_t + delta, 0.0)
+		return
+	_road_t += delta
+	if _road_t < 0.5:
+		return
+	_road_t = -25.0        # (and not again for a while)
+	var left := int(ceil(fposmod(7.0 - NightClock.hours_f(), 24.0)))      # (the shift ends at 07:00)
+	var line: String = ROAD_LINES[_road_said % ROAD_LINES.size()].replace("{hours}", "An hour" if left <= 1 else "%d hours" % left)
+	_road_said += 1
+	hud.notify_local(line, 4.5)
 
 
 func _in_car(c: Node3D, p: Vector2, grow: float) -> bool:

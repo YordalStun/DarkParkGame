@@ -79,6 +79,23 @@ func _initialize() -> void:
 	cam.shouted_at.connect(func(who, line): said.append([who, line]))
 	var people: Array = story.arrivals.filter(func(p): return not p.get("ghost", false) and p.has("reg"))
 
+	print("---- the end of the road")
+	var roam = story.roam
+	stand(-3.4, 5.0)
+	cam.rotation = Vector3(0, PI, 0)
+	check("you can't walk off down the access road", roam._lot_free(Vector2(-3.4, 5.1)) and not roam._lot_free(Vector2(-3.4, 5.4)))
+	stand(-3.4, 5.15)
+	await pause(1.0)
+	check("Dave says why not", roam.ROAD_LINES[0] in story.hud._note.text, story.hud._note.text)
+	story.hud._note.text = ""
+	await pause(6.0)
+	check("...once, not over and over", roam._road_said == 1)
+	roam._road_t = 0.0
+	roam._road_said = 2
+	await pause(1.0)
+	check("...and he knows how long he's got left", "hours yet" in story.hud._note.text and int(story.hud._note.text) in [0, 6, 7, 8], story.hud._note.text)
+	cam.rotation = Vector3.ZERO
+
 	print("---- coming in")
 	stand(-3.4, 14.0)
 	var c = send(people[0])
@@ -101,10 +118,13 @@ func _initialize() -> void:
 	check("you step aside, and off it goes", c.position.z < z0 - 0.3)
 	stand(-5.2, 6.0)
 	var slow := [99.0]
+	var bump := [0.0]
 	check("somebody beside the lane doesn't slow it down", await until(func():
 		if c.position.z < 9.5 and c.position.z > 5.0:
 			slow[0] = minf(slow[0], c._speed)
+			bump[0] = maxf(bump[0], absf(c._pitch))
 		return c.state == "waiting", 20.0) and slow[0] > 3.0 and not c.sense.held, [c.state, slow])
+	check("it rocks going over the hump", bump[0] > 0.004 and bump[0] < 0.08, bump)
 	c.queue_free()
 	await process_frame
 

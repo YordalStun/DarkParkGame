@@ -10,6 +10,7 @@ const BarrierGate := preload("res://scripts/world/barrier_gate.gd")
 const Store := preload("res://scripts/world/store.gd")
 const Hospital := preload("res://scripts/world/hospital.gd")
 const City := preload("res://scripts/world/city.gd")
+const RoadEnd := preload("res://scripts/world/road_end.gd")
 const Puddles := preload("res://scripts/world/puddles.gd")
 var city: Node3D       ## the town round the car park (city.gd)
 var puddles: Node      ## the big puddles you can walk through (puddles.gd)
@@ -38,6 +39,7 @@ func _ready() -> void:
 	_build_store()
 	_build_hospital()
 	_build_fence()
+	add_child(RoadEnd.new())   # behind the booth: where the access road starts
 	_build_trees()
 	_build_distance()
 

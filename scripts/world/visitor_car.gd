@@ -18,6 +18,7 @@ const PersonModel := preload("res://scripts/world/person_model.gd")
 var LANE_X := -3.4
 var STOP_Z := 0.33
 const SPAWN_Z := 42.0
+const HUMP_Z := 5.85       ## the speed hump (road_end.gd)
 const MAX_SPEED := 6.0
 const CarSound := preload("res://scripts/world/car_sound.gd")
 const RoadSense := preload("res://scripts/world/road_sense.gd")
@@ -171,7 +172,12 @@ func _drive(delta: float) -> void:
 	_dist = move_toward(_dist, _target, _speed * delta)
 	_model.roll_wheels(_dist - d0)
 	_vel_now = (_dist - d0) / maxf(delta, 0.001)
+	var z0 := global_position.z
 	_place()
+	for axle in [1.35, -1.35]:       # over the speed hump: up at the front, then up at the back
+		var a: float = z0 - axle - HUMP_Z
+		if state in ["approach", "leaving"] and a * (global_position.z - axle - HUMP_Z) < 0.0:
+			_pitch_v -= signf(axle) * minf(_speed, 4.0) * 0.12
 	_snd.speed = _speed
 	if absf(_target - _dist) < 0.01:
 		_reached()

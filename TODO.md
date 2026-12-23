@@ -272,8 +272,7 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [ ] Walkable area: take screenshots of the lot from player eye height and check it looks right from every angle (a few checked: towards the lamp, back at the booth)
 - [x] Walkable area: make sure the player cannot leave the lot (the fence, the tree line, the shop and the end of the access road stop you; cars, the booth, lamp island, payphone and bin are in the way)
 - [x] Cars stop for you if you're in the way (coming in, backing out, going home), wait, then toot, then shout. The 3am car stops too, but it never sounds its horn (scripts/world/road_sense.gd).
-- [ ] Walkable area: the end of the access road behind the booth is an invisible stop; put something there (a gate, bollards or a "NO ENTRY" sign)
-- [ ] Cars don't see you: a car driving in pushes you aside instead of stopping
+- [x] The end of the access road behind the booth: a timber rail, bollards, a speed hump, a sign each way, and a roadworks lamp nobody's collected (scripts/world/road_end.gd). Walk up to it and Dave says why he's not going any further.
 - [x] Boot wedge: bought on the end-of-shift screen (2 coins), there from the next night. (Ordering it on the PC is still an option for later.)
 - [x] Be able to open the boot of any car in the lot (night three on, outside, with the wedge). The lid swings up; each car has 0-5 items.
 - [x] Opening a boot for no reason: the car's owner gets angry and reports it to Dale (+1 report each boot).

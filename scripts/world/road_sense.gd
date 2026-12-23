@@ -15,6 +15,8 @@ const STAMP := 9.0         ## ...and when you've jumped out
 const PATIENCE := [1.4, 5.5, 12.0]     ## seconds stood still before the tap, the two taps, and leaning on it
 const AGAIN := 11.0        ## and every so often after that
 
+const HORN := ["car_horn_1", "car_horn_2", "car_horn_3"]     ## a tap, two taps, leaning on it
+
 const SAY := {
 	"Sandra Pike": ["Dave, love! I'm on in five minutes!", "Dave! Handbrake's not what it was!"],
 	"Michael Adeyemi": ["You directing the traffic now?", "I can do this all night, boss. I can't, actually. Move."],
@@ -109,7 +111,7 @@ func _cross(who: Node3D) -> void:
 
 func _horn(n: int) -> void:
 	if car.world:
-		car.world.ambience.play_at("car_horn_%d" % n, car.global_position + car.global_basis * Vector3(0, 0.7, 1.8), -6.0 + Settings.mix_db("cars"), "Outside", 6.0)
+		car.world.ambience.play_at(HORN[n - 1], car.global_position + car.global_basis * Vector3(0, 0.7, 1.8), -6.0 + Settings.mix_db("cars"), "Outside", 6.0)
 
 
 ## Only the one who's stood there gets shouted at (the camera's this guard's; the others have their own).
