@@ -1387,6 +1387,9 @@ func _card_choice(car, p: Dictionary, res: Dictionary, choice: String, from: int
 			_car(car, "return_card")
 			_card_prompt(car, "Ask for the ID again")
 			await hud.say(_short(p), p.ok)
+			# (Raised before they'd pulled up? Then there's nothing to wait for.)
+			if _at_window(car) and world.lot.gate.is_open and not car.card_with_guard and not inspect.is_open:
+				_on_raise("ALREADY UP")
 		_:
 			# Kept hold of it to go and check something. The driver waits.
 			_card_prompt(car, "Look at the ID card again")
