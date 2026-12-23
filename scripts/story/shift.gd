@@ -131,6 +131,7 @@ const Journal := preload("res://scripts/story/journal.gd")
 const Gazette := preload("res://scripts/story/gazette.gd")
 const SpotCheck := preload("res://scripts/story/spot_check.gd")
 const JournalUI := preload("res://scripts/ui/journal_ui.gd")
+var walkie: Node             ## the guards' radios (co-op)
 var journal: Node            ## the journal's data (J): jobs, visitors, guards, mechanics
 var journal_ui: CanvasLayer  ## the book on screen
 var share: Node                  ## co-op: shows each PC's screen to everyone
@@ -301,6 +302,10 @@ func setup(p_world, p_hud, p_inspect) -> void:
 		add_child(events)
 		events.setup(self)
 		_setup_back_room()
+	walkie = preload("res://scripts/net/walkie.gd").new()
+	walkie.name = "Walkie"
+	add_child(walkie)
+	walkie.setup(self)
 	journal = Journal.new()
 	journal.name = "Journal"
 	add_child(journal)
@@ -478,6 +483,8 @@ func start() -> void:
 	hud.complete_objective("phone")
 	if night >= 3:   # night three on: required tasks that stay until they're done
 		events.add_tasks()
+		if Net.active():
+			get_tree().create_timer(24.0).timeout.connect(func(): hud.tip("walkie", "You've each got a walkie-talkie on your shoulder. Press {radio}, then a number, and everybody hears it. Handy if one of you keeps a lookout.", 9.0))
 		hud.add_objective("shift", "Stay at your post until 07:00")
 	elif night >= 2:
 		hud.add_objective("ids", "Check each ID against tonight's list")
@@ -2683,6 +2690,8 @@ func remote_action(from: int, what: String, args: Array) -> void:
 	if journal and journal.remote_action(from, what, args):
 		return
 	match what:
+		"walkie":
+			walkie.call_in(from, str(args[0]), int(args[1]))
 		"notes_open":
 			if _call_done:
 				_notes_opened_since_call = true
@@ -2913,6 +2922,8 @@ func guest_event(what: String, a: Array) -> void:
 	match what:
 		"note":
 			jot(str(a[0]))
+		"walkie":
+			walkie.hear(int(a[0]), str(a[1]), float(a[2]))
 		"n3_crate":
 			_crate_in(a[0], bool(a[1]))
 		"n3_hutbox":

@@ -19,6 +19,7 @@ const POSE_RATE := 15.0      ## head positions sent per second
 const SYNC_RATE := 1.0       ## clock / weather / car corrections per second (host)
 const READY_TIMEOUT := 60.0  ## host: how long to wait for everyone to finish loading
 const READING := 8           ## added to the pose state while that guard has the journal up
+const TALKING := 16          ## ...and while they're on the walkie-talkie
 
 ## Where each guard starts the night (x, z on the booth floor). P1 is in the desk chair.
 const SPOTS := [
@@ -86,7 +87,7 @@ func _process(delta: float) -> void:
 	_pose_t += delta
 	if _pose_t >= 1.0 / POSE_RATE:
 		_pose_t = 0.0
-		Net.send_pose(camera.global_transform, _my_state() | (READING if story.journal and story.journal.reading else 0))
+		Net.send_pose(camera.global_transform, _my_state() | (READING if story.journal and story.journal.reading else 0) | (TALKING if story.walkie.talking() else 0))
 	if Net.is_host():
 		_sync_t += delta
 		if _sync_t >= 1.0 / SYNC_RATE:
@@ -139,6 +140,7 @@ func _on_pose(from: int, xf: Transform3D, state: int) -> void:
 		_add_guard(from)
 	var was: int = _guards[from].state
 	_guards[from].reading = state & READING != 0
+	_guards[from].talking = state & TALKING != 0
 	state &= READING - 1
 	_guards[from].xf = xf
 	_guards[from].state = state
@@ -232,6 +234,9 @@ func _place_guard(g: Dictionary, k: float) -> void:
 		if g.has("work"):   # fitting a radio mast: their hands are on it
 			var h: Array = g.work.hands(g.work.t)
 			PlayerModel.set_working(n, h[0], h[1])
+	if not reading and not g.has("work"):
+		g["talk"] = move_toward(float(g.get("talk", 0.0)), 1.0 if g.get("talking", false) else 0.0, get_process_delta_time() * 4.0)
+		PlayerModel.set_talking(n, float(g.talk))
 	# Never draw a guard inside your own head.
 	var me: Vector3 = camera.global_position
 	var dist := Vector2(n.global_position.x - me.x, n.global_position.z - me.z).length()

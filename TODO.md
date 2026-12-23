@@ -45,14 +45,14 @@ Story (in progress, see docs/design/night-three-lore.md):
 
 ## Ideas to make it better (from v0.8.4; not committed)
 
-- [ ] A job for the second guard: they can watch the CCTV, keep a lookout and radio in when the police or the supervisor are coming, or work in the second hut, so they aren't waiting while the other is at the window.
+- [x] A job for the second guard: keep a lookout and radio in when the police are coming (there's an objective for it), or work in the second hut, so they aren't waiting while the other is at the window.
 - [ ] Proximity voice chat (co-op). About a day for a first version:
   - Push-to-talk (V): your voice comes from your guard in the world, fading with distance and muffled through the hut walls (the Interior/Outside buses).
   - Lo-fi 8 kHz audio (about 64 kbps a player): fits 1989 and the bandwidth. Godot has no voice compression built in; a community add-on could compress it properly later.
   - A small buffer so the voice doesn't stutter over the internet.
   - A mic picker and a voice volume slider on the pause screen. Recommend headphones (Godot has no echo cancellation).
   - Later: the walkie-talkie below on its own key for long distance.
-- [ ] Radios for co-op: a push-to-talk walkie-talkie between the booth and the lot (crackly, cuts out in heavy rain).
+- [x] Radios for co-op: a walkie-talkie each (R, then 1-4 for what to say; crackly, and words drop out in heavy rain). scripts/net/walkie.gd. Your own voice down it can come with the voice chat above.
 - [x] Tension cues: a heartbeat (and the edges of your view closing in) when somebody who mustn't see gets near, the officer stopping to shine a torch in at the side window, and a jolt if a car pulls in while you're at an open boot (scripts/story/nerves.gd).
 - [x] Owners come back (night four on): somebody walks back from A&E to their car for something they forgot. Shut the boot and step away before they can see, or you've some explaining to do (scripts/story/owners.gd; TESTS, SOMEBODY BACK TO THEIR CAR).
 - [x] Tonight's Ashford Gazette is on the desk (and on the web): it prints what got noticed last night, whose it was and what they think about it. Get away clean and it says nothing. (scripts/story/gazette.gd)

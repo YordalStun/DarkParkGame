@@ -45,6 +45,9 @@ func _process(_delta: float) -> void:
 		var pick := 1 if hud._choice_count > 1 else 0
 		print("GUEST %s: dialog choice %d" % [NightClock.time_text(), pick + 1])
 		hud.choice_picked.emit(pick)
+	if _once("walkie"):      # the first quiet moment: call in on the radio
+		story.walkie.toggle()
+		story.walkie.pick(2)
 	var car = story.current
 	if car != null and is_instance_valid(car) and car.state == "waiting":
 		_serve(car)
@@ -154,6 +157,7 @@ func _hack() -> void:
 func _finish() -> void:
 	_finished = true
 	var files: Array = story.world.props.desktop.vfs.list("C:\\DOWNLOADS") if story.world.props.desktop.vfs.has_method("list") else []
+	print("GUEST radio heard: %s" % str(story.walkie.heard))
 	print("GUEST notepad: %s" % str((story.notes as String).split("\n", false)))
 	print("GUEST newsletter on the desk: %s" % world.props.newsletter.visible)
 	print("GUEST RESULT: PASS report received; entries=%d risk=%d hack_logged_in=%s downloaded=%s files=%s events=%s" % [

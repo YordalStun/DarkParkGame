@@ -134,6 +134,7 @@ const MECH := {
 	"backroom": ["The back room", "bbs.nightowls.net/backroom. People say who they're after and what they'll pay. Find that person's file, haggle, send it.\n\nOr use the postbox: write to the person instead and ask for money. Read the file first, it says what they're like.\n\nNobody real asks for my name or where I work. New here, no deals, very polite and paying too much: that's the police.", "ms:hack_login"],
 	"foundout": ["Being found out", "The signs, in order:\n\nNotices on the hospital's login page. \"2 users on this line\". Dale ringing about it. Keith from I.T. asking questions (I'm meant to be Kevin). The phone ringing once and stopping. Then noise and clicks on the line: hang up before it's all noise.\n\nIf they trace it, the police come and look at the PC a minute later. Delete the files and empty the bin. In the old hut they'd only take the files.", "ms:noticed"],
 	"police": ["The police", "A copper walks the lot some nights with a torch. Don't let him find an open boot, or me in one.", "ms:police"],
+	"walkie": ["The walkie-talkies", "Co-op: we've each got a radio on our shoulder. {radio}, then a number, and everybody hears it.\n\nWhoever isn't at the window can keep a lookout: call the police in as soon as they show, and whoever's in a boot has time to shut it.\n\nHeavy rain gets into it, and some of the words don't get through.", "coop"],
 	"quota": ["The team quota", "In co-op we don't pay bills: there's a target for the night, and we hit it together. Miss it and we do the night again.", "coop"],
 }
 

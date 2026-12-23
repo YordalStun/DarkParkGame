@@ -143,3 +143,11 @@ so the multiplayer build session can work from this file without the original ch
   `br_tidy` makes everyone else's copy match. An officer sent to look at a PC is `n3_police_visit`.
 - Testing: `--autoplay=coop_host --host=2` and `--autoplay --join=127.0.0.1` (`scripts/net/coop_bot.gd`)
   play a whole night where the guest does all the work; both print a RESULT line.
+
+## Walkie-talkies (scripts/net/walkie.gd)
+
+- A guest asks with `walkie [place, n]`; the host works out which words got through the rain and sends
+  `walkie [who, text, crackle]` to everybody, so everyone hears the same.
+- Being on the radio is a bit in the pose state (`TALKING`, 16), next to the journal's (`READING`, 8).
+- The lookout objective (`t_lookout`) is co-op only: calling the police in from the lot while they're really there.
+- Check it with `tools/walkie_test.gd`; the co-op bots each print what their radio heard.

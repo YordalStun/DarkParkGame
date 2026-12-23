@@ -604,6 +604,7 @@ func _key_action(what: String) -> void:
 	match what:
 		"notes": story.open_notes()
 		"journal": story.toggle_journal()
+		"radio": story.walkie.toggle()
 		"chair":
 			if story.roam:   # night three on: get up / sit back down
 				story.roam.toggle()
@@ -835,6 +836,23 @@ func _apply_args() -> void:
 		hud.overhearing = true
 		hud.say("Kevin", "Dog had me up at five. Biscuit. Spaniel. Daft as a brush.")
 		hud.show_choices([{"text": "Biscuit. Good name."}, {"text": "Bet he's the password to everything."}], 8.0, false, "P2")
+	if _args.has("walkietest"):   # testing: the walkie-talkie (--walkietest=say, or =hear, or =guard: somebody else using theirs)
+		story.walkie.test_on = true
+		story.started = true
+		match str(_args.walkietest):
+			"hear":
+				story.walkie.hear(2, "Owner ... back. Shut it.", 0.4)
+				story.walkie._hide_at += 60.0
+			"guard":
+				var pm = load("res://scripts/world/player_model.gd")
+				for i in 2:
+					var g: Node3D = pm.build(1 + i, true)
+					world.add_child(g)
+					g.position = Vector3(6.0 + i * 1.1, -0.15, 2.0)
+					g.rotation.y = 0.5 - i * 0.9
+					pm.set_talking(g, 1.0)
+			_:
+				story.walkie.toggle()
 	if _args.has("peertest") and story.events:   # testing: the officer at the side window (--peertest=seconds into it)
 		story.events.police_walk(true)
 		story.events.police.global_position = Vector3(-4.4, -0.15, 0.5)

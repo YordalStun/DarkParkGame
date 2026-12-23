@@ -11,9 +11,9 @@ signal keys_changed
 
 ## Controls (pause screen > CONTROLS). What each key does -> what it's called on that page.
 const KEY_ROWS := {"forward": "Walk forward", "back": "Walk back", "left": "Step left", "right": "Step right",
-	"use": "Use / open / close", "chair": "Get up, sit down", "journal": "Journal", "notes": "Notepad"}
+	"use": "Use / open / close", "chair": "Get up, sit down", "journal": "Journal", "notes": "Notepad", "radio": "Walkie-talkie (co-op)"}
 const KEY_DEFAULTS := {"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D,
-	"use": KEY_E, "chair": KEY_G, "journal": KEY_J, "notes": KEY_N}
+	"use": KEY_E, "chair": KEY_G, "journal": KEY_J, "notes": KEY_N, "radio": KEY_R}
 ## Keys that always do the same thing, so they can't be given another job.
 const KEYS_TAKEN := {KEY_ESCAPE: "Esc", KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space", KEY_TAB: "Tab",
 	KEY_UP: "the arrow keys", KEY_DOWN: "the arrow keys", KEY_LEFT: "the arrow keys", KEY_RIGHT: "the arrow keys",
@@ -59,7 +59,14 @@ func _ready() -> void:
 			graphics[k] = v if typeof(v) == typeof(graphics[k]) else graphics[k]
 		var mine := {}
 		for k in keys:
-			mine[k] = int(cfg.get_value("keys", k, keys[k]))
+			if cfg.has_section_key("keys", k):
+				mine[k] = int(cfg.get_value("keys", k))
+		for k in keys:      # (new since they last played: its own key, or the next one that isn't taken)
+			if not mine.has(k):
+				mine[k] = keys[k]
+				for other in [KEY_T, KEY_Y, KEY_U, KEY_H, KEY_K, KEY_L]:
+					if mine.values().count(mine[k]) > 1:
+						mine[k] = other
 		var all: Array = mine.values()
 		if all.all(func(c): return key_free(c) and all.count(c) == 1):   # (or else they stay as they came)
 			keys = mine

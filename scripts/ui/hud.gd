@@ -454,8 +454,12 @@ func _build_controls(page: Control) -> void:
 	grid.add_theme_constant_override("v_separation", 4)
 	page.add_child(grid)
 	var ids: Array = Settings.KEY_ROWS.keys()
-	for i in 4:                       # walking on the left, everything else on the right
-		for id in [ids[i], ids[i + 4]]:
+	for i in ids.size() - 4:          # walking on the left, everything else on the right
+		for id in [ids[i] if i < 4 else "", ids[i + 4]]:
+			if id == "":
+				grid.add_child(Control.new())
+				grid.add_child(Control.new())
+				continue
 			var l := _label(26, Color(0.85, 0.85, 0.8))
 			l.reparent(grid)
 			l.text = Settings.KEY_ROWS[id]
@@ -1073,7 +1077,7 @@ func _refresh_objectives() -> void:
 			t += "\n[color=#7d8a74][lb]x[rb] [s]%s[/s][/color]" % o.text
 		else:
 			t += "\n[lb]  [rb] %s" % o.text
-	_obj_text.text = t
+	_obj_text.text = Settings.keyed(t)
 	_obj_box.visible = not _objectives.is_empty() or _main != ""
 
 

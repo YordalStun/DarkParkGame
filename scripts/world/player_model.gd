@@ -205,6 +205,26 @@ static func _build_reading(g: Node3D) -> Node3D:
 
 
 
+## On the walkie-talkie: the right hand comes across to the set on the other shoulder, elbow out in front.
+## Call it after the walk (it takes over from whatever that left), `k` 0..1.
+static func set_talking(g: Node3D, k: float) -> void:
+	var a := g.get_node_or_null("ArmR") as Node3D
+	var el := g.get_node_or_null("ArmR/Elbow") as Node3D
+	if a == null or el == null:
+		return
+	a.rotation = Vector3(a.rotation.x, 0, 0)
+	el.rotation = Vector3(el.rotation.x, 0, 0)
+	if k <= 0.0:
+		return
+	var elbow := Vector3(0.22, 1.27, 0.26)
+	var hand := Vector3(-0.1, 1.36, 0.23)
+	var up := Quaternion(Vector3.DOWN, (elbow - a.position).normalized())
+	var fore := Quaternion(Vector3.DOWN, (hand - elbow).normalized())
+	k = smoothstep(0.0, 1.0, k)
+	a.quaternion = a.quaternion.slerp(up, k)
+	el.quaternion = el.quaternion.slerp(up.inverse() * fore, k)
+
+
 ## Working on something in front of them: each arm points at what that hand's on (a global point, or null).
 static func set_working(g: Node3D, left, right) -> void:
 	for side in [["ArmL", left], ["ArmR", right]]:

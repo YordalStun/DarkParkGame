@@ -80,6 +80,8 @@ func add_tasks() -> void:
 	for t in TASKS:
 		if task_open(t[0]):
 			hud.add_objective(t[0], t[1])
+	if Net.active() and task_open("t_lookout"):     # (somebody has to be out there to see them: co-op)
+		hud.add_objective("t_lookout", "Keep a lookout: radio in when you see the police ({radio})")
 	if task_open("t_hut"):
 		hud.add_objective("t_hut", "Look round the old hut at the back of the lot")
 
