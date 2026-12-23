@@ -45,7 +45,7 @@ detailed enough for a build session to work from without this chat.
 - **The leak:** `C:\WINDOWS\TEMP\ITMEMO.TXT` (night three on) holds the gateway address `10.113.7.20`, the
   user id format (first initial, dot, surname) and a line saying staff passwords are "something personal".
   The Gazette hacker article (nights 2 and 3) mentions a memo "left lying around in a temp folder".
-- **Install first:** NightLink is not on the computer at the start of night three. The leaked memo points to the hospital's website (`www.ashfordgeneral.org`, nights 3+), whose MediCare Remote page offers MCARE95.EXE (1.2 MB). Clicking it opens a File Download window (about 40 s, you can keep working) and saves it to `C:\\DOWNLOADS`; running it opens MediCare Remote Setup (6 s), and then NightLink appears on the desktop and Start menu. Installed for good (stored in the save slot).
+- **Install first:** NightLink is not on the computer at the start of night three. The leaked memo points to the hospital's website (`www.ashfordgeneral.org`, nights 3+), whose MediCare Remote page offers MCARE95.EXE (1.2 MB). Clicking it opens a File Download window (about 40 s, you can keep working) and saves it to `C:\DOWNLOADS`; running it opens MediCare Remote Setup (6 s), and then NightLink appears on the desktop and Start menu. Installed for good (stored in the save slot).
 - **Connect:** the NightLink icon opens NightLink Remote Connect:
   dial the IP, log in, list files, download, hang up. A wrong IP gets "No answer".
 - **Password:** user `K.PLATT`, password `BISCUIT` (Kevin Platt's dog). The clue comes from Kevin's window
@@ -78,7 +78,7 @@ them with it. The second PC should be worth using, and the player has to be able
 
 - **Finding somebody** (`scripts/story/records.gd`, NightLink): search by surname, staff number, number plate,
   job or department. At most six names come back, so you can't list the hospital. Open a record, then download
-  that one file (30-100 s by size). Hang up half way and it carries on from there next time. Some surnames
+  that one file (about 70-100 s by size, twice that from the old hut). Hang up half way and it carries on from there next time. Some surnames
   belong to two people (two J. Lowes, two Doyles...).
 - **The board** (`scripts/story/back_room.gd`): `bbs.nightowls.net/backroom/`, night three on. A post with no
   subject on the Night Owls board leads there, and an anonymous mail comes after the first login. Four posts a
@@ -86,6 +86,16 @@ them with it. The second PC should be worth using, and the player has to be able
 - **Haggling:** each buyer has a temper (steady, greedy, nervous, desperate), a most they'll pay and only so
   much patience. The last warning is in what they say. Hold out, show them a line of the file (+1), or say
   somebody else wants it (a desperate one pays more, a nervous one runs). The wrong person's file costs patience.
+- **Sending** (owner's request, 23 Dec 2026): a sale isn't instant. The file takes 3-5 minutes to go from the booth
+  and up to 10 from the old hut (`send_secs`, `_send_rate`), one at a time from each PC, a bit slower if the phone
+  line's doing something else. It has to stay on that PC's disk and the PC has to be on. PC off: it waits and
+  carries on. File deleted, or "stop": it's lost, and the buyer's patience with it. Paid when it arrives. A window
+  (`apps/upload.gd`) shows how it's going; shutting it changes nothing. An officer who looks in and sees the PC
+  sending is the end of the night, the same as a download.
+- **Overnight:** still going at 07:00, the logbook asks, and a second click leaves the PC on. `overnight()` marks what
+  was running; the next night starts with the PC on, the file gone and the money in (or the download in
+  C:\DOWNLOADS). If the hospital was already tracing when you left, they hang up in the night and you keep what you'd
+  got. Shut down instead and it carries on from there when the PC's next on.
 - **Letters:** the postbox writes to the person in the file. The file says what they're like: some pay, some
   offer half, some go to the police. Dale loses two reports; Keith looks the other way for a night; Vic
   Hargreaves comes and takes three coins. Selling somebody who's paid up makes far more trouble.
@@ -104,9 +114,9 @@ them with it. The second PC should be worth using, and the player has to be able
 - **The second PC:** a call over the radio link is slower, but heat and risk are halved, the trace takes nearly
   twice as long and it leads to the old hut: they take the files off that PC and put a new padlock on the door,
   and the night carries on. Files can be sent between the PCs with HutNet, and sold from either.
-- **Testing:** pause menu > testing > THE BACK ROOM. `tools/hack_test.gd` and `tools/back_room_test.gd`.
+- **Testing:** pause menu > testing > THE BACK ROOM. `tools/hack_test.gd`, `tools/back_room_test.gd` and `tools/overnight_test.gd`.
   `--desktop=browser --url=http://bbs.nightowls.net/backroom/ --backroom=lowe,plant --brfiles=lowe
-  --brsay=more:lowe`, and `--desktop=remote --hackstep=find|files|keith|trace`.
+  --brsay=more:lowe`, `--brsend=lowe/0.4` (being sent, that far along), and `--desktop=remote --hackstep=find|files|keith|trace`.
 
 ## Open questions
 

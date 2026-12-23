@@ -1148,6 +1148,12 @@ func _open_desktop_for_test() -> void:
 		story.events.visiting = str(_args.pcvisit)
 		story.events.police_walk(true)
 		story.events.visit(_args.pcvisit == "hut")
+	if _args.has("brsend"):    # --brsend=lowe/0.4 : that one's on its way to whoever asked for them, that far along
+		var on: PackedStringArray = str(_args.brsend).split("/")
+		story.back_room._scan()
+		story.back_room.state.power.booth = true
+		story.back_room.act("send", [on[0], on[0]], story.local_player_id, "booth")
+		story.back_room.state.uploads.booth.p = float(on[1])
 	if _args.has("brsay"):
 		_say_for_test(str(_args.brsay).split(",", false))
 	for id in str(_args.desktop).split(",", false):

@@ -349,6 +349,8 @@ func _br_do(url: String) -> bool:
 	var r: Dictionary = _br.act(q.get_slice("=", 0), Array(q.get_slice("=", 1).split("/")), _br.story.local_player_id, _side())
 	if r.msg != "":
 		status.text = r.msg
+	elif q.get_slice("=", 0) in ["send", "free"]:
+		os.open_app("upload")
 	_br_redraw()
 	return true
 

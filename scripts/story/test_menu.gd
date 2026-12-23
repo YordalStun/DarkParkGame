@@ -238,7 +238,7 @@ func _baxter(id: String) -> String:
 func _back_room(id: String) -> String:
 	var h = story.hack
 	var pid: int = h.pc_owner if h.pc_owner != 0 else story.local_player_id
-	if id != "br_file" and id != "br_police" or not h.installed:
+	if not id in ["br_file", "br_police", "br_send"] or not h.installed:
 		h.install(pid)
 	if id in ["br_in", "br_keith", "br_trace"]:
 		h.state.dead = false
@@ -250,6 +250,27 @@ func _back_room(id: String) -> String:
 		"br_file":
 			h.state.downloaded.append("lowe")
 			h.download_finished.emit("lowe")
+		"br_send":
+			var br = story.back_room
+			if not br.state.uploads.booth.is_empty():
+				br.state.uploads.booth.p = 0.95
+				return "TEST: it's nearly gone."
+			var os: Node = story.world.props.desktop
+			os.power_on(true)
+			os.net_connected = true
+			var open: Array = br.state.jobs.filter(func(j): return j.status == "open" and j.sending == "" and float(j.busy) <= 0.0)
+			if open.is_empty():
+				return "Nobody's asking for anything yet. Give it a minute."
+			var rec: String = open[0].who
+			os.vfs.make_dir("C:\\DOWNLOADS")
+			os.vfs.write("C:\\DOWNLOADS\\" + story.Records.file_name(rec), story.Records.text(rec))
+			br.state.files.booth[rec] = "disk"
+			br.state.power.booth = true
+			var r: Dictionary = br.act("send", [open[0].id, rec], pid, "booth")
+			if not r.ok:
+				return r.msg
+			br.state.uploads.booth.p = 0.8
+			return "TEST: %s is on its way to %s, and nearly there. (Again: even nearer.)" % [story.Records.file_name(rec), open[0].from]
 		"br_keith":
 			h.add_heat(60.0)
 			h._ask_keith()

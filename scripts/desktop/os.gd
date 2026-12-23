@@ -37,6 +37,7 @@ const APPS := {
 	"gatectl": {"title": "Gate Control", "icon": "gate", "size": Vector2(300, 190), "max": false, "resize": false},
 	"remote": {"title": "NightLink Remote Connect", "icon": "dos", "size": Vector2(440, 414), "max": false, "resize": false},
 	"hutnet": {"title": "HutNet - Radio Link", "icon": "network", "size": Vector2(436, 360), "max": false, "resize": false},
+	"upload": {"title": "Sending", "icon": "globe", "size": Vector2(306, 154), "max": false, "resize": false},
 	"gatelog": {"title": "GateLog - Vehicle Entry", "icon": "doc", "size": Vector2(470, 370), "min_size": Vector2(380, 300)},
 	"help": {"title": "NightWin Help", "icon": "help", "size": Vector2(420, 300)},
 	"find": {"title": "Find: All Files", "icon": "find", "size": Vector2(380, 280)},

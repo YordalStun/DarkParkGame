@@ -42,6 +42,16 @@ func answered(j: Dictionary) -> void:
 		br._run(1.0)
 
 
+## Let a file go all the way across, and them say something about it.
+func across(j: Dictionary, step := 5.0) -> float:
+	var took := 0.0
+	while j.sending != "" and took < 2000.0:
+		br._run(step)
+		took += step
+	answered(j)
+	return took
+
+
 func put(side: String, id: String) -> void:
 	var os = br._os(side)
 	os.vfs.make_dir("C:\\DOWNLOADS")
@@ -76,6 +86,7 @@ func _initialize() -> void:
 	print("---- who's asking")
 	for night in [3, 4, 5, 6]:
 		br._done = []
+		br.state.jobs = br.state.jobs.filter(func(j): return j.id != "plant")   # (one may have been on already)
 		br._pick_jobs(night)
 		var ids: Array = br._queue.map(func(q): return q[1])
 		check("night %d: nobody asks before their time" % night, ids.all(func(i): return i == "plant" or int(br.JOBS[i].min) <= night) and ids.size() >= 3, ids)
@@ -122,15 +133,17 @@ func _initialize() -> void:
 	check("the PC knows what's on it", br.state.files.booth == {"lowe": "disk", "lowe2": "disk"}, br.state.files)
 	check("the file's no use from the other PC", not br.act("send", ["lowe", "lowe"], 1, "hut").ok)
 	var money: int = story.money
+	br.state.power["booth"] = true
 	br.act("send", ["lowe", "lowe2"], 1, "booth")
-	answered(j)
+	across(j)
 	check("the wrong Lowe: no sale, less patience", j.status == "open" and story.money == money and int(j.left) == 2, j)
 	br.act("peek", ["lowe", "lowe"], 1, "booth")
 	answered(j)
 	check("a line of the right one: a better offer", int(j.offer) == int(br.JOBS.lowe.base) + 1, j.offer)
 	var heat: float = hack.heat
+	br.state.power["booth"] = true
 	br.act("send", ["lowe", "lowe"], 1, "booth")
-	answered(j)
+	across(j)
 	check("sold: paid what they offered", j.status == "sold" and story.money == money + int(j.offer) and story.files_tonight == int(j.offer), [story.money, money, j.offer])
 	check("the hospital's a bit more suspicious", hack.heat > heat)
 	check("and it won't be asked for again", "lowe" in br._done)
@@ -166,8 +179,9 @@ func _initialize() -> void:
 	put("hut", "doyle")
 	check("the old PC has its own", br.state.files.hut == {"doyle": "disk"} and br.state.files.booth.is_empty(), br.state.files)
 	var dj := fresh("doyle")
+	br.state.power["hut"] = true
 	br.act("send", ["doyle", "doyle"], 1, "hut")
-	answered(dj)
+	across(dj)
 	check("and it can do the selling", dj.status == "sold", dj)
 
 	print("---- letters")
@@ -227,6 +241,116 @@ func _initialize() -> void:
 	check("deals, files and who's been written to", next.state.deals == br.state.deals and next.state.files == br.state.files and next.state.letters.has("lowe") and "lowe" in next._done, kept.keys())
 	next.free()
 
+	print("---- sending takes a while")
+	br.tidy("booth", br.state.files.booth.keys(), [])
+	br.tidy("hut", br.state.files.hut.keys(), [])
+	os.vfs.empty_bin()
+	br._scan()
+	for id in ["okafor", "adeyemi"]:
+		put("booth", id)
+	put("hut", "okafor")
+	var slow := []
+	for id in R.PEOPLE:
+		slow.append(br.send_secs(id))
+	check("three to five minutes from the booth", slow.min() == 180.0 and slow.max() == 300.0, [slow.min(), slow.max()])
+	var ok := fresh("okafor")
+	var ad := fresh("adeyemi")
+	money = story.money
+	br.act("send", ["okafor", "okafor"], 1, "booth")
+	br._run(60.0)
+	check("a minute in: some of it's gone, nobody's paid", ok.sending == "booth" and br.state.uploads.booth.p > 0.1 and br.state.uploads.booth.p < 0.4 and story.money == money, br.state.uploads.booth)
+	check("the page says how far", br.page("/backroom/job", "id=okafor", "booth").contains("Stop sending it") and br.page("/backroom/job", "id=okafor", "booth").contains("left."))
+	check("one at a time from each PC", not br.act("send", ["adeyemi", "adeyemi"], 1, "booth").ok)
+	check("and no more haggling over that one", not br.act("more", ["okafor"], 1, "booth").ok)
+	var at: float = br.state.uploads.booth.p
+	br.state.power.booth = false
+	br._run(60.0)
+	check("PC off: it waits where it is", br.state.uploads.booth.p == at and "off" in br.state.uploads.booth.why, br.state.uploads.booth)
+	br.state.power.booth = true
+	br._run(30.0)
+	check("on again: it carries on", br.state.uploads.booth.p > at and br.state.uploads.booth.why == "")
+	br.act("stop", ["okafor"], 1, "booth")
+	check("you can stop it, and they're not pleased", ok.sending == "" and br.state.uploads.booth.is_empty() and int(ok.left) == 1, ok)
+	answered(ok)
+	br.act("send", ["adeyemi", "adeyemi"], 1, "booth")
+	br._run(30.0)
+	br.tidy("booth", ["adeyemi"], [])
+	br._scan()
+	br._run(1.0)
+	check("delete it half way and that's the end of that", ad.sending == "" and br.state.uploads.booth.is_empty(), ad)
+	answered(ad)
+	var hut_took := 0.0
+	hack.state.downloading = ""
+	br.state.power.hut = true
+	br.act("send", ["okafor", "okafor"], 1, "hut")
+	hut_took = across(ok)
+	check("from the old hut: slower, never more than ten minutes", ok.status == "sold" and hut_took > 300.0 and hut_took <= 610.0, [hut_took, ok])
+
+	print("---- the hospital's end")
+	check("a file from the hospital: a bit over a minute", R.seconds("lowe") > 60.0 and R.seconds("lowe") < 110.0 and R.seconds("bed9") < 130.0, [R.seconds("lowe"), R.seconds("bed9")])
+	hack.state.via_hut = false
+	var quick: float = hack.speed()
+	hack.state.via_hut = true
+	check("about twice as long from the old hut", hack.speed() <= quick * 0.5 and hack.speed() > 0.1, [quick, hack.speed()])
+	hack.state.via_hut = false
+
+	print("---- overnight")
+	put("booth", "adeyemi")
+	ad = fresh("adeyemi")
+	money = story.money
+	br.act("send", ["adeyemi", "adeyemi"], 1, "booth")
+	br._run(20.0)
+	check("the PC's busy", br.running("booth") == "sending %s" % R.file_name("adeyemi"), br.running("booth"))
+	br.overnight()
+	br._closed = false
+	var after = load("res://scripts/story/back_room.gd").new()
+	after.setup(story)
+	check("left on: the next night it's still their job", after.job("adeyemi").get("sending", "") == "booth" and after.left_on, after.state.jobs)
+	check("...and they're not asking again as well", after._queue.all(func(q): return q[1] != "adeyemi"), after._queue)
+	after._run(1.0)
+	check("nothing's said straight away", story.money == money)
+	story.started = true
+	after._run(6.0)
+	check("then it's gone, and you've been paid", after.job("adeyemi").status == "sold" and story.money == money + int(ad.offer) and after.state.uploads.booth.is_empty(), [after.job("adeyemi"), story.money, money])
+	after.free()
+	money = story.money
+	br.state.power.booth = false
+	at = br.state.uploads.booth.p
+	br.overnight()
+	br._closed = false
+	after = load("res://scripts/story/back_room.gd").new()
+	after.setup(story)
+	after._run(10.0)
+	check("switched off: it's where it was, and nobody's paid", after.state.uploads.booth.get("p", 0.0) == at and story.money == money and not after.left_on, after.state.uploads)
+	after.state.files.booth["adeyemi"] = "disk"
+	after.state.power.booth = true
+	after._run(60.0)
+	check("...and it carries on once the PC's on", float(after.state.uploads.booth.p) > at)
+	after.free()
+	br.act("stop", ["adeyemi"], 1, "booth")
+	br.state.power.booth = true
+	var had: Dictionary = hack.state.duplicate(true)
+	var hot: float = hack.heat
+	for cut in [false, true]:
+		hack.state.downloading = "platt"
+		hack.state.progress = 0.4
+		hack.state.downloaded.erase("platt")
+		hack.heat = 80.0 if cut else 0.0
+		check("the PC's busy with that, too" if not cut else "...and the same with the hospital on to you", br.running("booth").begins_with("downloading"))
+		br.overnight()
+		br._closed = false
+		hack.state.downloading = ""
+		after = load("res://scripts/story/back_room.gd").new()
+		after.setup(story)
+		if cut:
+			check("they hung up in the night: what there was is kept", not after.state.files.booth.has("platt") and is_equal_approx(float(hack.state.partial.get("platt", 0.0)), 0.4) and "hung up" in after._news[0], [after.state.files, hack.state.partial, after._news])
+		else:
+			check("left on: the file's there the next night", after.state.files.booth.get("platt", "") == "disk" and "platt" in hack.state.downloaded and not hack.state.partial.has("platt"), [after.state.files, after._news])
+		after.free()
+	hack.state = had
+	hack.heat = hot
+	br.save()
+
 	print("---- a policeman's post, and the police")
 	br.tidy("booth", br.state.files.booth.keys(), [])
 	br.tidy("hut", br.state.files.hut.keys(), [])
@@ -239,8 +363,9 @@ func _initialize() -> void:
 	check("he always says yes", int(pj.offer) > br.PLANT_FIRST(pj) and pj.status == "open", pj)
 	put("booth", "fenn")
 	Engine.time_scale = 12.0
+	br.state.power["booth"] = true
 	br.act("send", ["plant", "fenn"], 1, "booth")
-	answered(pj)
+	across(pj)
 	check("he doesn't pay", story.money == money and pj.status == "sold", [story.money, money])
 	check("they're on their way to the booth", ev.visiting == "booth")
 	br.tidy("booth", ["fenn"], [])

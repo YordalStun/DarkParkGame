@@ -129,6 +129,8 @@ func _hack() -> void:
 			story.back_room.act("more", [j.id], story.local_player_id, "booth")
 		elif j.thread.size() == 2 and _once("haggled"):
 			print("GUEST %s: %s says \"%s\"" % [NightClock.time_text(), j.from, j.thread[1][1]])
+	if "lowe" in h.state.downloaded:       # and send it to somebody (whoever's asking: the wrong person will do)
+		_send_lowe()
 	if h.state.dead:
 		return
 	if not h.installed:
@@ -152,6 +154,30 @@ func _hack() -> void:
 		h.start_download("lowe", story.local_player_id)
 	elif not (h.state.keith as Dictionary).is_empty() and _once("hkeith"):
 		h.answer_keith(0, story.local_player_id)
+
+
+func _send_lowe() -> void:
+	var br = story.back_room
+	var os = story.world.props.desktop
+	if _once("pc_on"):
+		os.power_on(true)
+		story._pc_use(true)
+	if not bool(br.state.power.booth) or br.state.files.booth.get("lowe", "") != "disk":
+		return
+	for j in br.state.jobs:
+		if j.status == "open" and j.id != "plant" and float(j.busy) <= 0.0 and _once("send"):
+			print("GUEST %s: sending Lowe's file to %s" % [NightClock.time_text(), j.from])
+			_sent_to = j.id
+			br.act("send", [j.id, "lowe"], story.local_player_id, "booth")
+	if float(br.state.uploads.booth.get("p", 0.0)) > 0.5 and not _halfway:
+		_halfway = true
+		print("GUEST %s: half of it's gone" % NightClock.time_text())
+	if _sent_to != "" and br.job(_sent_to).sending == "" and _halfway and _once("sent"):
+		print("GUEST %s: they've got it: \"%s\"" % [NightClock.time_text(), br.job(_sent_to).thread[-1][1]])
+
+
+var _sent_to := ""
+var _halfway := false
 
 
 func _finish() -> void:

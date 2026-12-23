@@ -1058,7 +1058,7 @@ func _police_search() -> void:
 	await hud.say("Officer", "Somebody's had a boot open out there. Mind if I have a look in your hut?", 4.0)
 	var hot := _booth_hot()
 	# (A transfer that's running on the old hut's PC isn't on this screen.)
-	var downloading: bool = story.hack != null and str(story.hack.state.downloading) != "" and not story.hack.state.via_hut
+	var downloading: bool = story.back_room != null and story.back_room.running("booth") != ""
 	if hot.is_empty() and not downloading:
 		await hud.say("Officer", "...Nothing here. Keep your eyes open. Night.", 3.0)
 		_path = [Vector3(-4.4, G, 3.2), Vector3(-4.4, G, 6.0)]

@@ -6,6 +6,10 @@ extends Node
 ##    job, half a name) and you work out who that is, find their record with NightLink and download it.
 ##  * HAGGLING: they make an offer. Hold out for more, show them a line of the file, or tell them somebody else
 ##    wants it. Everybody has a limit and only so much patience, and you can hear both in what they say.
+##  * SENDING: a file takes a few minutes to go over (longer from the old hut), and it has to stay on that PC, with
+##    the PC on, until it's gone. That's when you get caught with it. It carries on by itself; still going at
+##    07:00, the PC can be left on to finish (and so can a download), and you're paid the next night. Switch it
+##    off and it carries on from there next time it's on.
 ##  * THE POSTBOX: or write to the person in the file instead, and see what they'll pay to keep it quiet. Their
 ##    file says what sort of person they are, if you read it.
 ##  * NOT EVERYBODY'S A BUYER: from night five some are the police. Brand new, no deals, too polite, too keen,
@@ -28,7 +32,20 @@ const URL := "http://bbs.nightowls.net/backroom/"
 const FIRST_NIGHT := 3
 const PLANT_NIGHT := 5
 const POST_AT := [0.0, 0.0, 200.0, 420.0]     ## seconds into the night each of tonight's posts goes up
-const SEND_SECONDS := 6.0
+## Sending a file: how long the smallest and the biggest take from the booth, and the longest any ever does.
+const SEND_MIN := 180.0
+const SEND_MAX := 300.0
+const SEND_LONGEST := 600.0
+const SEND_KB := [44.0, 120.0]
+const HUT_SEND := 0.5                         ## the old PC's speed at full signal
+const SHARED := 0.75                          ## with something else on the phone line
+const MORNING := 6.0                          ## seconds into the next night you find out how it went
+
+## What they say when it stops half way: you changed your mind, or the file's gone from the PC.
+const STOPPED := {"steady": "Make your mind up.", "greedy": "Don't mess me about.", "nervous": "Why did you stop? Is somebody there?",
+	"desperate": "No, please. Don't stop.", "odd": "you stopped", "plant": "That is no problem. Please try again."}
+const HALF := {"steady": "It's stopped. Half a file's no good to me.", "greedy": "Oi. Where's the rest of it?", "nervous": "It's just stopped. What's happened?",
+	"desperate": "It's stopped. Is that all there is? Please.", "odd": "the end is missing", "plant": "The file is not complete. Please send it again."}
 
 ## Who wants what: who they are on the board, how long they've been on it, how many deals they've done, their
 ## temper, what they start at and stop at, and what they know.
@@ -128,6 +145,8 @@ var state := {
 	"letters": {},                    # record id -> {status, ask, offer, thread, busy}
 	"files": {"booth": {}, "hut": {}},# whose records are on which PC: id -> "disk" or "bin"
 	"deals": 0,
+	"uploads": {"booth": {}, "hut": {}},   # what each PC's sending: {job, rec, free, p (0..1), secs, left, why, night?}
+	"power": {"booth": false, "hut": false},   # which PCs are on
 }
 ## Host only.
 var _clock := 0.0
@@ -141,6 +160,11 @@ var _sent_t := 0.0
 var _scan_t := 0.0
 var _last_owner := {"booth": 1, "hut": 1}
 var _mailed := false
+var _closed := false                  ## everybody's gone home: whatever happens now happens overnight
+var left_on := false                  ## the booth's PC was left on when everybody went home
+var _night_get := {}                  ## a download left running last night: {rec, side, p, cut}
+var _news: Array = []                 ## what happened on the PCs while everybody was off
+var _tick := 0.0
 var rng := RandomNumberGenerator.new()
 var persist := true                   ## off in tests
 
@@ -162,9 +186,62 @@ func setup(p_story) -> void:
 		state.letters[r] = {"status": saved.letters[r], "ask": 0, "offer": 0, "thread": [], "busy": 0.0}
 	for side in ["booth", "hut"]:
 		state.files[side] = (saved.get("files", {}).get(side, {}) as Dictionary).duplicate()
+	_from_last_night(saved)
+	left_on = bool(saved.get("left_on", false))
 	_pick_jobs(story.night)
 	if story.hack:
 		story.hack.cool_off(float(saved.get("heat", 0.0)))
+
+
+## Whatever was still coming or going at the end of last night. If the PC was left on it's finished by now.
+func _from_last_night(saved: Dictionary) -> void:
+	if story.hack:
+		story.hack.state.partial = (saved.get("partial", {}) as Dictionary).duplicate()
+	for side in saved.get("uploads", {}):
+		var u: Dictionary = (saved.uploads[side] as Dictionary).duplicate(true)
+		if u.is_empty():
+			continue
+		var j: Dictionary = u.post
+		u.erase("post")
+		j.at = "last night"
+		state.jobs.append(j)
+		state.uploads[side] = u
+	var g: Dictionary = saved.get("get", {})
+	if g.is_empty() or story.hack == null:
+		return
+	var nm := Records.file_name(g.rec)
+	if g.cut:
+		_news.append("The hospital hung up on the PC in the night. What there is of %s will keep." % nm)
+		return
+	state.files[g.side][g.rec] = "disk"
+	story.hack.state.partial.erase(g.rec)
+	story.hack.state.downloaded.append(g.rec)
+	_news.append("%s finished downloading while you were off%s." % [nm, ". It's on the old PC" if g.side == "hut" else ""])
+
+
+## Host, as the night ends: anything still running on a PC that's been left on goes on all day.
+func overnight() -> void:
+	for side in state.uploads:
+		if not (state.uploads[side] as Dictionary).is_empty():
+			state.uploads[side]["night"] = can_send(side)
+	_night_get = {}
+	left_on = bool(state.power.booth)
+	if story.hack and story.hack.state.downloading != "":
+		var side: String = "hut" if story.hack.state.via_hut else "booth"
+		if bool(state.power[side]):
+			_night_get = {"rec": story.hack.state.downloading, "side": side,
+				"cut": story.hack.stage() >= 3 or float(story.hack.state.noise) > 0.0}
+	save()
+	_closed = true
+
+
+## What the PC's in the middle of ("" = nothing): "sending LOWE_J.TXT".
+func running(side: String) -> String:
+	if not (state.uploads[side] as Dictionary).is_empty() and bool(state.power[side]):
+		return "sending %s" % Records.file_name(state.uploads[side].rec)
+	if story.hack and story.hack.state.downloading != "" and bool(story.hack.state.via_hut) == (side == "hut"):
+		return "downloading %s" % Records.file_name(story.hack.state.downloading)
+	return ""
 
 
 ## Everything worth keeping for the next night (it's undone with the rest if the night's lost).
@@ -175,7 +252,18 @@ func save() -> void:
 	for r in state.letters:
 		if state.letters[r].status in ["paid", "told"]:
 			letters[r] = state.letters[r].status
-	SaveGame.set_story("back_room", {"deals": state.deals, "done": _done.duplicate(), "marks": _marks.duplicate(), "heard": _heard.duplicate(),
+	var ups := {}
+	for side in state.uploads:
+		var u: Dictionary = state.uploads[side]
+		if not u.is_empty():
+			ups[side] = u.duplicate(true)
+			ups[side]["post"] = job(u.job).duplicate(true)
+	var part := {}
+	if story.hack:
+		part = story.hack.state.partial.duplicate()
+		if story.hack.state.downloading != "":
+			part[story.hack.state.downloading] = story.hack.state.progress
+	SaveGame.set_story("back_room", {"uploads": ups, "partial": part, "get": _night_get.duplicate(), "left_on": left_on, "deals": state.deals, "done": _done.duplicate(), "marks": _marks.duplicate(), "heard": _heard.duplicate(),
 		"letters": letters, "files": state.files.duplicate(true), "heat": story.hack.heat if story.hack else 0.0, "mailed": _mailed})
 
 
@@ -184,12 +272,12 @@ func _pick_jobs(night: int) -> void:
 	_queue.clear()
 	var can := []
 	for id in JOBS:
-		if night >= int(JOBS[id].min) and not id in _done:
+		if night >= int(JOBS[id].min) and not id in _done and job(id).is_empty():   # (or they're waiting since last night)
 			can.append(id)
 	if can.size() < 2:                    # everybody's been served: they come back with more questions
 		_done.clear()
 		for id in JOBS:
-			if night >= int(JOBS[id].min) and not id in can:
+			if night >= int(JOBS[id].min) and not id in can and job(id).is_empty():
 				can.append(id)
 	for i in range(can.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -197,7 +285,7 @@ func _pick_jobs(night: int) -> void:
 		can[i] = can[j]
 		can[j] = t
 	var tonight: Array = can.slice(0, POST_AT.size())
-	if night >= PLANT_NIGHT and tonight.size() > 1 and (night == PLANT_NIGHT or rng.randf() < 0.5):
+	if night >= PLANT_NIGHT and tonight.size() > 1 and job("plant").is_empty() and (night == PLANT_NIGHT or rng.randf() < 0.5):
 		tonight[rng.randi_range(1, tonight.size() - 1)] = "plant"
 	for i in tonight.size():
 		_queue.append([POST_AT[i], tonight[i]])
@@ -213,7 +301,7 @@ func _post(id: String) -> void:
 	else:
 		var d: Dictionary = JOBS[id]
 		j = {"id": id, "who": id, "from": d.from, "since": d.since, "deals": d.deals, "mood": d.mood, "ask": d.ask, "offer": int(d.base)}
-	j.merge({"status": "open", "left": PATIENCE[j.mood], "thread": [], "busy": 0.0, "what": "", "peeked": false, "bluffed": false, "at": NightClock.time_text()})
+	j.merge({"status": "open", "left": PATIENCE[j.mood], "thread": [], "busy": 0.0, "what": "", "sending": "", "peeked": false, "bluffed": false, "at": NightClock.time_text()})
 	state.jobs.append(j)
 	posted.emit()
 	_touch()
@@ -249,7 +337,13 @@ func act(what: String, args: Array, player_id: int, side: String) -> Dictionary:
 	var j := job(a)
 	if j.is_empty() or j.status != "open" or float(j.busy) > 0.0:
 		return {"ok": false, "msg": "They're not answering."}
+	if what == "stop":
+		return _stop(j, side)
+	if j.sending != "":
+		return {"ok": false, "msg": "It's on its way to them."}
 	var rec := str(args[1]) if args.size() > 1 else ""
+	if what in ["send", "free"] and not (state.uploads[side] as Dictionary).is_empty():
+		return {"ok": false, "msg": "This computer's still sending %s. One at a time." % Records.file_name(state.uploads[side].rec)}
 	if what in ["peek", "send", "free"] and not state.files[side].get(rec, "") == "disk":
 		return {"ok": false, "msg": "That file isn't on this computer."}
 	var say: Dictionary = SAY[j.mood]
@@ -283,10 +377,11 @@ func act(what: String, args: Array, player_id: int, side: String) -> Dictionary:
 				var up := mini(int(j.offer) + 1, _most(j))
 				_after(j, {"text": say.peek % up, "offer": up})
 		"send", "free":
-			_me(j, "Here. %s." % ("For %d" % j.offer if what == "send" else "Keep your money"))
-			j.busy = SEND_SECONDS / (_speed(side))
-			j.what = "sending"
-			_next[j.id] = {"sent": rec, "free": what == "free", "side": side}
+			_me(j, "It's on its way. %s." % ("For %d" % j.offer if what == "send" else "Keep your money"))
+			j.sending = side
+			var secs := send_secs(rec)
+			state.uploads[side] = {"job": j.id, "rec": rec, "free": what == "free", "p": 0.0, "secs": secs, "left": secs / maxf(_send_rate(side, secs), 0.1), "why": ""}
+			story.hud.tip("sending", "Sending a file takes a few minutes, and it has to stay on that PC until it's gone. It carries on by itself while the PC's on. Still going at 07:00? The PC can be left on to finish.")
 			if side == "hut" and story.events and story.events.link:
 				story.events.link.add_log("SENDING %s OUT" % Records.file_name(rec))
 		_:
@@ -339,10 +434,104 @@ func _after(j: Dictionary, what: Dictionary) -> void:
 	_next[j.id] = what
 
 
-func _speed(side: String) -> float:
-	if side != "hut" or story.events == null or story.events.link == null:
-		return 1.0
-	return maxf(0.15, 0.6 * story.events.link.rate())
+# ------------------------------------------------------------------ sending a file
+## Seconds a file takes to send from the booth.
+static func send_secs(rec: String) -> float:
+	return lerpf(SEND_MIN, SEND_MAX, clampf((float(Records.info(rec).get("kb", 40)) - SEND_KB[0]) / (SEND_KB[1] - SEND_KB[0]), 0.0, 1.0))
+
+
+## How fast it goes from here (times the booth's speed; 0 = not at all). Never so slow that it'd take all night.
+func _send_rate(side: String, secs: float) -> float:
+	var k := 1.0
+	if side == "hut":
+		var link = story.events.link if story.events else null
+		if link == null or not link.online() or link.lost():
+			return 0.0
+		k = HUT_SEND * link.rate()
+	var lines := 0                         # (one phone line between the lot)
+	for s in state.uploads:
+		if s != side and not (state.uploads[s] as Dictionary).is_empty() and bool(state.power[s]):
+			lines += 1
+	if story.hack and story.hack.state.downloading != "":
+		lines += 1
+	return maxf(k * (SHARED if lines > 0 else 1.0), secs / SEND_LONGEST)
+
+
+func any_sending() -> bool:
+	for side in state.uploads:
+		if not (state.uploads[side] as Dictionary).is_empty() and bool(state.power[side]):
+			return true
+	return false
+
+
+func can_send(side: String) -> bool:
+	return bool(state.power[side]) and (side == "booth" or (story.events != null and story.events.link != null and story.events.link.online()))
+
+
+func _send_frame(delta: float) -> void:
+	_tick -= delta
+	for side in state.uploads:
+		var u: Dictionary = state.uploads[side]
+		if u.is_empty():
+			continue
+		if u.get("night", false):          # (left on last night)
+			if _clock >= MORNING:
+				_arrived(side)
+			continue
+		var j := job(u.job)
+		if state.files[side].get(u.rec, "") != "disk":
+			_cut_short(j, side, HALF)
+			continue
+		var rate := _send_rate(side, u.secs)
+		var why := "" if can_send(side) and rate > 0.0 else ("The computer's off." if not bool(state.power[side]) else "There's no line.")
+		if why == "":
+			u.p = minf(1.0, float(u.p) + delta * rate / float(u.secs))
+			u.left = float(u.secs) * (1.0 - float(u.p)) / rate
+			if u.p >= 1.0:
+				_arrived(side)
+				continue
+		if _tick <= 0.0 or why != u.why:
+			u.why = why
+			_touch(false)
+	if _tick <= 0.0:
+		_tick = 1.0
+
+
+func _arrived(side: String) -> void:
+	var u: Dictionary = state.uploads[side]
+	var j := job(u.job)
+	state.uploads[side] = {}
+	j.sending = ""
+	_sold(j, {"sent": u.rec, "free": u.free, "side": side})
+	var text := "%s has got %s. " % [j.from, Records.file_name(u.rec)]
+	if j.status != "sold":
+		text += "It's the wrong person."
+	elif int(j.price) > 0:
+		text += "They've paid %s." % _coins(int(j.price))
+	else:
+		text += "Nothing's been paid in." if not u.free else "You let them have it."
+	story.hud.notify(("It finished sending while you were off: " if u.get("night", false) else "") + text, 6.0)
+	posted.emit()
+	_touch()
+
+
+## Stop sending (their choice of when: it's all got to go again).
+func _stop(j: Dictionary, side: String) -> Dictionary:
+	if j.sending == "":
+		return {"ok": false, "msg": "Nothing's being sent."}
+	if j.sending != side:
+		return {"ok": false, "msg": "It's going from the other computer."}
+	_me(j, "Hold on. I've stopped it.")
+	_cut_short(j, side, STOPPED)
+	return {"ok": true, "msg": ""}
+
+
+func _cut_short(j: Dictionary, side: String, lines: Dictionary) -> void:
+	state.uploads[side] = {}
+	j.sending = ""
+	j.left = int(j.left) - 1
+	_after(j, _patience(j, SAY[j.mood], lines[j.mood]))
+	_touch()
 
 
 func _allowed(player_id: int, side: String) -> String:
@@ -444,7 +633,7 @@ func _letter_back(rec: String, r: Dictionary) -> void:
 
 # ------------------------------------------------------------------ the host's side
 func _process(delta: float) -> void:
-	if story == null:
+	if story == null or _closed:
 		return
 	_scan_t -= delta
 	if _scan_t <= 0.0:
@@ -471,6 +660,9 @@ func _run(delta: float) -> void:
 		get_tree().create_timer(12.0).timeout.connect(func():
 			mail_in()
 			Net.send("br_mail", []))
+	if _clock >= MORNING and not _news.is_empty():
+		story.hud.notify(str(_news.pop_front()), 7.0)
+	_send_frame(delta)
 	for j in state.jobs:
 		if float(j.busy) <= 0.0:
 			continue
@@ -480,12 +672,9 @@ func _run(delta: float) -> void:
 		var r: Dictionary = _next.get(j.id, {})
 		_next.erase(j.id)
 		j.what = ""
-		if r.has("sent"):
-			_sold(j, r)
-		else:
-			j.thread.append(["them", r.get("text", "...")])
-			j.offer = int(r.get("offer", j.offer))
-			j.status = r.get("status", j.status)
+		j.thread.append(["them", r.get("text", "...")])
+		j.offer = int(r.get("offer", j.offer))
+		j.status = r.get("status", j.status)
 		posted.emit()
 		_touch()
 	for rec in state.letters:
@@ -544,9 +733,9 @@ func _risk(n: int, side: String) -> void:
 	story.add_risk(int(ceil(n * (0.5 if side == "hut" else 1.0))))
 
 
-func _touch() -> void:
+func _touch(keep := true) -> void:
 	_dirty = true
-	if not story.guest:
+	if keep and not story.guest:
 		save()
 
 
@@ -593,6 +782,15 @@ func _scan() -> void:
 		var os := _os(side)
 		if os == null or not _mine(side):
 			continue
+		var on: bool = os.state == "running"
+		if on != bool(state.power[side]):
+			if on and not (state.uploads[side] as Dictionary).is_empty():
+				os.open_app("upload")          # (it carries on from where it was)
+			if story.guest:
+				Net.request("br", ["power", side, on])
+			else:
+				state.power[side] = on
+				_touch()
 		var now := on_disk(os.vfs)
 		if now == state.files[side]:
 			continue
@@ -694,6 +892,9 @@ func remote(from: int, args: Array) -> void:
 			var r := act(str(args[1]), args[2], from, str(args[3]))
 			if r.msg != "":
 				Net.send_to(from, "br_msg", [r.msg])
+		"power":
+			state.power[str(args[1])] = bool(args[2])
+			_touch()
 		"files":
 			_last_owner[str(args[1])] = from
 			set_files(str(args[1]), args[2], from)
@@ -751,6 +952,7 @@ const RULES := """<h2>Rules</h2>
 <p><b>Nobody here will ask who you are.</b> Not your name, not where you work, not to meet. If somebody does, they're not one of us. Look how long they've been here and how many deals they've done.</p>
 <p><b>Haggle, but listen.</b> People tell you when they've had enough. Once they've gone they've gone.</p>
 <p><b>Don't keep it.</b> When it's sold, delete it, and then empty the bin. The bin's the first place they look.</p>
+<p><b>Sending takes a while.</b> A few minutes, more over a bad line. It has to stay on your computer till it's gone, and so does the computer. You can walk away from it. Plenty of people leave it going all night.</p>
 <h3>When the hospital's on to you</h3>
 <ul><li>The login page starts putting up notices. Read them.
 <li>It says 2 users on your line, and you're only one.
@@ -778,6 +980,8 @@ func _board_page() -> String:
 			pay = "<font color=#707070>sold</font>"
 		elif j.status == "gone":
 			pay = "<font color=#707070>gone</font>"
+		elif j.sending != "":
+			pay += " <font color=#707070>(sending)</font>"
 		t += "<a href=\"%sjob?id=%s\"><b>%s</b></a> &nbsp; %s &nbsp; <font size=2>here since %s, %d deals</font><br>%s<br><br>" % [URL, j.id, j.from, pay, j.since, int(j.deals), _start_of(str(j.ask))]
 	return t.trim_suffix("<br><br>") + "</p>"
 
@@ -815,19 +1019,34 @@ func _job_page(query: String, side: String) -> String:
 	if j.status == "gone":
 		return t + "<hr><p><i>%s has left.</i></p>" % j.from
 	if float(j.busy) > 0.0:
-		return t + "<p><i>%s</i></p>" % ("Sending the file..." if j.what == "sending" else "%s is typing..." % j.from)
+		return t + "<p><i>%s is typing...</i></p>" % j.from
+	if j.sending != "":
+		var u: Dictionary = state.uploads[j.sending]
+		if u.is_empty():
+			return t
+		var n := int(float(u.p) * 20.0)
+		t += "<p>Sending %s%s<br><font color=#8fd08f>%s</font><font color=#404040>%s</font> %d%%<br><i>%s</i></p>" % [Records.file_name(u.rec), "" if j.sending == side else " from the other computer",
+			"#".repeat(n), "#".repeat(20 - n), n * 5, u.why + " It'll carry on when it can." if u.why != "" else "Sending: %s left." % Records.how_long(float(u.left))]
+		t += "<p><font size=2>Leave the file where it is until it's gone. It carries on by itself while the computer's on.</font></p>"
+		return t + ("<ul><li><a href=\"%s\">Stop sending it</a></ul>" % _do("stop", [j.id]) if j.sending == side else "")
 	t += "<p>On the table: <b><font color=#8fd08f>%s</font></b></p><ul>" % _coins(int(j.offer))
 	t += "<li><a href=\"%s\">Hold out for more</a>" % _do("more", [j.id])
 	if not j.bluffed:
 		t += "<li><a href=\"%s\">Say somebody else wants it too</a>" % _do("bluff", [j.id])
 	var here := _files_here(side)
+	var busy: Dictionary = state.uploads[side]
 	for rec in here:
 		if not j.peeked:
 			t += "<li><a href=\"%s\">Show them one line of %s</a>" % [_do("peek", [j.id, rec]), Records.file_name(rec)]
-		t += "<li><a href=\"%s\"><b>Send %s for %s</b></a>" % [_do("send", [j.id, rec]), Records.file_name(rec), _coins(int(j.offer))]
+		if not busy.is_empty():
+			continue
+		var secs := send_secs(rec)
+		t += "<li><a href=\"%s\"><b>Send %s for %s</b></a> <font size=2>(%s)</font>" % [_do("send", [j.id, rec]), Records.file_name(rec), _coins(int(j.offer)), Records.how_long(secs / maxf(_send_rate(side, secs), 0.1))]
 		if j.id in ["kessler", "hargreaves"] and rec == j.who:
 			t += "<li><a href=\"%s\">Send %s and tell them to keep their money</a>" % [_do("free", [j.id, rec]), Records.file_name(rec)]
 	t += "</ul>"
+	if not busy.is_empty():
+		t += "<p><font size=2>This computer's still sending %s. One at a time.</font></p>" % Records.file_name(busy.rec)
 	if here.is_empty():
 		t += "<p><font size=2>You've got nothing on this computer to send. Work out who they mean, find them in the hospital's computer and download their file.</font></p>"
 	return t

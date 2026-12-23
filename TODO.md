@@ -104,7 +104,7 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] Dark web: people ask for one person's file and you find them, download it and sell it, with haggling and blackmail. No more downloading everything. (bbs.nightowls.net/backroom, night 3 on; see docs/design/hacking-system.md)
 - [x] How you get caught, and how you can tell you're being found out: notices, "2 users on this line", Dale ringing, Keith's questions, the phone ringing once, noise and clicks on the line. Then the police come to look at the PC: delete the files and empty the bin.
 - [ ] Play-test: tune the back room's prices and how fast the hospital notices.
-- [ ] Overnight file transfers that run while the shift goes on, finishing before 07:00 (basic downloads exist: one person's file at a time, about a minute each, saved to C:\DOWNLOADS; the overnight/background version is still to do)
+- [x] Overnight file transfers: downloads take 1 to 2 minutes (about twice that on the old PC), and selling a file means sending it, 3 to 10 minutes. They run while the shift goes on; still going at 07:00, the PC can be left on (click the logbook twice) and it's done by the next night. (scripts/story/back_room.gd, tools/overnight_test.gd)
 - [x] Risk of getting caught grows with each action
 - [x] Decide what happens when caught (fired, game over, or a fine)
 - [ ] Decide the exact payoff: coins from bribes, story info, or both
@@ -247,7 +247,7 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] Second PC uses: download, browse, log, and transfer files from PC to PC between the two huts. The transfer is much faster than the internet but still slow.
 - [x] Once connected, share the main hut's internet with the second hut. The link can be turned on and off from the main hut. (HutNet: "Let OLD-PC use the phone line".)
 - [x] Shared internet is much slower, so the two huts can do two things at once, but each gets a slower connection.
-- [ ] Downloads are much slower than now. A download runs for the whole shift, or until the PC is left on to the next shift.
+- [x] Downloads are slower than they were, slower still on the old PC, and can be left running to the next shift. (The owner's numbers, 23 Dec: a bit over a minute; 3-10 minutes to send one.)
 
 ## Night 3 people and dialog
 

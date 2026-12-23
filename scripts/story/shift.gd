@@ -660,7 +660,7 @@ func _auto_leave() -> void:
 		await _frame()
 	inspect.close()
 	var desk = world.props.desktop
-	while desk.is_on():
+	while desk.is_on() and not _left_on:
 		desk.shut_down("shutdown")
 		await _frame()
 	while not _pc_off:
@@ -936,6 +936,8 @@ func _setup_back_room() -> void:
 		back_room.put_files_back(side)
 	if guest:
 		return
+	if back_room.left_on:
+		world.props.desktop.power_on(true)
 	hack.warned.connect(_hospital_suspects)
 	hack.found.connect(func(in_hut: bool): events.computer_found(in_hut))
 	back_room.plant_sold.connect(func(in_hut: bool): events.computer_found(in_hut, true))
@@ -1143,23 +1145,29 @@ func _shift_over() -> void:
 	if Net.active():
 		Net.send("hud", ["notify", ["07:00. The shift is over. %s clocks out for the team." % Net.label(1), 9.0]])
 		hud.relay_paused = true   # the clock-out is the host's job (they press NEXT NIGHT too)
-	hud.add_objective("pc", "Shut down the PC")
+	var job: String = _pc_busy()       # (it can be left on to finish something off)
+	hud.add_objective("pc", "Shut down the PC" + (", or leave it on to finish" if job != "" else ""))
 	hud.add_objective("out", "Clock out: sign the logbook")
 	world.ambience.strike(7)   # the church clock, over the canal
 	world.props.logbook_interact.prompt = "Logbook (clock out)"
-	hud.notify("07:00. Your shift is over. Turn off the PC and clock out.", 9.0)
-	hud.say("", "(07:00. The shift is over. Turn off the PC, then clock out in the logbook.)", 6.0)
+	if job != "":
+		hud.notify("07:00. Your shift is over. The PC's still %s. Turn it off, or leave it on all day to finish." % job, 9.0)
+		hud.say("", "(07:00. The shift is over. The PC's still %s.)" % job, 6.0)
+	else:
+		hud.notify("07:00. Your shift is over. Turn off the PC and clock out.", 9.0)
+		hud.say("", "(07:00. The shift is over. Turn off the PC, then clock out in the logbook.)", 6.0)
 	if _to_end == "report":   # (testing: straight to the end screen)
 		return
 	var desk = world.props.desktop
-	while desk.is_on():
+	while desk.is_on() and not _left_on:
 		await _frame()
 	_pc_off = true
 	hud.complete_objective("pc")
-	hud.notify("PC off. Now clock out in the logbook.", 5.0)
-	if roam and roam.outside:
-		hud.notify_local("You're outside. Go back in through the door to sign the logbook.", 6.0)
-	await clocked_out
+	if not _left_on:
+		hud.notify("PC off. Now clock out in the logbook.", 5.0)
+		if roam and roam.outside:
+			hud.notify_local("You're outside. Go back in through the door to sign the logbook.", 6.0)
+		await clocked_out
 	hud.complete_objective("out")
 	world.ambience.play_ui("pen_sign", -10.0)
 	await _wait(1.0)
@@ -1219,6 +1227,15 @@ func _leave_booth() -> void:
 	await _wait(0.5)
 
 
+## Going home with the PC still on, to finish what it's doing (back_room.gd). It takes a second click.
+var _left_on := false
+var _leave_on_by := 0
+
+
+func _pc_busy() -> String:
+	return back_room.running("booth") if back_room else ""
+
+
 func _on_logbook() -> void:
 	if not _shift_done:
 		if night >= 2 and not inspect.is_open:
@@ -1229,7 +1246,14 @@ func _on_logbook() -> void:
 	elif guest:
 		hud.notify_local("%s clocks out for the team." % Net.label(1), 3.0)
 	elif not _pc_off:
-		hud.notify_local("Shut down the PC before you clock out.", 4.0)
+		var job := _pc_busy()
+		if job == "":
+			hud.notify_local("Shut down the PC before you clock out.", 4.0)
+		elif Time.get_ticks_msec() < _leave_on_by:
+			_left_on = true
+		else:
+			_leave_on_by = Time.get_ticks_msec() + 15000
+			hud.notify_local("The PC's still %s. Click the logbook again to leave it on all day, or shut it down first." % job, 8.0)
 	else:
 		clocked_out.emit()
 
@@ -1745,7 +1769,7 @@ func _summary() -> void:
 		ev.total += files_tonight
 		ev.rows.append({"name": "The back room", "delta": files_tonight, "verdict": "for what you found out"})
 	if back_room:
-		back_room.save()
+		back_room.overnight()
 	if Net.active():   # co-op: the team's quota is what tonight brought in (4 coins, +2 every 3 nights)
 		ev["quota"] = [4 + 2 * int(maxi(0, night - 3) / 3), ev.earned + ev.bonus]
 	if spent_tonight > 0:

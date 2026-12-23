@@ -128,7 +128,8 @@ func _log(text: String) -> void:
 ## Checks that this player may use the PC right now.
 ## The old hut's PC (co-op), over the radio link: slower, but the trace goes back to a hut nobody
 ## uses, so every action adds about half the risk. It has its own owner, so it doesn't fight the booth's.
-const HUT_SPEED := 0.6
+const HUT_SPEED := 0.5
+const SHARED := 0.75               ## ...and with something being sent down the same phone line
 
 
 func _allowed(player_id: int, hut := false) -> String:
@@ -156,10 +157,12 @@ func _hut_note(hut: bool, text: String) -> void:
 
 ## How fast a transfer runs: over the radio it's slower, and slower still in the rain.
 func speed() -> float:
+	var br = story.get("back_room")
+	var k := SHARED if br != null and br.any_sending() else 1.0
 	if not state.get("via_hut", false):
-		return 1.0
+		return k
 	var link = story.events.link if story.events else null
-	return HUT_SPEED * (link.download_rate() if link else 1.0)
+	return k * HUT_SPEED * (link.download_rate() if link else 1.0)
 
 
 func connect_to(ip: String, player_id: int, hut := false) -> Dictionary:
@@ -358,7 +361,7 @@ func _watch(delta: float) -> void:
 	if not state.logged_in:
 		return
 	_on_line += delta
-	add_heat(delta * 0.1)
+	add_heat(delta * 0.07)
 	var at := stage()
 	if keith_off:
 		return

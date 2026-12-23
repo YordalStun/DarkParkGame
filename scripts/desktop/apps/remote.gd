@@ -28,6 +28,7 @@ var _hit_ids: Array = []
 var _card: Label
 var _get: Button
 var _what: Label
+var _eta: Label
 var _bar_dl: Control
 var _users: Label
 var _banner: Label
@@ -190,6 +191,7 @@ func _build() -> void:
 	_what = _label("", Vector2(14, 192), _find)
 	_bar_dl = _bar(Vector2(210, 195), Vector2(216, 10), Color(0.05, 0.1, 0.55))
 	_find.add_child(_bar_dl)
+	_eta = _label("", Vector2(210, 207), _find)
 
 	# ---- somebody on the line
 	_chat = Control.new()
@@ -346,6 +348,9 @@ func _refresh() -> void:
 	_get.text = "Saved" if got else ("Carry on" if st.partial.has(open) else "Download this file")
 	var busy: String = st.downloading
 	_what.text = "Getting %s   %d%%" % [hack.Records.file_name(busy), int(st.progress * 100.0)] if busy != "" else ""
+	_eta.text = ""
+	if busy != "":
+		_eta.text = "%s left" % hack.Records.how_long(hack.Records.seconds(busy) * (1.0 - st.progress) / maxf(hack.speed(), 0.1))
 	_bar_dl.visible = busy != ""
 	_set_bar(_bar_dl, st.progress)
 	_set_bar(_risk, story.risk / 100.0)
@@ -361,4 +366,4 @@ func _summary(id: String) -> String:
 	var t := "%s\nNo. %s   %s\n%s%s\n" % [p.name, p.no, p.kind, (p.job + "\n") if p.job != "" else "", p.where]
 	if p.plate != "":
 		t += "Vehicle  %s\n" % p.plate
-	return t + "%d KB, about %d s" % [p.kb, int(hack.Records.seconds(id) / maxf(hack.speed() if hack.state.via_hut else 1.0, 0.1))]
+	return t + "%d KB, %s" % [p.kb, hack.Records.how_long(hack.Records.seconds(id) / maxf(hack.speed(), 0.1))]

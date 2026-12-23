@@ -178,8 +178,10 @@ func _hack() -> void:
 			h.hang_up("HUNG UP")
 	var br = story.back_room
 	for j in br.state.jobs:
-		if j.status == "open" and j.id != "plant" and br.state.files.booth.get(j.who, "") == "disk" and _once("br_" + j.id):
+		if j.status == "open" and j.id != "plant" and br.state.uploads.booth.is_empty() and br.state.files.booth.get(j.who, "") == "disk" and _once("br_" + j.id):
 			print("BOT %s: selling %s to %s for %d" % [NightClock.time_text(), h.Records.file_name(j.who), j.from, j.offer])
+			if not world.props.desktop.is_on():      # (it has to be on to send anything)
+				world.props.desktop.power_on(true)
 			br.act("send", [j.id, j.who], story.local_player_id, "booth")
 
 

@@ -128,7 +128,15 @@ static func search(query: String) -> Array:
 
 ## Seconds the file takes over the booth's line.
 static func seconds(id: String) -> float:
-	return 30.0 + float(info(id).get("kb", 40)) * 0.6
+	return 50.0 + float(info(id).get("kb", 40)) * 0.4
+
+
+## "about 3 minutes", for anything that takes a while.
+static func how_long(sec: float) -> String:
+	if sec < 50.0:
+		return "less than a minute"
+	var m := int(round(sec / 60.0))
+	return "about %d minute%s" % [m, "" if m == 1 else "s"]
 
 
 static func file_name(id: String) -> String:
