@@ -46,6 +46,8 @@ so the multiplayer build session can work from this file without the original ch
 - A client's click/key calls `hud.choice_picked` -> RPC to host -> `dialog.submit_choice(index, player_id)`.
   Answers from anyone but `talker`, outside a question, or with a bad index are ignored (tested).
 - Effects (`flag`, `coins`, `risk`, `note`) are applied once, on the host, by `story._apply_effect`.
+  A `note` goes in the notepad of the guard who had the conversation (`story.note_for(who, text)`); what the
+  journal learns from it is the team's.
   Clients get the new `flags`/`dialog_coins`/`risk` from the host.
 - `story.player_ids` and `story.local_player_id` exist; the `TODO(coop)` comments in `shift.gd` mark the
   places that need the real player id.

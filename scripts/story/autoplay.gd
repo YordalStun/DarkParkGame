@@ -341,6 +341,7 @@ func _finish(ok: bool, why: String) -> void:
 			extra = " hack(logged_in=%s downloads=%d risk=%d)" % [story.hack.state.logged_in, story.hack.state.downloaded.size(), story.risk]
 		print("BOT RESULT: PASS (%s) coins=%d success=%s wrong=%d%s" % [why, ev.total, ev.success, ev.wrong.size(), extra])
 		if mode == "coop_host":
+			print("BOT coop: my own notepad: %s" % str((story.notes as String).split("\n", false)))
 			print("BOT coop: entries=%d results=%s" % [story.entries.size(), str(story.results.map(func(r): return r.name + ":" + r.decided + ("c" if r.checked else "-")))])
 			await get_tree().create_timer(3.0).timeout   # let the guest get the report
 		for w in ev.wrong:

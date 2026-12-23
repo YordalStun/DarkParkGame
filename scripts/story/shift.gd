@@ -800,7 +800,9 @@ func toggle_journal() -> void:
 
 
 func open_notes() -> void:
-	if _call_done:
+	if guest:
+		Net.request("notes_open")     # (somebody's writing the ward's changes down)
+	elif _call_done:
 		_notes_opened_since_call = true
 	if inspect.is_open:
 		if inspect.mode == "notes":
@@ -1099,10 +1101,25 @@ func _apply_effect(e: Dictionary) -> void:
 	if e.has("risk"):
 		add_risk(int(e.risk))
 	if e.has("note"):
-		notes += ("\n" if notes != "" else "") + str(e.note)
-		if journal:
-			journal.learn(str(e.note))
-		list_changed.emit()
+		note_for(dialog.talker, str(e.note))
+
+
+## Host: something gets written down in the notepad of the guard who heard it (`who`). Everybody has their own
+## pad. What the journal makes of it is the team's.
+func note_for(who: int, text: String) -> void:
+	if who != local_player_id and Net.players.has(who):
+		Net.send_to(who, "note", [text])
+	else:                       # (us, or somebody who's since gone)
+		jot(text)
+	if journal:
+		journal.learn(text)
+
+
+## This guard's own notepad gets a line added to it (also if they've got it open).
+func jot(text: String) -> void:
+	notes += ("\n" if notes != "" else "") + text
+	inspect.add_note(text)
+	list_changed.emit()
 
 
 # ------------------------------------------------------------------ end of the shift
@@ -2663,6 +2680,9 @@ func remote_action(from: int, what: String, args: Array) -> void:
 	if journal and journal.remote_action(from, what, args):
 		return
 	match what:
+		"notes_open":
+			if _call_done:
+				_notes_opened_since_call = true
 		"boot_open":
 			_host_open_boot(_boot_model(str(args[0])), from)
 		"boot_take":
@@ -2888,6 +2908,8 @@ func guest_event(what: String, a: Array) -> void:
 	if journal and journal.guest_event(what, a):
 		return
 	match what:
+		"note":
+			jot(str(a[0]))
 		"n3_crate":
 			_crate_in(a[0], bool(a[1]))
 		"n3_hutbox":

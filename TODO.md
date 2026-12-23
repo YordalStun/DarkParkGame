@@ -117,7 +117,7 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [ ] Every new night-three feature goes through one function that takes a player id (see the rules in coop-notes.md)
 - [x] Co-op: everyone sees the PC's screen. Whoever is using a PC sends a small picture of it a few times a second (scripts/net/screen_share.gd); works for the booth's PC and the second hut's.
 - [ ] Co-op: more arrivals per extra guard (the risk meter already rises faster; numbers still to tune)
-- [ ] Co-op: guests' notepads are their own (dialog "note" effects only reach the host's)
+- [x] Co-op: every guard has their own notepad: whoever had the conversation (or found the note) gets it written in theirs
 - [ ] Co-op: test over a real LAN / the internet (so far tested with two copies on one machine; port 24680, or Hamachi/ZeroTier)
 
 ## Night 3 objectives and set pieces (see docs/design/night-three-lore.md)

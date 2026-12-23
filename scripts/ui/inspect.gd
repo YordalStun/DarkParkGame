@@ -348,6 +348,16 @@ func show_notes(text: String, on_change: Callable) -> void:
 	_notes_edit.set_caret_line.call_deferred(_notes_edit.get_line_count() - 1)
 
 
+## Something's been written in it while it's open: put it at the end, and leave the typing where it was.
+func add_note(text: String) -> void:
+	if not is_open or mode != "notes":
+		return
+	var at := Vector2i(_notes_edit.get_caret_column(), _notes_edit.get_caret_line())
+	_notes_edit.text += ("\n" if _notes_edit.text != "" else "") + text
+	_notes_edit.set_caret_line(at.y)
+	_notes_edit.set_caret_column(at.x)
+
+
 func _build_notes() -> void:
 	_notes = Panel.new()
 	var sb := StyleBoxFlat.new()

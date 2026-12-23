@@ -256,6 +256,18 @@ func _night_three() -> void:
 # ------------------------------------------------------------------ the save
 func _saving() -> void:
 	await load_night(4)
+	# (The notepad, while we're here: something heard goes in it, also with it open in front of you.)
+	story.open_notes()
+	await pause(0.3)
+	var pad: TextEdit = story.inspect._notes_edit
+	pad.insert_text_at_caret("Row C?")
+	await pause(0.2)
+	pad.set_caret_column(3)
+	story._apply_effect({"note": "Kevin Platt: dog = Biscuit"})
+	check("something heard goes in the notepad, under what you were writing", story.notes == "Row C?\nKevin Platt: dog = Biscuit" and pad.text == story.notes, [story.notes, pad.text])
+	check("...and you can go on writing where you were", pad.get_caret_line() == 0 and pad.get_caret_column() == 3, [pad.get_caret_line(), pad.get_caret_column()])
+	story.inspect.close("done")
+	await pause(0.3)
 	sg.set_stash(["guitar", "radio"])
 	sg.add_upgrade("pick_lock")
 	sg.set_story("baxter_deal")

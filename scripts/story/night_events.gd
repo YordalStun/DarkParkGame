@@ -318,17 +318,16 @@ func _read_note() -> void:
 	if story.guest:
 		Net.request("n3_note")
 	else:
-		found_note()
+		found_note(story.local_player_id)
 
 
-## Host: the dealer note is found (by anyone).
-func found_note() -> void:
+## Host: the dealer note is found (by `who`, who writes it down).
+func found_note(who: int) -> void:
 	if story.flags.get("dealer_note", false):
 		return
 	story.flags["dealer_note"] = true
 	SaveGame.set_story("dealer_note")
-	story.notes += ("\n" if story.notes != "" else "") + "Note by the alarm car: 'DEALER - BAXTER, Medical Records. Back of the lot, by the fence.'"
-	story.list_changed.emit()
+	story.note_for(who, "Note by the alarm car: 'DEALER - BAXTER, Medical Records. Back of the lot, by the fence.'")
 	if is_instance_valid(_note):
 		_note.queue_free()
 	Net.send("n3_note_gone")
@@ -389,10 +388,7 @@ func _baxter_next(who: int) -> void:
 	SaveGame.set_story("baxter_want", w)
 	var name: String = BootItems.info(w)[0]
 	await hud.say("Baxter", "Oh, and I've somebody asking for %s. If you come across one. I'll see you right." % name, 4.0)
-	var note := "Baxter: he's after %s. He'll pay well over the odds for it" % name
-	story.notes += ("\n" if story.notes != "" else "") + note
-	if story.journal:
-		story.journal.learn(note)
+	story.note_for(who, "Baxter: he's after %s. He'll pay well over the odds for it" % name)
 	story._tell(who, "Baxter wants %s next time." % name, 5.0)
 
 
@@ -1896,7 +1892,7 @@ func remote_action(from: int, what: String, _args: Array) -> bool:
 		"n3_check_car":
 			_check_car()
 		"n3_note":
-			found_note()
+			found_note(from)
 		"n3_police_talk":
 			police_talk(from)
 		"n3_buy_lock":
