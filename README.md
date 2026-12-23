@@ -112,7 +112,9 @@ in another (use different `HOME`s so the saves don't clash).
 
 ## Controls
 
-The game is played entirely with the mouse.
+Nights one and two are played with the mouse. From night three you walk about too. Pause (Esc), then CONTROLS, has the
+list, the mouse speed, and a button for each key you can change (W A S D, E, G, J and N). The game's own hints always
+name the keys you've picked, and in co-op everybody has their own.
 
 | Input | Action |
 |---|---|
@@ -127,6 +129,8 @@ The game is played entirely with the mouse.
 | F12 | Testing menu (pause screen): see [below](#the-testing-menu) |
 | G (or the GET UP button) | Night three on: get up / sit back down in the desk chair |
 | WASD / arrows + mouse | Walk and look while standing (night three on, and at the end of every shift) |
+| J | Journal |
+| N | Notepad |
 | E (standing) | Use what's in the middle of the view: the back door takes you out into the car park and back in |
 
 Developer keys (for testing the atmosphere):

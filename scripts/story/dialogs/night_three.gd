@@ -214,7 +214,7 @@ static func dale_call(night := 3) -> Array:
 	return [
 		["Dale", "Dave. Sunday. Same drill: name on the list, card in date, plate matches."],
 		["Dale", "Kevin Platt's on the list proper now. And Mick Doyle's back, supposedly."],
-		["Dale", "Patrols are back on, if you fancy stretching your legs. G to get up. Take the torch."],
+		["Dale", "Patrols are back on, if you fancy stretching your legs. {chair} to get up. Take the torch."],
 		["Dale", "Bad news: payroll's frozen. Head office cock-up. No wages tonight, I'm sorry."],
 		["Dale", "Ward Seven might ring with a change to the list. Write it down."],
 		["Dale", "And the police are doing walk-rounds. There's been break-ins this side of town."],

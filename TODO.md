@@ -60,7 +60,8 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [ ] Baxter's own arc (why he's ill, who he sells for). His lines hint at it now (money he owes "them", being ill), nothing is decided.
 - [ ] Spread night three's new things out: a lot happens at once (tasks, the alarm, the police, Baxter, the shop). Maybe move some to night four.
 - [ ] Kessler and the car in Row C: a payoff for the creepy thread from nights one and two.
-- [ ] Quality of life: save and quit mid-night, mouse sensitivity and key rebinding, a list of the controls on the pause screen.
+- [x] Quality of life: a CONTROLS tab on the pause screen, with every control listed, keys you can change and the mouse speed.
+- [ ] Quality of life: save and quit mid-night.
 
 ## Desktop and in-game PC
 

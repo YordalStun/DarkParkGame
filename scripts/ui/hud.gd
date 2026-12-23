@@ -171,7 +171,7 @@ func _make_cursors() -> void:
 
 
 func set_prompt(text: String) -> void:
-	_prompt.text = text.to_upper()
+	_prompt.text = Settings.keyed(text.replace("[E]", "[{use}]").replace("(E:", "({use}:")).to_upper()
 	Input.set_custom_mouse_cursor(_cursor_ring if text != "" else _cursor_dot, Input.CURSOR_ARROW, Vector2(8, 8))
 
 
@@ -197,6 +197,7 @@ func set_zoomed(z: bool) -> void:
 
 
 func set_paused(p: bool) -> void:
+	_stop_binding()
 	paused = p
 	_pause.visible = p
 	if p:
@@ -274,7 +275,7 @@ func _build_pause_menu() -> void:
 	holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	holder.custom_minimum_size = Vector2(796, 460)
 	v.add_child(holder)
-	for t in ["SOUND", "GRAPHICS", "TESTING"]:
+	for t in ["SOUND", "GRAPHICS", "CONTROLS", "TESTING"]:
 		var b := _menu_button(t, 26)
 		b.toggle_mode = true
 		b.pressed.connect(func(): show_tab(t))
@@ -304,11 +305,13 @@ func _build_pause_menu() -> void:
 	tabs.add_child(quit)
 	_build_mixer(_pages["SOUND"].get_child(0))
 	_build_graphics(_pages["GRAPHICS"].get_child(0))
+	_build_controls(_pages["CONTROLS"].get_child(0))
 	_build_testing(_pages["TESTING"].get_child(0))
 	show_tab("SOUND")
 
 
 func show_tab(t: String) -> void:
+	_stop_binding()
 	for k in _pages:
 		_pages[k].visible = k == t
 		_tab_btns[k].set_pressed_no_signal(k == t)
@@ -413,6 +416,123 @@ func _build_graphics(page: Control) -> void:
 	_caption(page, "RETRO LOOK")
 	_toggle_row(page, "15-bit colour and dither", "retro_colour")
 	_toggle_row(page, "Film grain", "grain")
+
+
+# ------------------------------------------------------------------ CONTROLS
+var _binding := ""            ## the job waiting for a key ("" = none)
+var _key_btns := {}
+var _key_note: Label
+var _look_row: Dictionary
+var _look_tick: CheckBox
+const FIXED_KEYS := [["Mouse, left button", "Use what you're pointing at"], ["Mouse, right button", "Step back, sit back"],
+	["Arrow keys", "Walk, as well as the keys above"], ["Esc", "Close, step back, then this screen"],
+	["Space, Enter or a click", "Next line, on the phone"], ["1 to 4, or a click", "Pick what to say"],
+	["Tab", "Turn the journal's page"], ["F11", "Full screen"], ["F12", "The testing menu"]]
+
+
+func _build_controls(page: Control) -> void:
+	_caption(page, "MOUSE, WHEN YOU'RE ON YOUR FEET")
+	_look_row = _slider_row(page, "Speed", 1.0, func(v): Settings.set_look(v, Settings.look_invert))
+	_look_row.slider.max_value = Settings.LOOK_MAX
+	_look_row.slider.min_value = Settings.LOOK_MIN
+	_look_row.slider.step = 0.05
+	_look_row.row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_look_row.row.get_child(0).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_look_row.row.get_child(0).custom_minimum_size = Vector2(80, 0)
+	_look_tick = CheckBox.new()
+	_look_tick.text = "Upside down (push the mouse away to look down)"
+	_look_tick.focus_mode = Control.FOCUS_NONE
+	_look_tick.add_theme_font_override("font", _font)
+	_look_tick.add_theme_font_size_override("font_size", 26)
+	_style_check(_look_tick)
+	_look_tick.toggled.connect(func(on): Settings.set_look(Settings.look_speed, on))
+	page.add_child(_look_tick)
+	_caption(page, "KEYS  (click one to change it)")
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 4)
+	page.add_child(grid)
+	var ids: Array = Settings.KEY_ROWS.keys()
+	for i in 4:                       # walking on the left, everything else on the right
+		for id in [ids[i], ids[i + 4]]:
+			var l := _label(26, Color(0.85, 0.85, 0.8))
+			l.reparent(grid)
+			l.text = Settings.KEY_ROWS[id]
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			l.custom_minimum_size = Vector2(200, 0)
+			var b := _menu_button("", 24)
+			b.custom_minimum_size = Vector2(160, 0)
+			b.pressed.connect(_start_binding.bind(id))
+			grid.add_child(b)
+			_key_btns[id] = b
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	page.add_child(row)
+	var back := _menu_button("PUT THEM ALL BACK", 22)
+	back.pressed.connect(func():
+		_stop_binding()
+		Settings.reset_controls()
+		_key_note.text = "Everything's back to how it came.")
+	row.add_child(back)
+	_key_note = _label(22, Color(0.5, 0.78, 1.0))
+	_key_note.reparent(row)
+	_key_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_caption(page, "THESE STAY AS THEY ARE")
+	var fixed := GridContainer.new()
+	fixed.columns = 2
+	fixed.add_theme_constant_override("h_separation", 24)
+	page.add_child(fixed)
+	for f in FIXED_KEYS:
+		for i in 2:
+			var l := _label(22, Color(0.85, 0.85, 0.8) if i == 0 else Color(0.6, 0.6, 0.55))
+			l.reparent(fixed)
+			l.text = f[i]
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	Settings.keys_changed.connect(_show_keys)
+	_show_keys()
+
+
+func _show_keys() -> void:
+	for id in _key_btns:
+		_key_btns[id].text = Settings.key_name(id)
+	_look_row.slider.set_value_no_signal(Settings.look_speed)
+	_look_row.pct.text = "%d%%" % int(round(Settings.look_speed * 100.0))
+	_look_tick.set_pressed_no_signal(Settings.look_invert)
+	if _roam_btn:
+		_roam_btn.text = Settings.keyed(_roam_btn.get_meta("text", ""))
+	if _objectives.size() > 0:
+		_refresh_objectives()
+
+
+func _start_binding(id: String) -> void:
+	_stop_binding()
+	_binding = id
+	_key_btns[id].text = "PRESS A KEY"
+	_key_note.text = "Esc leaves it as it is."
+
+
+func _stop_binding() -> void:
+	if _binding == "":
+		return
+	_binding = ""
+	_key_note.text = ""
+	_show_keys()
+
+
+func _bind(code: int) -> void:
+	var id := _binding
+	if code == KEY_ESCAPE:
+		_stop_binding()
+		return
+	if not Settings.key_free(code):
+		_key_note.text = "%s always does the same job. Try another." % Settings.KEYS_TAKEN.get(code, OS.get_keycode_string(code))
+		return
+	_stop_binding()
+	var other: String = Settings.set_key(id, code)
+	_key_note.text = "%s: %s." % [Settings.KEY_ROWS[id], Settings.key_name(id)]
+	if other != "":
+		_key_note.text = "Swapped: %s is now %s." % [Settings.KEY_ROWS[other].to_lower(), Settings.key_name(other)]
 
 
 ## Buttons for trying things out without playing a whole night. main.gd does the work.
@@ -537,6 +657,7 @@ func say(speaker: String, text: String, seconds := -1.0, click_through := false)
 	if Net.active():
 		click_through = false   # co-op: nobody waits for one player's click
 	_relay("say", [speaker, text, seconds, click_through])
+	text = Settings.keyed(text)
 	if overhearing:   # co-op: someone else's conversation goes in the small feed under the objectives
 		overheard(speaker, text)
 		if seconds < 0.0:
@@ -634,7 +755,7 @@ func _say_babble(wav: AudioStreamWAV, id: int) -> void:
 ## A short notice at the top of the screen ("A car has pulled up at the barrier").
 func notify(text: String, seconds := 4.0) -> void:
 	_relay("notify", [text, seconds])
-	_note.text = text
+	_note.text = Settings.keyed(text)
 	_note_id += 1
 	var id := _note_id
 	var tw := create_tween()
@@ -937,7 +1058,7 @@ func set_main(text: String) -> void:
 func _refresh_objectives() -> void:
 	var t := ""
 	if _main != "":
-		t += "[color=#f0a0a0]MAIN JOB[/color]  [color=#9a9a90](J)[/color]\n[color=#f4dcc0]%s[/color]\n" % _main
+		t += "[color=#f0a0a0]MAIN JOB[/color]  [color=#9a9a90](%s)[/color]\n[color=#f4dcc0]%s[/color]\n" % [Settings.key_name("journal"), _main]
 	t += "[color=#e8c070]OBJECTIVES[/color]"
 	for o in _objectives:
 		if o.done:
@@ -1138,6 +1259,11 @@ func _pick_choice(i: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if _binding != "" and event is InputEventKey:
+		get_viewport().set_input_as_handled()
+		if event.pressed and not event.echo:
+			_bind(event.keycode)
+		return
 	if not _choice_open or not _choice_can_answer or paused:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -1247,7 +1373,7 @@ func _next_tip() -> void:
 		_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_tip_label.custom_minimum_size = Vector2(420, 0)
 	var t: Array = _tips.pop_front()
-	_tip_label.text = t[0]
+	_tip_label.text = Settings.keyed(t[0])
 	_tip_box.visible = true
 	_tip_box.modulate.a = 0.0
 	await _frame()
@@ -1365,5 +1491,6 @@ func set_roam_button(text: String) -> void:
 		_roam_btn.offset_bottom = -22
 		_roam_btn.pressed.connect(func(): roam_pressed.emit())
 		add_child(_roam_btn)
-	_roam_btn.text = text
+	_roam_btn.text = Settings.keyed(text)
+	_roam_btn.set_meta("text", text)      # (with the key left open, for when it's changed)
 	_roam_btn.visible = text != ""

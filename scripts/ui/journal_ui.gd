@@ -312,17 +312,18 @@ func _input(event: InputEvent) -> void:
 	if not is_open:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.keycode:
-			KEY_J, KEY_ESCAPE:
+		var does: String = Settings.action_for(event.keycode)
+		match KEY_ESCAPE if does == "journal" else KEY_LEFT if does == "left" else KEY_RIGHT if does == "right" else event.keycode:
+			KEY_ESCAPE:
 				close()
 				get_viewport().set_input_as_handled()
 			KEY_TAB:
 				turn_to((tab + (TABS.size() - 1 if event.shift_pressed else 1)) % TABS.size())
 				get_viewport().set_input_as_handled()
-			KEY_LEFT, KEY_A:
+			KEY_LEFT:
 				turn_to(maxi(0, tab - 1))
 				get_viewport().set_input_as_handled()
-			KEY_RIGHT, KEY_D:
+			KEY_RIGHT:
 				turn_to(mini(TABS.size() - 1, tab + 1))
 				get_viewport().set_input_as_handled()
 

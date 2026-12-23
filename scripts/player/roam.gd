@@ -136,9 +136,9 @@ func get_up() -> void:
 	_busy = false
 	_refresh()
 	if not SaveGame.tip_seen("roam"):
-		hud.tip("roam", "You're up. WASD to walk, mouse to look. The door at the back takes you outside (E). G or right click sits you back down.")
+		hud.tip("roam", "You're up. {move} to walk, mouse to look. The door at the back takes you outside ({use}). {chair} or right click sits you back down.")
 	else:
-		hud.notify_local("WASD to walk. E on the door to go out. G to sit back down.", 4.0)
+		hud.notify_local("{move} to walk. {use} on the door to go out. {chair} to sit back down.", 4.0)
 
 
 func sit_down() -> void:
@@ -228,9 +228,9 @@ func _refresh() -> void:
 	if not enabled:
 		hud.set_roam_button("")
 	elif camera.state == camera.State.SEATED:
-		hud.set_roam_button("GET UP  [G]")
+		hud.set_roam_button("GET UP  [{chair}]")
 	elif standing() and not outside:
-		hud.set_roam_button("SIT DOWN  [G]")
+		hud.set_roam_button("SIT DOWN  [{chair}]")
 	else:
 		hud.set_roam_button("")
 	var door: Interactable = world.booth.door_interact

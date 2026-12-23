@@ -292,19 +292,20 @@ func let_go() -> void:
 func look(rel: Vector2) -> void:
 	if state != State.WALK or blocked:
 		return
-	_wyaw -= rel.x * 0.0035
-	_wpitch = clampf(_wpitch - rel.y * 0.0035, deg_to_rad(-70), deg_to_rad(70))
+	rel *= 0.0035 * Settings.look_speed
+	_wyaw -= rel.x
+	_wpitch = clampf(_wpitch - rel.y * (-1.0 if Settings.look_invert else 1.0), deg_to_rad(-70), deg_to_rad(70))
 
 
 func _update_walk(delta: float) -> void:
 	var dir := Vector2.ZERO
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+	if Input.is_key_pressed(Settings.keys.forward) or Input.is_key_pressed(KEY_UP):
 		dir.y -= 1.0
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+	if Input.is_key_pressed(Settings.keys.back) or Input.is_key_pressed(KEY_DOWN):
 		dir.y += 1.0
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+	if Input.is_key_pressed(Settings.keys.left) or Input.is_key_pressed(KEY_LEFT):
 		dir.x -= 1.0
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+	if Input.is_key_pressed(Settings.keys.right) or Input.is_key_pressed(KEY_RIGHT):
 		dir.x += 1.0
 	dir += auto_walk
 	# Take off last frame's sway so it never adds up or carries us through walls.

@@ -7,6 +7,22 @@ extends Node
 signal volume_changed(volume: float, muted: bool)
 signal mix_changed  ## one of the channel levels below changed
 signal graphics_changed(key: String)
+signal keys_changed
+
+## Controls (pause screen > CONTROLS). What each key does -> what it's called on that page.
+const KEY_ROWS := {"forward": "Walk forward", "back": "Walk back", "left": "Step left", "right": "Step right",
+	"use": "Use / open / close", "chair": "Get up, sit down", "journal": "Journal", "notes": "Notepad"}
+const KEY_DEFAULTS := {"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D,
+	"use": KEY_E, "chair": KEY_G, "journal": KEY_J, "notes": KEY_N}
+## Keys that always do the same thing, so they can't be given another job.
+const KEYS_TAKEN := {KEY_ESCAPE: "Esc", KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_SPACE: "Space", KEY_TAB: "Tab",
+	KEY_UP: "the arrow keys", KEY_DOWN: "the arrow keys", KEY_LEFT: "the arrow keys", KEY_RIGHT: "the arrow keys",
+	KEY_1: "1", KEY_2: "2", KEY_3: "3", KEY_4: "4", KEY_META: "that key"}
+const LOOK_MIN := 0.2
+const LOOK_MAX := 3.0
+var keys := KEY_DEFAULTS.duplicate()
+var look_speed := 1.0       ## mouse speed on foot
+var look_invert := false    ## mouse forward looks down
 
 ## Graphics options (pause screen > GRAPHICS). "pixels" picks the internal render height:
 ## 0 = 360 (PS1 look), 1 = 480, 2 = 720, 3 = full resolution.
@@ -41,6 +57,14 @@ func _ready() -> void:
 		for k in graphics:
 			var v = cfg.get_value("graphics", k, graphics[k])
 			graphics[k] = v if typeof(v) == typeof(graphics[k]) else graphics[k]
+		var mine := {}
+		for k in keys:
+			mine[k] = int(cfg.get_value("keys", k, keys[k]))
+		var all: Array = mine.values()
+		if all.all(func(c): return key_free(c) and all.count(c) == 1):   # (or else they stay as they came)
+			keys = mine
+		look_speed = clampf(float(cfg.get_value("controls", "look_speed", 1.0)), LOOK_MIN, LOOK_MAX)
+		look_invert = bool(cfg.get_value("controls", "look_invert", false))
 		last_join_ip = str(cfg.get_value("coop", "last_join_ip", ""))
 	apply()
 
@@ -78,6 +102,64 @@ func set_graphics(key: String, v) -> void:
 	graphics_changed.emit(key)
 
 
+## Can this key be given a job at all?
+static func key_free(code: int) -> bool:
+	return code != KEY_NONE and not KEYS_TAKEN.has(code) and not (code >= KEY_F1 and code <= KEY_F12)
+
+
+## Gives `action` a key. If something else had it, the two swap, so nothing's ever left without one.
+## Returns the action it swapped with ("" for none).
+func set_key(action: String, code: int) -> String:
+	if not key_free(code):
+		return ""
+	var other := action_for(code)
+	if other == action:
+		return ""
+	if other != "":
+		keys[other] = keys[action]
+	keys[action] = code
+	save()
+	keys_changed.emit()
+	return other
+
+
+func reset_controls() -> void:
+	keys = KEY_DEFAULTS.duplicate()
+	look_speed = 1.0
+	look_invert = false
+	save()
+	keys_changed.emit()
+
+
+func set_look(speed: float, invert: bool) -> void:
+	look_speed = clampf(speed, LOOK_MIN, LOOK_MAX)
+	look_invert = invert
+	save()
+
+
+## What a key does ("" = nothing you can change).
+func action_for(code: int) -> String:
+	for k in keys:
+		if keys[k] == code:
+			return k
+	return ""
+
+
+func key_name(action: String) -> String:
+	return OS.get_keycode_string(keys[action]).to_upper() if keys[action] != KEY_NONE else "?"
+
+
+## Puts the player's own keys in a line of text: "Press {notes}" -> "Press N". {move} is the four walking keys.
+## Always done where the words are shown, never before: in co-op the other guards have keys of their own.
+func keyed(text: String) -> String:
+	if not text.contains("{"):
+		return text
+	for k in keys:
+		text = text.replace("{%s}" % k, key_name(k))
+	var walk := PackedStringArray([key_name("forward"), key_name("left"), key_name("back"), key_name("right")])
+	return text.replace("{move}", "".join(walk) if walk[0].length() + walk[1].length() + walk[2].length() + walk[3].length() == 4 else ", ".join(walk))
+
+
 func set_fade(f: float) -> void:
 	fade = clampf(f, 0.0, 1.0)
 	apply()
@@ -98,5 +180,9 @@ func save() -> void:
 		cfg.set_value("audio", k, mix[k])
 	for k in graphics:
 		cfg.set_value("graphics", k, graphics[k])
+	for k in keys:
+		cfg.set_value("keys", k, keys[k])
+	cfg.set_value("controls", "look_speed", look_speed)
+	cfg.set_value("controls", "look_invert", look_invert)
 	cfg.set_value("coop", "last_join_ip", last_join_ip)
 	cfg.save(PATH)

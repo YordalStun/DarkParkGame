@@ -547,6 +547,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		# The weather, lights and barrier keys are the host's: a guest's would only change their own copy.
 		if story.guest and event.keycode >= KEY_F1 and event.keycode <= KEY_F8:
 			return
+		var does: String = Settings.action_for(event.keycode)   # (pause screen > CONTROLS)
+		if does != "" and not hud.paused:
+			_key_action(does)
+			return
 		match event.keycode:
 			KEY_ESCAPE:
 				if not world.camera.back():
@@ -576,24 +580,27 @@ func _unhandled_input(event: InputEvent) -> void:
 				hud.set_paused(not hud.paused)
 			KEY_F11:
 				Settings.set_graphics("fullscreen", not Settings.graphics.fullscreen)
-			KEY_N:
-				story.open_notes()
-			KEY_J:
-				story.toggle_journal()
-			KEY_G:
-				if story.roam:   # night three on: get up / sit back down
-					story.roam.toggle()
-			KEY_E:
-				# Standing: E uses what you're looking at (the door needs it to leave).
-				if world.camera.state == world.camera.State.WALK and world.camera.hovered and not world.camera.blocked:
-					var it = world.camera.hovered
-					it.key_used.emit()
-					if it == world.booth.light_switch:
-						it.activate()
 			KEY_F12:
 				# Testing menu.
 				hud.set_paused(true)
 				hud.show_tab("TESTING")
+
+
+## The keys a player can choose (Settings.keys). Walking is read by the camera itself.
+func _key_action(what: String) -> void:
+	match what:
+		"notes": story.open_notes()
+		"journal": story.toggle_journal()
+		"chair":
+			if story.roam:   # night three on: get up / sit back down
+				story.roam.toggle()
+		"use":
+			# Standing: uses what you're looking at (the door needs it to leave).
+			if world.camera.state == world.camera.State.WALK and world.camera.hovered and not world.camera.blocked:
+				var it = world.camera.hovered
+				it.key_used.emit()
+				if it == world.booth.light_switch:
+					it.activate()
 
 
 func _parse_args() -> void:
@@ -699,7 +706,7 @@ func _apply_args() -> void:
 		if _args.has("opennotes"):
 			get_tree().create_timer(1.0).timeout.connect(story.open_notes)
 	if _args.has("tiptest"):
-		hud.tip("test", "You can write things down. Press N (or click the notepad on the desk) and type.")
+		hud.tip("test", "You can write things down. Press {notes} (or click the notepad on the desk) and type.")
 	if _args.has("cratetest"):   # testing: open the storage crate with things in it
 		SaveGame.set_stash(["guitar", "radio", "newsletter", "cigs"])
 		story.carrying = ["camera"]

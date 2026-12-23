@@ -54,7 +54,7 @@ const JOBS := {
 	"side": {"title": "Money on the side", "steps": [
 		["boot", "Nobody checks the cars once they're parked. Nobody but me.",
 			"Get up (G), go out of the door at the back of the booth, and have a look at the parked cars. They're locked, though: you'd need something to get a boot open.",
-			"Buy a boot wedge on the end-of-shift screen (2 coins); it's there the next night. Then walk up to the back of a parked car and click its boot. Click again to look in, click a thing to take it, E to shut the boot. Then walk away."],
+			"Buy a boot wedge on the end-of-shift screen (2 coins); it's there the next night. Then walk up to the back of a parked car and click its boot. Click again to look in, click a thing to take it, {use} to shut the boot. Then walk away."],
 		["took", "There's stuff in the boots. Bring it back to the crate in the booth before somebody sees.",
 			"Click something in an open boot to pick it up. You can carry a couple of things.",
 			"Go back in through the booth's back door and click the storage crate under the desk to put it in. (Once the old hut's open, there's a second box in there too.)"],
@@ -113,17 +113,17 @@ const PEOPLE_FIRST := {
 
 ## Mechanics pages: id -> [title, text, what unlocks it ("night:N", "ms:id", "coop", "up:id")].
 const MECH := {
-	"journal": ["This journal", "J opens it, any time. It tells me what I'm meant to be doing, who I've met and how things work.\n\nTap a job to see what to do next, and make one my main job: it stays in the corner of my eye.\n\nStuck? After a while a \"Need a nudge?\" line turns up under the job.\n\nMy own notes go in the notepad (N).", "night:1"],
+	"journal": ["This journal", "{journal} opens it, any time. It tells me what I'm meant to be doing, who I've met and how things work.\n\nTap a job to see what to do next, and make one my main job: it stays in the corner of my eye.\n\nStuck? After a while a \"Need a nudge?\" line turns up under the job.\n\nMy own notes go in the notepad ({notes}).", "night:1"],
 	"window": ["The side window", "Cars stop at the side window. Open it, take their ID card and check it against tonight's list: the name, the staff number, the date on the card.\n\nRight person: raise the barrier. Wrong: refuse them.", "night:1"],
 	"barrier": ["The barrier", "The two buttons under the side window: green raises the barrier, red lowers it. Let a car through, then lower it again before the next one.", "night:1"],
 	"logbook": ["Clocking out", "At 07:00 the shift is over. Turn the PC off and sign the logbook to go home.", "night:1"],
-	"notepad": ["My notepad", "N opens the notepad. Write anything: names, numbers, what people said. Some things get written in for me.", "night:1"],
+	"notepad": ["My notepad", "{notes} opens the notepad. Write anything: names, numbers, what people said. Some things get written in for me.", "night:1"],
 	"plates": ["Number plates", "Click the car's plate to read it. From night two the car has to be the one on the list, too.", "night:2"],
 	"pc": ["The PC", "NightWin 95. Click the monitor to lean in, and click it again to use it. There's a web browser, files, and whatever I install.", "night:2"],
 	"vehicle_log": ["The vehicle log", "The clipboard under the side window. Type the plate, pick the name, LOG ENTRY.", "up:vehicle_log"],
-	"roam": ["Getting up", "G (or the button) gets me out of the chair. WASD to walk, the mouse to look. The door at the back goes out into the car park. G sits back down.", "night:3"],
+	"roam": ["Getting up", "{chair} (or the button) gets me out of the chair. {move} to walk, the mouse to look. The door at the back goes out into the car park. {chair} sits back down.\n\nThe keys can be changed: pause, then CONTROLS.", "night:3"],
 	"risk": ["Risk", "Everything dodgy I do pushes the risk up: the hospital computer, the boots, what I say to people. Too much and somebody notices.", "ms:risk"],
-	"boots": ["Car boots", "Click a boot to open it, click again to look in, click a thing to take it, E to shut it. Then walk away and see if I get away clean.\n\nThe more I take, the less likely. A boot left open: the owner rings in. Vans carry the best stuff, and in co-op they need two of us.", "ms:boot"],
+	"boots": ["Car boots", "Click a boot to open it, click again to look in, click a thing to take it, {use} to shut it. Then walk away and see if I get away clean.\n\nThe more I take, the less likely. A boot left open: the owner rings in. Vans carry the best stuff, and in co-op they need two of us.", "ms:boot"],
 	"hutbox": ["The old hut's box", "A second box, in the old hut. The police don't search it... unless they see the door standing open. Then they look, and anything stolen in there is the end of the night. Baxter only buys from the booth's crate.", "ms:hut_open"],
 	"crate": ["The crate", "The storage crate under the desk in the booth. Put what I've taken in it, and hide it before anybody checks. Big things (2 spaces) won't hide.", "ms:took"],
 	"selling": ["Selling", "Baxter buys what's in the crate, at the back fence. Show him, hear his offer, then name a price. Close enough and he'll take it, silly and he's insulted. What he says tells me how much more of it he'll stand for.\n\nHe's different every night, and you can see it from the booth: how he smokes, whether he keeps still. Some nights he calls me back if I walk away. When he's jumpy he won't touch anything big.\n\nHe tells me what somebody's asked him for. It's worth finding one. And he won't know me if there's a policeman about.", "ms:sold"],
@@ -323,7 +323,7 @@ func _tick_nudges(dt: float) -> void:
 			state.ready[id] = ready
 			_changed()
 			if ready > was and ready > int(state.nudge.get(id, {}).get("level", 0)) and state.pinned == id:
-				unlocked.emit("Stuck? There's a nudge in your journal (J).")
+				unlocked.emit("Stuck? There's a nudge in your journal ({journal}).")
 
 
 ## Asks for the next nudge on a job.
@@ -412,7 +412,7 @@ func jobs() -> Array:
 		var nudges := []
 		for k in [2, 3]:
 			if str(s[k]) != "":
-				nudges.append(s[k])
+				nudges.append(Settings.keyed(s[k]))
 		var step_id := "%s:%d" % [id, at]
 		var nd: Dictionary = state.nudge.get(id, {})
 		var shown := int(nd.get("level", 0)) if nd.get("step", "") == step_id else 0
@@ -508,7 +508,7 @@ func mechanics() -> Array:
 	var out := []
 	for id in MECH:
 		if state.mech.has(id):
-			out.append({"id": id, "title": MECH[id][0], "text": MECH[id][1]})
+			out.append({"id": id, "title": MECH[id][0], "text": Settings.keyed(MECH[id][1])})
 	return out
 
 

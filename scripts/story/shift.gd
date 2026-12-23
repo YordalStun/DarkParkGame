@@ -301,7 +301,7 @@ func setup(p_world, p_hud, p_inspect) -> void:
 	journal.name = "Journal"
 	add_child(journal)
 	journal.setup(self)
-	journal.unlocked.connect(func(t): hud.notify_local(t + "  [J]", 4.0))
+	journal.unlocked.connect(func(t): hud.notify_local(t + "  [{journal}]", 4.0))
 	journal_ui = JournalUI.new()
 	journal_ui.name = "JournalUI"
 	add_child(journal_ui)
@@ -476,7 +476,7 @@ func start() -> void:
 		hud.add_objective("log", "Log the plate of every car you let in")
 		hud.add_objective("shift", "Stay at your post until 07:00")
 		hud.tip("n2_plates", "NEW TONIGHT: the list shows each person's car. At the side window, click their car to read the plate. A different car means no entry.")
-		hud.tip("notepad", "You can write things down. Press N (or click the notepad on the desk) and type. Your notes show next to every ID card you check.")
+		hud.tip("notepad", "You can write things down. Press {notes} (or click the notepad on the desk) and type. Your notes show next to every ID card you check.")
 	else:
 		hud.add_objective("ids", "Check each visitor's ID against tonight's list")
 		hud.add_objective("log", "Log the plate of every car you let in")
@@ -746,7 +746,7 @@ func _ward_call() -> void:
 	Net.send("log_list", [log_list])
 	list_changed.emit()
 	hud.add_objective("notes", "Write down the changes: press N for your notepad")
-	hud.tip("notepad_call", "Changes to the list come by phone. Press N, type what you were told, then close it (Esc). It stays beside every ID card you check.")
+	hud.tip("notepad_call", "Changes to the list come by phone. Press {notes}, type what you were told, then close it (Esc). It stays beside every ID card you check.")
 	# The night must never wait on this: it's ticked off whenever the notes change or the pad is
 	# opened (even if you'd already written them down during the call), and the next car comes anyway.
 	_watch_notes(notes_before_call)
@@ -1139,12 +1139,12 @@ func _leave_booth() -> void:
 	hud.set_crosshair(true)
 	hud.add_objective("light", "Turn off the light (switch by the door)")
 	hud.add_objective("leave", "Leave by the door behind you")
-	hud.notify("WASD to walk, mouse to look, click or E to use.", 6.0)
+	hud.notify("{move} to walk, mouse to look, click or {use} to use.", 6.0)
 	var booth = world.booth
 	booth.door_interact.enabled = true
 	booth.door_interact.prompt = "Leave  [E]"
 	booth.door_interact.activated.connect(func():
-		hud.notify("Press E to leave." if not booth.light_on else "Turn the light off first.", 3.0))
+		hud.notify("Press {use} to leave." if not booth.light_on else "Turn the light off first.", 3.0))
 	booth.light_switch.activated.connect(func():
 		world.ambience.play_at("light_switch", booth.light_switch.global_position, -4.0)
 		if not booth.light_on:
@@ -1996,7 +1996,7 @@ func _show_boot_open(model: CarModel, ids: Array, first: bool) -> void:
 		_spawn_boot_items(model, ids)
 	_boot_items_enabled(model, true)
 	if roam and roam.outside and Vector2(camera.global_position.x - model.global_position.x, camera.global_position.z - model.global_position.z).length() < 4.0:
-		hud.tip("boot_look", "Click the open boot to look down into it, and click things to take them. Right click to step back, E to close it. Close it and walk away and you might get away clean.")
+		hud.tip("boot_look", "Click the open boot to look down into it, and click things to take them. Right click to step back, {use} to close it. Close it and walk away and you might get away clean.")
 
 
 func _spawn_boot_items(model: CarModel, ids: Array) -> void:
