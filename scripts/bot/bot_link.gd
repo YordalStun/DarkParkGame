@@ -1192,10 +1192,12 @@ func _act_use(id: String, how: String, deep := 0) -> Dictionary:
 		_aim_blocker = ""
 		var target := await _aim_seated(it)
 		if target.x < -1.5:
+			if not is_instance_valid(it):
+				return {"ok": false, "msg": "%s went away before you got to it" % what}
 			var why := "it's behind you or out of reach from the chair: turn to face it first (look left/right)"
 			if _aim_blocker != "":
 				why = "the pointer lands on %s instead" % _aim_blocker
-			return {"ok": false, "msg": "can't point at %s from here: %s" % [it.prompt, why]}
+			return {"ok": false, "msg": "can't point at %s from here: %s" % [what, why]}
 		landed = await _click_it(it, (target * 0.5 + Vector2(0.5, 0.5)) * Vector2(get_tree().root.size), false)
 		if landed or not is_instance_valid(it) or not it.enabled:
 			break
@@ -1312,13 +1314,14 @@ func _button_at(px: Vector2) -> bool:
 
 ## Standing: turn to it and walk up to it until it's under the crosshair.
 func _face(it: Interactable) -> Dictionary:
+	var what := str(it.prompt)
 	var r := await _act_go_to(_id_of(it))
 	if not r.ok:
 		return r
 	var cam = _cam()
 	if cam.hovered == it:
 		return {"ok": true}
-	return {"ok": false, "msg": "walked up to %s but couldn't get it under the crosshair (%s)" % [it.prompt, r.msg]}
+	return {"ok": false, "msg": "walked up to %s but couldn't get it under the crosshair (%s)" % [what, r.msg]}
 
 
 func _turn_to(p: Vector3) -> void:
@@ -1356,6 +1359,7 @@ func _go_to(id: String) -> Dictionary:
 	var cam = _cam()
 	if cam.state != cam.State.WALK:
 		return {"ok": false, "msg": "you're sitting in the chair: you can't walk around from here"}
+	var what := str(it.prompt)   # (it can go while you're on your way: a car drives off, a card's put away)
 	var p := _aim_point(it)
 	await _walk_round(Vector2(p.x, p.z), 0.8)
 	var last: Vector3 = cam.global_position
@@ -1363,11 +1367,14 @@ func _go_to(id: String) -> Dictionary:
 	var t := 0.0
 	var side := 1.0
 	while t < 40.0:
+		if not is_instance_valid(it):
+			cam.auto_walk = Vector2.ZERO
+			return {"ok": false, "msg": "%s went away before you got to it" % what}
 		await _turn_to(p)
 		var flat: float = Vector2(p.x - cam.global_position.x, p.z - cam.global_position.z).length()
 		if cam.hovered == it:
 			cam.auto_walk = Vector2.ZERO
-			return {"ok": true, "msg": "at %s" % it.prompt}
+			return {"ok": true, "msg": "at %s" % what}
 		if flat < 1.0:
 			break
 		cam.auto_walk = Vector2(0, -1)
@@ -1388,8 +1395,8 @@ func _go_to(id: String) -> Dictionary:
 	for k in 4:
 		await get_tree().physics_frame
 	if cam.hovered == it:
-		return {"ok": true, "msg": "at %s" % it.prompt}
-	return {"ok": false, "msg": "couldn't reach %s (got within %.1f m)" % [it.prompt, Vector2(p.x - cam.global_position.x, p.z - cam.global_position.z).length()]}
+		return {"ok": true, "msg": "at %s" % what}
+	return {"ok": false, "msg": "couldn't reach %s (got within %.1f m)" % [what, Vector2(p.x - cam.global_position.x, p.z - cam.global_position.z).length()]}
 
 
 ## Walks to a spot in the car park (metres), round whatever's in the way. For the testbot's hunts.
