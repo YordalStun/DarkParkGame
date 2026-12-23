@@ -1516,17 +1516,22 @@ func _ghost_parks(car) -> void:
 	await _ghost_fx(car)
 
 
+func _lamps(level: float) -> void:
+	for l in [world.lot.lamp] + world.lot.far_lamps:
+		l.level = level
+
+
 func _ghost_fx(car) -> void:
 	await _wait(6.0)
 	world.booth.force_flicker()
 	await _wait(0.5)
-	world.lot.lamp.level = 0.0
+	_lamps(0.0)
 	world.booth.lane_flood.visible = false
 	await _wait(1.2)
 	if is_instance_valid(car):
 		car.queue_free()
 	world.booth.force_flicker()
-	world.lot.lamp.level = 1.0
+	_lamps(1.0)
 	world.booth.lane_flood.visible = true
 	if not guest:
 		_term("VEHICLE TKM 117 - NOT DETECTED")

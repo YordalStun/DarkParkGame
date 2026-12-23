@@ -348,7 +348,13 @@ func _apply_graphics(key := "") -> void:
 
 
 # ------------------------------------------------------------------ testing menu
+static var _tests_pressed := false   # (the scene is loaded afresh when one changes the night)
+
+
 func _press_tests(ids: PackedStringArray) -> void:
+	if _tests_pressed:
+		return
+	_tests_pressed = true
 	for id in ids:
 		await get_tree().create_timer(1.0).timeout
 		print("TEST ", id)

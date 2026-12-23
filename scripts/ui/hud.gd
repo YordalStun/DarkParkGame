@@ -200,6 +200,7 @@ func set_paused(p: bool) -> void:
 	paused = p
 	_pause.visible = p
 	if p:
+		_pause.move_to_front()   # over everything: the objectives sat on top of QUIT
 		_refresh_put_back()
 	get_tree().paused = p and not Net.active()   # co-op: the night goes on for everyone else
 

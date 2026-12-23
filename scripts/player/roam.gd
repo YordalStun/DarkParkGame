@@ -37,6 +37,7 @@ const LOT_BLOCKERS := [
 	Rect2(-2.95, -2.9, 0.6, 0.6),      # entry barrier post
 	Rect2(-8.8, -3.05, 0.6, 0.6),      # exit barrier post
 	Rect2(11.3, -1.7, 1.4, 1.4),       # bush
+	Rect2(7.3, -24.8, 0.6, 0.6),       # the lamp post by Row C
 ]
 const CAR_HALF := Vector2(1.0, 2.45)   ## a car's footprint (half width, half length)
 ## Either side of the back door: where you stand after coming in, and after going out.
