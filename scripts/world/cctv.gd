@@ -77,7 +77,7 @@ func _build_rig(pos: Vector3, target: Vector3, mount: String) -> Node3D:
 	MK.box(rig, Vector3(0.16, 0.14, 0.38), Vector3(0, 0, 0.04), body)        # housing (looks along -Z)
 	MK.box(rig, Vector3(0.2, 0.02, 0.46), Vector3(0, 0.085, 0.0), body)      # sun hood
 	MK.box(rig, Vector3(0.11, 0.11, 0.02), Vector3(0, 0, -0.155), dark)      # lens face
-	MK.box(rig, Vector3(0.025, 0.025, 0.01), Vector3(0.05, -0.04, -0.16), MK.emissive(Color(1, 0.1, 0.05), 6.0))
+	MK.box(rig, Vector3(0.025, 0.025, 0.01), Vector3(0.05, -0.04, -0.163), MK.emissive(Color(1, 0.1, 0.05), 6.0))
 	# Bracket back to the mount.
 	MK.box(rig, Vector3(0.05, 0.05, 0.35), Vector3(0, -0.05, 0.38), dark)
 	if mount == "pole":

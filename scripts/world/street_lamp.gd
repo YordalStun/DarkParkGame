@@ -6,15 +6,20 @@ extends Node3D
 signal sputtered
 
 const SODIUM := Color(1.0, 0.6, 0.26)
+const MERCURY := Color(0.62, 0.86, 0.84)   ## the older lamps further out: cold, and not very bright any more
+const BOUNCE := 0.55       ## light coming back off the ground under it
 
 @export var pole_height := 6.2
 @export var arm_length := 2.2
 @export var energy := 20.0
 @export var sputter_enabled := true
+@export var colour := SODIUM
+@export var reach := 16.0
 
 var spot: SpotLight3D
 var bulb_mat: StandardMaterial3D
 var halo_mat: ShaderMaterial
+var bounce: OmniLight3D
 var level := 1.0          ## 0..1 overall brightness (story can turn it off)
 var _sputter := 0.0
 var _sputter_timer := 0.0
@@ -42,14 +47,14 @@ func _ready() -> void:
 	MK.taper(head, Vector3(0.75, 0.16, 0.36), 0.55, -0.05, Vector3(0, 0.05, 0), metal, Vector3.ZERO, 0.28)
 	MK.box(head, Vector3(0.6, 0.03, 0.3), Vector3(0.02, -0.04, 0), dark)
 	# Glowing refractor bowl.
-	bulb_mat = MK.emissive(SODIUM, 9.0, Color(0.4, 0.3, 0.2))
+	bulb_mat = MK.emissive(colour, 9.0, Color(0.4, 0.3, 0.2))
 	MK.box(head, Vector3(0.48, 0.07, 0.24), Vector3(0.02, -0.08, 0), bulb_mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	head_position = head.position + Vector3(0.02, -0.12, 0)
 
 	# Halo in the mist.
 	halo_mat = ShaderMaterial.new()
 	halo_mat.shader = load("res://shaders/glow_sprite.gdshader")
-	halo_mat.set_shader_parameter("color", Color(1.0, 0.55, 0.22))
+	halo_mat.set_shader_parameter("color", colour.darkened(0.06))
 	halo_mat.set_shader_parameter("intensity", 0.5)
 	var halo := MK.quad(self, Vector2(3.2, 3.2), head_position, halo_mat, Vector3.ZERO, "Halo")
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -58,9 +63,9 @@ func _ready() -> void:
 	spot.name = "SodiumLight"
 	spot.position = head_position + Vector3(0, 0.02, 0)
 	spot.rotation_degrees = Vector3(-90, 0, 0)
-	spot.light_color = SODIUM
+	spot.light_color = colour
 	spot.light_energy = energy
-	spot.spot_range = 16.0
+	spot.spot_range = reach
 	spot.spot_angle = 64.0
 	spot.spot_angle_attenuation = 0.6
 	spot.spot_attenuation = 0.9
@@ -71,6 +76,19 @@ func _ready() -> void:
 	spot.light_volumetric_fog_energy = 1.0
 	spot.light_size = 0.2
 	add_child(spot)
+
+	# What the lit tarmac throws back up: the undersides of the trees, the sides of the cars.
+	bounce = OmniLight3D.new()
+	bounce.name = "TarmacBounce"
+	bounce.position = head_position * Vector3(1, 0, 1) + Vector3(0, 0.7, 0)
+	bounce.light_color = colour.lerp(Color.WHITE, 0.06)
+	bounce.light_energy = BOUNCE * energy / 20.0
+	bounce.omni_range = 11.0
+	bounce.omni_attenuation = 1.0
+	bounce.light_specular = 0.0
+	bounce.light_volumetric_fog_energy = 0.0
+	bounce.shadow_enabled = false
+	add_child(bounce)
 
 	_sputter_timer = randf_range(30.0, 80.0)
 
@@ -101,5 +119,6 @@ func _process(delta: float) -> void:
 	k *= 1.0 + 0.012 * sin(_t * 31.0) * sin(_t * 3.1)
 	k *= level
 	spot.light_energy = energy * k
+	bounce.light_energy = BOUNCE * k * energy / 20.0
 	bulb_mat.emission_energy_multiplier = 9.0 * k
 	halo_mat.set_shader_parameter("flicker", k)

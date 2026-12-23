@@ -30,7 +30,7 @@ var walk_blockers: Array = []   ## Rect2 (x, z) of furniture you can't walk thro
 var light: OmniLight3D
 var fill: OmniLight3D
 var tube_mat: StandardMaterial3D
-var light_base_energy := 1.25
+var light_base_energy := 1.6
 var _flicker_timer := 0.0
 var _blinks: Array = []   # [seconds left, brightness] steps of a flicker
 var _hour_hand: Node3D
@@ -59,12 +59,18 @@ var _side_tw: Tween
 var lane_flood: SpotLight3D        ## floodlight outside the side window (story can switch it off)
 const SIDE_SPAN := Vector2(0.06, 0.95)   ## z range of the sliding pane
 
+const FILL := 0.18                 ## light off the floor and walls, on top of...
+const ROOM_AMBIENT := 0.085        ## ...an even glow, while the tube is on
+var _probe: ReflectionProbe
+var rear_lamp: SpotLight3D         ## the little bulkhead light over the back door, outside
+
 func _ready() -> void:
 	_glass_shader = load("res://shaders/window_glass.gdshader")
 	_build_shell()
 	_build_windows()
 	_build_desk()
 	_build_light()
+	_build_rear_lamp()
 	_build_decor()
 	_build_chair()
 	_build_clock()
@@ -86,9 +92,13 @@ func _ready() -> void:
 	probe.box_projection = true
 	probe.interior = true
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	# In here the only soft light is the tube's own, off the walls (it goes when the tube does).
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	probe.ambient_color = Color(0.62, 0.56, 0.44)
+	probe.ambient_color_energy = ROOM_AMBIENT
 	probe.intensity = 0.45
 	add_child(probe)
+	_probe = probe
 
 	_flicker_timer = randf_range(90.0, 200.0)
 
@@ -98,7 +108,7 @@ func _build_shell() -> void:
 	var panel := MK.mat(Color(1, 1, 1), "wall_panel", 0.7, 1.0)
 	var cream := MK.mat(Color(0.78, 0.75, 0.66), "concrete", 0.9, 2.0)
 	var frame := MK.mat(Color(0.23, 0.17, 0.12), "metal", 0.45, 1.0, 0.6)  # bronze anodised aluminium
-	var floor_m := MK.mat(Color(1, 1, 1), "floor_lino", 0.55, 0.6)
+	var floor_m := MK.mat(Color(1, 1, 1), "floor_lino", 0.55, 1.2)
 	var ceil_m := MK.mat(Color(1, 1, 1), "ceiling_tile", 0.95, 0.6)
 	var ext := MK.mat(Color(0.55, 0.53, 0.5), "concrete", 0.9, 1.5)
 
@@ -108,11 +118,12 @@ func _build_shell() -> void:
 	var w := WALL
 
 	# Floor and ceiling.
-	MK.box_from(self, Vector3(-x - w, -0.05, fz - w), Vector3(x + w, 0.0, bz + w), floor_m, "Floor")
+	# (Nothing shares a face with anything of another colour: it would flicker. tools/overlap_test.gd looks for that.)
+	MK.box_from(self, Vector3(-x - w + 0.01, -0.05, fz - w + 0.01), Vector3(x + w - 0.01, 0.0, bz + w - 0.01), floor_m, "Floor")
 	MK.box_from(self, Vector3(-x - w, CEIL, fz - w), Vector3(x + w, CEIL + 0.08, bz + w), ceil_m, "Ceiling")
 	# Roof with overhang (blocks the lamp from above, catches light spill).
 	MK.box_from(self, Vector3(-x - 0.5, CEIL + 0.08, fz - 0.55), Vector3(x + 0.5, CEIL + 0.28, bz + 0.5), ext, "Roof")
-	MK.box_from(self, Vector3(-x - 0.52, CEIL + 0.08, fz - 0.57), Vector3(x + 0.52, CEIL + 0.18, fz - 0.5), frame, "RoofFascia")
+	MK.box_from(self, Vector3(-x - 0.52, CEIL + 0.07, fz - 0.57), Vector3(x + 0.52, CEIL + 0.18, fz - 0.5), frame, "RoofFascia")
 
 	# Front wall: lower panel, header, mullions.
 	MK.box_from(self, Vector3(-x - w, -0.15, fz - w), Vector3(x + w, SILL, fz), panel, "FrontLower")
@@ -126,14 +137,14 @@ func _build_shell() -> void:
 
 	# Left wall (window toward the barrier and lane).
 	MK.box_from(self, Vector3(-x - w, -0.15, fz - w), Vector3(-x, SILL, bz + w), panel, "LeftLower")
-	MK.box_from(self, Vector3(-x - w, HEAD, fz - w), Vector3(-x, CEIL, bz + w), cream, "LeftHeader")
+	MK.box_from(self, Vector3(-x - w, HEAD, fz - w), Vector3(-x, CEIL, bz), cream, "LeftHeader")
 	MK.box_from(self, Vector3(-x - w, SILL, 0.95), Vector3(-x, HEAD, bz + w), panel, "LeftSolid")
 	MK.box_from(self, Vector3(-x - w - 0.01, SILL, -0.06), Vector3(-x + 0.01, HEAD, 0.06), frame, "LeftMullion")
-	MK.box_from(self, Vector3(-x, SILL - 0.02, fz), Vector3(-x + 0.13, SILL + 0.02, 0.95), MK.mat(Color(0.5, 0.42, 0.34), "wood_desk", 0.5, 0.9), "LeftSill")
+	MK.box_from(self, Vector3(-x, SILL - 0.02, fz), Vector3(-x + 0.13, SILL + 0.02, 0.96), MK.mat(Color(0.5, 0.42, 0.34), "wood_desk", 0.5, 0.9), "LeftSill")
 
 	# Right wall: window at the front, solid behind.
 	MK.box_from(self, Vector3(x, -0.15, fz - w), Vector3(x + w, SILL, 0.3), panel, "RightLower")
-	MK.box_from(self, Vector3(x, HEAD, fz - w), Vector3(x + w, CEIL, bz + w), cream, "RightHeader")
+	MK.box_from(self, Vector3(x, HEAD, fz - w), Vector3(x + w, CEIL, bz), cream, "RightHeader")
 	MK.box_from(self, Vector3(x, SILL, 0.18), Vector3(x + w, HEAD, 0.3), frame, "RightJamb")
 	MK.box_from(self, Vector3(x, -0.15, 0.3), Vector3(x + w, HEAD, bz + w), panel, "RightSolid")
 	MK.box_from(self, Vector3(x, -0.15, 0.18), Vector3(x + w, SILL, 0.3), panel)
@@ -143,9 +154,9 @@ func _build_shell() -> void:
 	MK.box_from(self, Vector3(DOOR_X.y, -0.15, bz), Vector3(x + w, CEIL, bz + w), panel, "BackWallR")
 	MK.box_from(self, Vector3(DOOR_X.x, DOOR_H, bz), Vector3(DOOR_X.y, CEIL, bz + w), panel, "BackWallTop")
 	# Frame.
-	for fx in [DOOR_X.x - 0.04, DOOR_X.y]:
-		MK.box_from(self, Vector3(fx, 0, bz - 0.02), Vector3(fx + 0.04, DOOR_H + 0.04, bz + w + 0.01), frame)
-	MK.box_from(self, Vector3(DOOR_X.x - 0.04, DOOR_H, bz - 0.02), Vector3(DOOR_X.y + 0.04, DOOR_H + 0.05, bz + w + 0.01), frame)
+	for fx in [DOOR_X.x - 0.04, DOOR_X.y - 0.006]:   # (6 mm proud of the wall's edge)
+		MK.box_from(self, Vector3(fx, 0, bz - 0.02), Vector3(fx + 0.046, DOOR_H + 0.04, bz + w + 0.01), frame)
+	MK.box_from(self, Vector3(DOOR_X.x - 0.04, DOOR_H - 0.006, bz - 0.02), Vector3(DOOR_X.y + 0.04, DOOR_H + 0.05, bz + w + 0.01), frame)
 	# The door (closed) with a wired-glass window. Hinged on the right; opens outward.
 	door = Node3D.new()
 	door.name = "Door"
@@ -183,6 +194,7 @@ func _build_shell() -> void:
 	var im := ShaderMaterial.new()
 	im.shader = load("res://shaders/wet_ground.gdshader")
 	im.set_shader_parameter("albedo_tex", MK.tex("concrete"))
+	im.set_shader_parameter("relief_tex", MK.relief("concrete"))
 	im.set_shader_parameter("tex_scale", 0.6)
 	im.set_shader_parameter("puddle_amount", 0.15)
 	im.set_shader_parameter("tint", Color(0.8, 0.78, 0.74))
@@ -429,7 +441,7 @@ func _build_light() -> void:
 	light.shadow_normal_bias = 1.5
 	light.light_volumetric_fog_energy = 1.2
 	# Soft bounce so the room's shadows are not pure black.
-	fill = MK.omni(self, Vector3(0, 1.0, 0.8), Color(0.75, 0.72, 0.62), 0.18, 4.0, false, "BounceFill")
+	fill = MK.omni(self, Vector3(0, 1.0, 0.8), Color(0.75, 0.72, 0.62), FILL, 4.0, false, "BounceFill")
 	fill.light_specular = 0.0
 	fill.light_volumetric_fog_energy = 0.0
 
@@ -455,9 +467,39 @@ func _process(delta: float) -> void:
 			_set_light(_blinks[0][1] if not _blinks.is_empty() else 1.0)
 
 
+## Outside, over the back door: a caged bulb so you can find the handle.
+func _build_rear_lamp() -> void:
+	var fx := Node3D.new()
+	fx.name = "RearLamp"
+	fx.position = Vector3((DOOR_X.x + DOOR_X.y) * 0.5, DOOR_H + 0.2, BACK_Z + WALL)
+	add_child(fx)
+	var dark := MK.mat(Color(0.12, 0.13, 0.13), "metal", 0.5, 1.0, 0.4)
+	MK.box(fx, Vector3(0.26, 0.15, 0.03), Vector3(0, 0, 0.015), dark)
+	MK.box(fx, Vector3(0.2, 0.09, 0.07), Vector3(0, 0, 0.06), MK.emissive(Color(1.0, 0.8, 0.5), 2.2, Color(0.5, 0.45, 0.35)))
+	for bx in [-0.06, 0.06]:
+		MK.box(fx, Vector3(0.012, 0.11, 0.09), Vector3(bx, 0, 0.055), dark)
+	MK.box(fx, Vector3(0.24, 0.02, 0.12), Vector3(0, 0.075, 0.06), dark)
+	rear_lamp = SpotLight3D.new()
+	rear_lamp.name = "RearLampLight"
+	rear_lamp.position = Vector3(0, -0.02, 0.12)
+	rear_lamp.rotation_degrees = Vector3(-62, 180, 0)
+	rear_lamp.light_color = Color(1.0, 0.78, 0.5)
+	rear_lamp.light_energy = 1.6
+	rear_lamp.spot_range = 7.0
+	rear_lamp.spot_angle = 70.0
+	rear_lamp.spot_attenuation = 1.1
+	rear_lamp.spot_angle_attenuation = 0.8
+	rear_lamp.light_volumetric_fog_energy = 0.5
+	rear_lamp.shadow_enabled = false
+	rear_lamp.light_cull_mask = 1
+	fx.add_child(rear_lamp)
+
+
 func _set_light(k: float) -> void:
 	light.light_energy = light_base_energy * k
-	fill.light_energy = 0.18 * k
+	fill.light_energy = FILL * k
+	if _probe:
+		_probe.ambient_color_energy = ROOM_AMBIENT * k
 	tube_mat.emission_energy_multiplier = 2.6 * k
 
 
@@ -489,7 +531,10 @@ func _build_decor() -> void:
 	MK.box_from(self, Vector3(-1.78, 0, 0.95), Vector3(-1.3, 1.3, 1.58), cab, "FilingCabinet")
 	walk_blockers.append(Rect2(-1.78, 0.95, 0.48, 0.63))
 	for i in 3:
-		MK.box(self, Vector3(0.02, 0.02, 0.12), Vector3(-1.295, 1.1 - i * 0.42, 1.27), MK.mat(Color(0.8, 0.8, 0.78), "", 0.3, 1.0, 0.9))
+		var dy := 1.1 - i * 0.42
+		MK.box(self, Vector3(0.014, 0.385, 0.57), Vector3(-1.293, dy - 0.03, 1.265), cab)                                                   # drawer front
+		MK.box(self, Vector3(0.022, 0.022, 0.13), Vector3(-1.277, dy, 1.265), MK.mat(Color(0.8, 0.8, 0.78), "", 0.3, 1.0, 0.9))
+		MK.box(self, Vector3(0.004, 0.05, 0.1), Vector3(-1.285, dy + 0.085, 1.265), MK.mat(Color(0.86, 0.84, 0.74), "", 0.7))               # label
 	# Over the door: a lit EXIT sign. Beside it: the light switch.
 	exit_sign_mat = MK.picture("sign_exit", 0.5, 1.2)
 	MK.box(self, Vector3(0.36, 0.14, 0.06), Vector3((DOOR_X.x + DOOR_X.y) * 0.5, DOOR_H + 0.2, bz - 0.03), MK.mat(Color(0.85, 0.85, 0.82), "", 0.5))
@@ -507,10 +552,34 @@ func _build_decor() -> void:
 	light_switch.activated.connect(func(): set_light_on(not light_on))
 	# Doormat.
 	MK.box(self, Vector3(0.8, 0.012, 0.5), Vector3((DOOR_X.x + DOOR_X.y) * 0.5, 0.006, bz - 0.3), MK.mat(Color(0.2, 0.17, 0.12), "", 1.0))
+	_furnish()
+
+
+var _decor_nodes: Array = []
+var _decor_blocks: Array = []
+
+
+func _furnish() -> void:
+	var had := get_child_count()
+	var blocks := walk_blockers.size()
 	if decor == "b":
 		_decor_eerie()
 	else:
 		_decor_lived_in()
+	_decor_nodes = get_children().slice(had)
+	_decor_blocks = walk_blockers.slice(blocks)
+
+
+## Testing menu: the other night's furniture, there and then.
+func set_decor(which: String) -> void:
+	if which == decor:
+		return
+	for n in _decor_nodes:
+		n.queue_free()
+	for r in _decor_blocks:
+		walk_blockers.erase(r)
+	decor = which
+	_furnish()
 
 
 ## Design A: a booth people have actually worked in for years.
@@ -524,9 +593,12 @@ func _decor_lived_in() -> void:
 	# Two staff lockers against the right wall.
 	for i in 2:
 		var z0 := 0.42 + i * 0.42
-		MK.box_from(self, Vector3(1.38, 0, z0), Vector3(1.79, 1.85, z0 + 0.4), steel)
+		MK.box_from(self, Vector3(1.392, 0, z0), Vector3(1.79, 1.85, z0 + 0.4), steel)
+		MK.box_from(self, Vector3(1.38, 0.09, z0 + 0.018), Vector3(1.392, 1.835, z0 + 0.382), steel)      # door
+		MK.box_from(self, Vector3(1.3905, 0.08, z0 + 0.012), Vector3(1.3915, 1.841, z0 + 0.388), dark)       # the gap round it
 		for k in 4:
-			MK.box(self, Vector3(0.005, 0.012, 0.22), Vector3(1.376, 1.6 - k * 0.04, z0 + 0.2), dark)   # vents
+			MK.box(self, Vector3(0.005, 0.012, 0.22), Vector3(1.379, 1.6 - k * 0.04, z0 + 0.2), dark)   # vents
+			MK.box(self, Vector3(0.005, 0.012, 0.22), Vector3(1.379, 0.36 - k * 0.04, z0 + 0.2), dark)
 		MK.box(self, Vector3(0.02, 0.08, 0.03), Vector3(1.37, 1.0, z0 + 0.34), MK.mat(Color(0.7, 0.7, 0.68), "", 0.3, 1.0, 0.9))
 	MK.quad(self, Vector2(0.14, 0.04), Vector3(1.372, 1.7, 0.62), MK.mat(Color(0.95, 0.95, 0.9), "", 0.6), Vector3(0, -90, 0))    # name tags
 	MK.quad(self, Vector2(0.14, 0.04), Vector3(1.372, 1.7, 1.04), MK.mat(Color(0.95, 0.95, 0.9), "", 0.6), Vector3(0, -90, 0))

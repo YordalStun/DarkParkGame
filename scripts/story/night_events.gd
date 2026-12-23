@@ -258,6 +258,8 @@ func _alarm_stop() -> void:
 	_alarm_lights.clear()
 	for g in _alarm_glow:
 		(g[0] as StandardMaterial3D).emission_energy_multiplier = g[1]
+	if story.flags.get("dealer_note", false):   # you've read it already: there's nothing left to find out
+		hud.complete_objective("t_note")
 	_drop_note()
 
 
@@ -278,7 +280,8 @@ func _on_check_car() -> void:
 func _check_car() -> void:
 	_alarm_stop()
 	Net.send("n3_alarm_off")
-	hud.notify("There's a folded note on the ground by the driver's door.", 5.0)
+	if _note:
+		hud.notify("There's a folded note on the ground by the driver's door.", 5.0)
 
 
 ## The note, on the wet tarmac by the driver's door (until someone picks it up).
@@ -1080,6 +1083,11 @@ func buy_lock() -> void:
 	SaveGame.set_story("pick_lock_night", story.night)
 	world.ambience.play_at("shop_till", world.lot.store.global_position, -8.0, "Outside", 4.0)
 	hud.notify("You bought a pick lock (-%d). Cheap thing. It might snap." % PICK_LOCK_COST, 5.0)
+	got_lock()
+
+
+## Host: the team's got a pick lock.
+func got_lock() -> void:
 	_have_lock()
 	Net.send("n3_lock")
 	task_done("t_lock")
@@ -1128,7 +1136,7 @@ func debug_unlock_hut() -> void:
 		_build_hut()
 		Net.send("n3_hut_build")
 	SaveGame.add_upgrade("pick_lock")
-	_have_lock()
+	got_lock()
 	if not SaveGame.story("hut_open"):
 		SaveGame.set_story("hut_open")
 		_open_hut(true)

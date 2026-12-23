@@ -33,7 +33,10 @@ The location and its ambience are done; missions and story come next.
   a payphone, a chain-link fence, the tree line, and a distant town with a few lit windows.
 * **Lighting:** an orange sodium lamp with a volumetric cone through the mist, a halo,
   shadows and the occasional sputter. Light from the booth spills out onto the lot.
-  The CRT throws a green glow, and the glass reflects the interior.
+  The CRT throws a green glow, and the glass reflects the interior. Light bounces: lamplit tarmac
+  warms the side of a car, the monitor tints the desk. Away from the lamps the town's glow off low
+  cloud leaves dark shapes to walk between, and your torch throws shadows. (Bounced light, corner
+  shading, reflections and the rest have switches on the GRAPHICS page.)
 * **Weather:** rain with mist that drifts between light drizzle and heavy downpours,
   wind gusts, and lightning during heavy spells (sky flash plus delayed thunder).
   Raindrops bead and run down the windows, water drips off the roof edge, and rain
@@ -121,7 +124,7 @@ The game is played entirely with the mouse.
 | Esc | Close a menu or dialog on the PC, else sit back, else pause (Q quits while paused) |
 | Keyboard | Typing works while you are using the PC |
 | F11 | Toggle fullscreen |
-| F12 | Testing menu (pause screen) |
+| F12 | Testing menu (pause screen): see [below](#the-testing-menu) |
 | G (or the GET UP button) | Night three on: get up / sit back down in the desk chair |
 | WASD / arrows + mouse | Walk and look while standing (night three on, and at the end of every shift) |
 | E (standing) | Use what's in the middle of the view: the back door takes you out into the car park and back in |
@@ -134,7 +137,7 @@ Developer keys (for testing the atmosphere):
 | F5 | Lightning strike now |
 | F6 | Toggle a heavy-rain spell |
 | F7 | Make the booth light flicker |
-| F8 | Open/close the barrier gate |
+| F8 | Open/close the barrier gate (the same as the buttons on the wall) |
 | F9 | Show the weather readout and FPS |
 
 ## Running it
@@ -165,6 +168,29 @@ Other testing flags (add after `--`): `--carstyle=sports` (a car with its driver
 `--desktop=remote --hackstep=dial|login|wrong|find|files|keith|trace|done --night=3` (the hospital connect tool),
 `--desktop=browser --url=http://bbs.nightowls.net/backroom/ --backroom=lowe,plant --brfiles=lowe --night=5` (people asking for files),
 `--desktop=notepad --path=C:\DOWNLOADS\LOWE_J.TXT`, `--time=6.5`, `--weather=storm`, `--cam=x,y,z,yaw,pitch`.
+
+Tests that load the real game with no window (each prints `RESULT PASS`): `night`, `story`, `sound`, `scoring`,
+`hack`, `dialog`, `overlap` (looks for surfaces that would flicker through each other) and `debug_menu`:
+
+```
+HOME=$(mktemp -d) godot --headless --path . -s tools/night_test.gd
+```
+
+### The testing menu
+
+F12 (or TESTING on the pause screen). The buttons hurry the night along or hand you things, and they're made so
+that nothing you press can break the story or lose your progress:
+
+* **It's always the one night that's going on.** *Next car now* brings the next person on tonight's list early; it
+  never makes a second car. *Go to clock-out*, *Get up and leave* and *End screen* call off whoever's left (they don't
+  count for or against you) and finish the night the usual way. The clock only goes forward.
+* **A button that makes no sense right now says why** ("Answer the phone first", "You haven't met Baxter yet. It
+  starts with a note...") instead of doing half of it.
+* **Jumping to a night leaves a save that fits that night.** Jumping back clears away what hadn't happened yet.
+* **Your own save is put to one side** the first time a button would change it. *Put my save back* restores it exactly.
+
+What each button does, and when it won't, is in `scripts/story/test_menu.gd`. `tools/debug_menu_test.gd` presses all of
+them at the worst moments (phone ringing, a card in your hand, on the end screen) and at random.
 
 ### The testbot (long sessions, live view, AI player)
 
@@ -225,7 +251,8 @@ scripts/
   util/mesh_kit.gd         Geometry + material helpers
 shaders/                   Rain, window glass, wet ground, foliage, sky, CRT, post FX
 assets/audio/              Sound effects (see assets/audio/CREDITS.md)
-assets/textures/           Generated PS1-style textures (replace with hand-made art any time)
+assets/textures/           Generated textures (name.png) and their relief maps (name_n.png: bumps, and how shiny each bit is).
+                           tools/build_textures.py makes them; replace with hand-made art any time
 assets/fonts/              VT323 terminal font, Liberation fonts for the desktop (SIL Open Font License)
 assets/desktop/            Generated icons and web graphics for the desktop
 tools/                     Scripts that rebuild the textures, sounds and desktop art;

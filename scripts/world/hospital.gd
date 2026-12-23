@@ -35,7 +35,7 @@ func _ready() -> void:
 			MK.box(self, Vector3(0.06, row[1], 1.5), Vector3(0.02, row[0] + row[1] * 0.5, z), cool_glow if rng.randf() < 0.7 else dim)
 	# Double doors, bright inside, with a dark mullion.
 	MK.box(self, Vector3(0.08, 2.6, 4.0), Vector3(0.03, 1.4, 0.0), cool_glow, Vector3.ZERO, "Doors")
-	MK.box(self, Vector3(0.1, 2.6, 0.1), Vector3(0.05, 1.4, 0.0), _dark)
+	MK.box(self, Vector3(0.1, 2.59, 0.1), Vector3(0.05, 1.395, 0.0), _dark)
 	# The big red sign.
 	# (On the front edge of the canopy, so it can be read from the car park and the canopy doesn't hide it.)
 	MK.box(self, Vector3(0.3, 1.0, 10.0), Vector3(12.1, 5.45, 0.0), MK.emissive(Color(1.0, 0.15, 0.1), 3.0, Color(0.3, 0.02, 0.02)), Vector3.ZERO, "Sign")
@@ -71,7 +71,7 @@ func _ready() -> void:
 			px += 3.0
 	# Hazard stripes along the bay kerb.
 	for i in 12:
-		MK.box(self, Vector3(0.35, 0.01, 0.8), Vector3(12.2, 0.045, -4.5 + i * 0.8), _hazard if i % 2 == 0 else _dark)
+		MK.box(self, Vector3(0.35, 0.01, 0.8), Vector3(12.2, 0.049, -4.5 + i * 0.8), _hazard if i % 2 == 0 else _dark)
 	_ambulance(Vector3(6.0, 0.0, 8.5))
 	for lx in [8.0, 18.0]:
 		_lamp(Vector3(lx, 0.0, -3.4))
@@ -86,7 +86,7 @@ func _ambulance(pos: Vector3) -> void:
 	var white := MK.mat(Color(0.92, 0.92, 0.88), "", 0.5)
 	MK.box(amb, Vector3(5.0, 2.2, 2.0), Vector3(0, 1.4, 0), white)
 	MK.box(amb, Vector3(1.6, 1.4, 1.9), Vector3(3.0, 1.0, 0), white)
-	MK.box(amb, Vector3(5.0, 0.3, 2.02), Vector3(0, 1.1, 0), MK.mat(Color(0.85, 0.8, 0.1), "", 0.5))
+	MK.box(amb, Vector3(5.02, 0.3, 2.02), Vector3(0, 1.1, 0), MK.mat(Color(0.85, 0.8, 0.1), "", 0.5))
 	MK.box(amb, Vector3(0.4, 0.15, 1.5), Vector3(0.5, 2.6, 0), MK.emissive(Color(0.2, 0.4, 1.0), 4.0, Color(0.05, 0.1, 0.3)))
 	for wx in [-1.5, 2.5]:
 		for wz in [-1.0, 1.0]:

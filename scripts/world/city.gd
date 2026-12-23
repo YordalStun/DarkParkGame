@@ -49,7 +49,7 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ building
 func _build_ground() -> void:
-	var grass := MK.mat(Color(0.16, 0.19, 0.13), "grass", 0.95, 0.1)
+	var grass := MK.mat(Color(0.16, 0.19, 0.13), "grass", 0.95, 2.0)
 	_plane(Vector2(400, 90), Vector3(0, G - 0.03, 77), grass)          # behind the booth, beyond the near road
 	_plane(Vector2(400, 60), Vector3(0, G - 0.035, -110), grass)       # past the far road
 	_plane(Vector2(90, 160), Vector3(-150, G - 0.035, -20), grass)     # far west
@@ -132,7 +132,7 @@ func _build_skyline() -> void:
 
 ## Rows of terraced houses: behind the booth across the near road, and past the far road.
 func _build_terraces() -> void:
-	var brick := MK.mat(Color(0.36, 0.22, 0.17), "brick", 0.9, 2.0)
+	var brick := MK.mat(Color(0.36, 0.22, 0.17), "brick", 0.9, 1.15)
 	var roof := MK.mat(Color(0.14, 0.13, 0.13), "", 0.8)
 	var door := MK.mat(Color(0.18, 0.1, 0.08), "", 0.6)
 	# Behind the booth, facing the road (and the lot): z = NEAR_ROAD_Z + 12.
@@ -177,15 +177,15 @@ func _build_flats() -> void:
 	var conc := MK.mat(Color(0.34, 0.33, 0.31), "concrete", 0.9, 3.0)
 	var stripe := MK.mat(Color(0.22, 0.22, 0.24), "", 0.8)
 	var blocks := [
-		[Vector3(62.0, 0, -6.0), 90.0, 34.0, 12.0, 9],
-		[Vector3(66.0, 0, -42.0), 90.0, 40.0, 12.0, 12],
-		[Vector3(-118.0, 0, -36.0), -90.0, 44.0, 12.0, 14],
-		[Vector3(-108.0, 0, 24.0), -90.0, 30.0, 12.0, 6],
-		[Vector3(58.0, 0, 30.0), 60.0, 26.0, 11.0, 5],
+		[Vector3(62.0, 0, -6.0), -90.0, 34.0, 12.0, 9],
+		[Vector3(66.0, 0, -42.0), -90.0, 40.0, 12.0, 12],
+		[Vector3(-118.0, 0, -36.0), 90.0, 44.0, 12.0, 14],
+		[Vector3(-108.0, 0, 24.0), 90.0, 30.0, 12.0, 6],
+		[Vector3(58.0, 0, 30.0), -120.0, 26.0, 11.0, 5],
 	]
 	for b in blocks:
 		var c: Vector3 = b[0]
-		var yaw: float = b[1]          # which way the front faces: 90 = towards -x (the lot), -90 = +x
+		var yaw: float = b[1]          # which way the front (+z) faces: -90 = towards -x (the lot), 90 = +x
 		var w: float = b[2]
 		var d: float = b[3]
 		var floors: int = b[4]
@@ -211,7 +211,7 @@ func _build_flats() -> void:
 
 ## The near road (behind the booth) and the far one (beyond the trees), with street lights.
 func _build_roads() -> void:
-	var road := MK.mat(Color(0.12, 0.12, 0.13), "asphalt", 0.5, 0.15)
+	var road := MK.mat(Color(0.12, 0.12, 0.13), "asphalt", 0.5, 4.5)
 	var paint := MK.mat(Color(0.75, 0.73, 0.65), "", 0.6)
 	var pole := MK.mat(Color(0.1, 0.1, 0.1), "", 0.8)
 	var glow := load("res://shaders/glow_sprite.gdshader")
@@ -601,7 +601,7 @@ var _shop_t := 0.0
 
 
 func _build_parade() -> void:
-	var brick := MK.mat(Color(0.33, 0.24, 0.2), "brick", 0.9, 2.0)
+	var brick := MK.mat(Color(0.33, 0.24, 0.2), "brick", 0.9, 1.15)
 	var fascia := MK.mat(Color(0.06, 0.06, 0.07), "", 0.5)
 	var shutter := MK.mat(Color(0.42, 0.43, 0.45), "metal", 0.6, 3.0, 0.4)
 	var front_z := FAR_ROAD_Z - 12.0          # facing the road (and the lot), +z
@@ -775,7 +775,7 @@ func _make_train() -> Node3D:
 	for i in 5:
 		var z := -i * 20.5
 		MK.box(n, Vector3(2.8, 3.4, 20.0), Vector3(0, 2.0, z), body)
-		MK.box(n, Vector3(2.84, 0.3, 20.0), Vector3(0, 0.6, z), stripe)
+		MK.box(n, Vector3(2.84, 0.3, 20.04), Vector3(0, 0.6, z), stripe)
 		for sx in [-1.42, 1.42]:
 			MK.box(n, Vector3(0.02, 0.8, 17.0), Vector3(sx, 2.4, z), lit)
 	MK.box(n, Vector3(2.0, 0.6, 0.04), Vector3(0, 1.4, 10.02), MK.emissive(Color(1.0, 0.95, 0.8), 9.0))   # headlights

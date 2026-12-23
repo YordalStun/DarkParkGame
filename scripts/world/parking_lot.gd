@@ -17,6 +17,7 @@ var puddles: Node      ## the big puddles you can walk through (puddles.gd)
 const G := -0.15  # ground height
 
 var lamp: Node3D
+var far_lamps: Array = []   ## the two old ones at the far end
 var gate: Node3D       ## entry barrier (the booth's buttons)
 var exit_gate: Node3D  ## exit barrier, opens by itself for cars leaving
 var trees: Array[Node3D] = []
@@ -45,6 +46,7 @@ func _wet(texture: String, tex_scale: float, puddles: float, tint := Color(1, 1,
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/wet_ground.gdshader")
 	m.set_shader_parameter("albedo_tex", MK.tex(texture))
+	m.set_shader_parameter("relief_tex", MK.relief(texture))
 	m.set_shader_parameter("tex_scale", tex_scale)
 	m.set_shader_parameter("puddle_amount", puddles)
 	m.set_shader_parameter("tint", tint)
@@ -132,6 +134,18 @@ func _build_lamp() -> void:
 	lamp.name = "StreetLamp"
 	lamp.position = Vector3(-11.5, G + 0.14, -14.0)
 	add_child(lamp)
+	# Two old mercury lamps further out, so the far end isn't one black field: one between the bays,
+	# leaning over Row C, and one where the night staff walk across to A&E. The hut's still in the dark.
+	for l in [["RowCLamp", Vector3(7.6, G, -24.5), 90.0, 16.0], ["WalkLamp", Vector3(-22.0, G, -20.0), 200.0, 9.0]]:
+		var old := StreetLamp.new()
+		old.name = l[0]
+		old.colour = StreetLamp.MERCURY
+		old.energy = l[3]
+		old.reach = 21.0
+		old.position = l[1]
+		old.rotation_degrees.y = l[2]   # the arm points along +X: 90 is away from the booth
+		add_child(old)
+		far_lamps.append(old)
 
 
 func _build_cars() -> void:

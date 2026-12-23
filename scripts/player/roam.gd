@@ -37,6 +37,7 @@ const LOT_BLOCKERS := [
 	Rect2(-2.95, -2.9, 0.6, 0.6),      # entry barrier post
 	Rect2(-8.8, -3.05, 0.6, 0.6),      # exit barrier post
 	Rect2(11.3, -1.7, 1.4, 1.4),       # bush
+	Rect2(7.3, -24.8, 0.6, 0.6),       # the lamp post by Row C
 ]
 const CAR_HALF := Vector2(1.0, 2.45)   ## a car's footprint (half width, half length)
 ## Either side of the back door: where you stand after coming in, and after going out.
@@ -89,7 +90,10 @@ func setup(p_story) -> void:
 	_torch.spot_range = 16.0
 	_torch.spot_angle = 24.0
 	_torch.spot_attenuation = 0.8
-	_torch.shadow_enabled = false
+	_torch.shadow_enabled = true   # (set once, here, and in the shadow map that's there from the start: never toggled mid-game)
+	_torch.shadow_bias = 0.05
+	_torch.shadow_normal_bias = 1.0
+	_torch.shadow_blur = 1.2
 	_torch.position = Vector3(0.18, -0.25, 0)
 	_torch.visible = false
 	camera.add_child(_torch)

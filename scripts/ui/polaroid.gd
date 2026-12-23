@@ -64,7 +64,7 @@ func roy() -> Texture2D:
 	img.convert(Image.FORMAT_RGB8)
 	var w := img.get_width()
 	var h := img.get_height()
-	var r := Rect2i(int(w * 0.27), int(h * 0.22), int(w * 0.46), int(h * 0.46))
+	var r := Rect2i(int(w * 0.215), int(h * 0.215), int(w * 0.57), int(w * 0.57))
 	var crop := img.get_region(r)
 	crop.resize(SIZE, SIZE, Image.INTERPOLATE_BILINEAR)
 	_age(crop, 0.55)
