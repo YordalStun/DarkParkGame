@@ -284,6 +284,19 @@ func _stations(keys: Array, step := 0.12) -> Array:
 
 
 # ------------------------------------------------------------------ body
+## The body side in section, bottom edge to top: [how far out (of the half width), height] pairs.
+## Its creases sit at fixed heights on a full-depth panel; over a wheel arch they squeeze up
+## proportionally (so no two points ever collapse together).
+func _side(b: float, t: float) -> Array:
+	var full := maxf(t - S.get("sill", 0.27), 0.05)
+	var fr := [0.0, 0.09 / full, 0.23 / full, 1.0 - 0.2 / full, 1.0 - 0.06 / full, 1.0]
+	var xs := [0.95, 0.985, 1.0, 1.0, 0.985, 0.93]
+	var side := []
+	for k in fr.size():
+		side.append([xs[k], lerpf(b, t, clampf(fr[k], 0.0, 1.0))])
+	return side
+
+
 func _lower_body() -> void:
 	var r: float = S.r
 	var f: float = S.f
@@ -302,15 +315,7 @@ func _lower_body() -> void:
 		var w := _half_w(zz)
 		var ring := []
 		# Up the left side, over the top, down the right side.
-		# The side's creases sit at fixed heights on a full-depth panel; over a wheel arch
-		# they squeeze up proportionally (so no two points ever collapse together).
-		var s0: float = S.get("sill", 0.27)
-		var full := maxf(t - s0, 0.05)
-		var fr := [0.0, 0.09 / full, 0.23 / full, 1.0 - 0.2 / full, 1.0 - 0.06 / full, 1.0]
-		var xs := [0.95, 0.985, 1.0, 1.0, 0.985, 0.93]
-		var side := []
-		for k in fr.size():
-			side.append([xs[k], lerpf(b, t, clampf(fr[k], 0.0, 1.0))])
+		var side := _side(b, t)
 		for s in side:
 			ring.append(Vector3(-w * s[0], s[1], zz))
 		if zz > boot_zone.x + 0.001 and zz < boot_zone.y - 0.001:
@@ -403,7 +408,9 @@ func _glasshouse() -> void:
 				var g := _gw(z)
 				var inset := 0.0 if k in ["c", "b"] else 0.012
 				rings.append([Vector3(sgn * (g[2] - inset), g[0], z), Vector3(sgn * (g[3] - inset), g[1], z)])
-			_loft(rings, mat, "", sgn > 0.0)
+			var pane := _loft(rings, mat, "", sgn > 0.0)
+			if k == "f" and sgn < 0.0:
+				_door_parts.append(pane)
 	# A pillars, rubbers along the waist and roof edge, wipers.
 	var peak := _roof_peak()
 	for sgn in [-1.0, 1.0]:
@@ -440,10 +447,18 @@ func _trim() -> void:
 	for sgn in [-1.0, 1.0]:
 		# Rubbing strip (or a coach stripe on the coupe) and door shut lines.
 		var strip_y: float = lerpf(S.get("sill", 0.27), S.belt, 0.5)
-		if S.get("stripe", false):
-			_bar(Vector3(sgn * (w + 0.006), strip_y + 0.08, r + 0.3), Vector3(sgn * (w + 0.006), strip_y + 0.08, f - 0.3), Vector2(0.008, 0.035), MK.mat(Color(0.85, 0.7, 0.2), "", 0.4))
-		else:
-			_bar(Vector3(sgn * (w + 0.012), strip_y, r + 0.45), Vector3(sgn * (w + 0.012), strip_y, f - 0.45), Vector2(0.025, 0.05), _plastic)
+		var inset := 0.3 if S.get("stripe", false) else 0.45
+		var pieces := [r + inset, f - inset]
+		if sgn < 0.0:      # (the piece on the driver's door goes with it)
+			pieces = [r + inset, window_hole.x - 0.02, window_hole.y + 0.02, f - inset]
+		for i in pieces.size() - 1:
+			var bar: MeshInstance3D
+			if S.get("stripe", false):
+				bar = _bar(Vector3(sgn * (w + 0.006), strip_y + 0.08, pieces[i]), Vector3(sgn * (w + 0.006), strip_y + 0.08, pieces[i + 1]), Vector2(0.008, 0.035), MK.mat(Color(0.85, 0.7, 0.2), "", 0.4))
+			else:
+				bar = _bar(Vector3(sgn * (w + 0.012), strip_y, pieces[i]), Vector3(sgn * (w + 0.012), strip_y, pieces[i + 1]), Vector2(0.025, 0.05), _plastic)
+			if i == 1:
+				_door_parts.append(bar)
 		var lines := [window_hole.x - 0.02, window_hole.y + 0.02]
 		if doors4:
 			lines.append(S.c1 - 0.02)
@@ -455,10 +470,14 @@ func _trim() -> void:
 		if doors4:
 			handles.append(S.c1 + 0.12)
 		for z in handles:
-			MK.box(self, Vector3(0.02, 0.03, 0.12), Vector3(sgn * (w + 0.008), S.belt - 0.1, z), _chrome)
+			var h := MK.box(self, Vector3(0.02, 0.03, 0.12), Vector3(sgn * (w + 0.008), S.belt - 0.1, z), _chrome)
+			if sgn < 0.0 and z == handles[0]:
+				_door_parts.append(h)
 		# Door mirror.
-		MK.box(self, Vector3(0.05, 0.03, 0.06), Vector3(sgn * (w - 0.02), S.belt + 0.03, S.g1 - 0.1), _plastic)
-		MK.box(self, Vector3(0.11, 0.075, 0.05), Vector3(sgn * (w + 0.04), S.belt + 0.06, S.g1 - 0.12), _plastic)
+		var mirror := [MK.box(self, Vector3(0.05, 0.03, 0.06), Vector3(sgn * (w - 0.02), S.belt + 0.03, S.g1 - 0.1), _plastic),
+			MK.box(self, Vector3(0.11, 0.075, 0.05), Vector3(sgn * (w + 0.04), S.belt + 0.06, S.g1 - 0.12), _plastic)]
+		if sgn < 0.0:
+			_door_parts.append_array(mirror)
 	# Grille.
 	var ly: float = S.get("lamp_y", minf(_top(f - 0.1) - 0.1, 0.66))
 	if S.lamps != "popup":
@@ -607,6 +626,89 @@ func is_tailgate() -> bool:
 
 func is_van() -> bool:
 	return style == "van"
+
+
+# ------------------------------------------------------------------ the driver's door
+var _door: Node3D            ## its hinge (made the first time it's opened)
+var _door_parts: Array = []  ## what's on the outside of it: handle, mirror, trim, the glass if it's up
+var _door_skin: Node3D       ## the door itself and the hole it leaves: only there while it's open
+var _door_gap: Node3D
+var _door_tw: Tween
+const DOOR_REACH := 0.74     ## how far out it swings (there's a car in the next bay)
+
+
+func _make_door() -> void:
+	var w: float = S.w
+	var z0 := window_hole.x - 0.02
+	var z1 := window_hole.y + 0.02
+	_door = Node3D.new()
+	_door.name = "DriversDoor"
+	_door.position = Vector3(-w, 0, z1)
+	add_child(_door)
+	for p in _door_parts:
+		p.reparent(_door, false)
+		p.position -= _door.position
+	_door_skin = Node3D.new()
+	_door_skin.position = -_door.position
+	_door.add_child(_door_skin)
+	_door_gap = Node3D.new()
+	add_child(_door_gap)
+	var skin := []
+	var gap := []
+	var low := 0.0
+	var high := 9.0
+	for z in _stations([z0, z1], 0.12):
+		var hw := _half_w(z)
+		var side := _side(_bottom(z), _top(z)).slice(1)     # (the sill stays where it is)
+		skin.append(side.map(func(s): return Vector3(-hw * s[0], s[1], z)))
+		gap.append(side.map(func(s): return Vector3(-hw * s[0] - 0.006, s[1], z)))
+		low = maxf(low, side[0][1])
+		high = minf(high, side[-1][1])
+	_loft(skin, body_mat).reparent(_door_skin, false)
+	_loft(gap, MK.mat(Color(0.012, 0.012, 0.012), "", 0.9)).reparent(_door_gap, false)
+	# The door's inside: a trim card with an armrest, and the winder.
+	var trim := MK.mat(Color(0.1, 0.09, 0.08), "", 0.95)
+	var mid := (z0 + z1) * 0.5
+	MK.box(_door_skin, Vector3(0.05, high - low - 0.06, z1 - z0 - 0.02), Vector3(-w + 0.048, (low + high) * 0.5 - 0.02, mid), trim)
+	MK.box(_door_skin, Vector3(0.06, 0.05, 0.4), Vector3(-w + 0.1, lerpf(low, high, 0.62), mid), _plastic)
+	MK.box(_door_skin, Vector3(0.02, 0.09, 0.02), Vector3(-w + 0.082, lerpf(low, high, 0.42), z1 - 0.3), _chrome, Vector3(35, 0, 0))
+	# The seat, seen end on through the gap. (The body's still there behind it: this is a picture of a hole.)
+	var fabric := MK.mat(Color(0.13, 0.12, 0.11), "", 0.95)
+	var cushion := clampf(0.5 + seat.y, low + 0.1, high - 0.2)
+	MK.box(_door_gap, Vector3(0.01, 0.12, 0.42), Vector3(-w - 0.008, cushion, maxf(seat.z + 0.03, z0 + 0.23)), fabric)
+	MK.box(_door_gap, Vector3(0.01, high - 0.02 - cushion, 0.1), Vector3(-w - 0.009, (high - 0.02 + cushion) * 0.5, maxf(seat.z - 0.24, z0 + 0.06)), fabric)
+	to_cabin_layer(_door_gap)
+	_door_skin.visible = false
+	_door_gap.visible = false
+
+
+func open_door(seconds := 0.5) -> void:
+	if _door == null:
+		_make_door()
+	_door_skin.visible = true
+	_door_gap.visible = true
+	_swing(asin(minf(DOOR_REACH / (window_hole.y - window_hole.x + 0.04), 0.88)), seconds, Tween.EASE_OUT)
+
+
+## Returns once it's shut.
+func close_door(seconds := 0.32) -> void:
+	if _door == null:
+		return
+	_swing(0.0, seconds, Tween.EASE_IN)
+	await _door_tw.finished
+	_door_skin.visible = false
+	_door_gap.visible = false
+
+
+func door_open() -> bool:
+	return _door != null and _door_skin.visible
+
+
+func _swing(to: float, seconds: float, how: Tween.EaseType) -> void:
+	if _door_tw:
+		_door_tw.kill()
+	_door_tw = create_tween().set_trans(Tween.TRANS_SINE).set_ease(how)
+	_door_tw.tween_property(_door, "rotation:y", to, seconds)
 
 
 var _gate: Node3D           ## tailgate pivot (hatch-type cars)

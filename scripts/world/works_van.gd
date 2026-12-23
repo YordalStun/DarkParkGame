@@ -78,8 +78,19 @@ func arrive() -> void:
 	_lights(false)
 
 
-## Backs out onto the road and away.
+## The door opens and shuts behind him.
+func step_out() -> void:
+	_model.open_door(0.3)
+	await get_tree().create_timer(1.1).timeout
+	_model.close_door()
+
+
+## He gets in, and it backs out onto the road and away.
 func leave() -> void:
+	_model.open_door(0.3)
+	await get_tree().create_timer(0.9).timeout
+	await _model.close_door()
+	world.ambience.play_at("car_door", door(), -6.0, "Outside", 6.0)
 	_snd.start()
 	await get_tree().create_timer(1.6).timeout
 	_lights(true)

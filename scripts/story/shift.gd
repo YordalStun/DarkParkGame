@@ -726,9 +726,22 @@ func debug_walker(idx := 0, x := -52.0) -> void:
 	world.add_child(car)
 	await _frame()
 	await _frame()
+	car._climb_out()
+	car._settled = true
 	car._start_walk()
 	car._walker.global_position = Vector3(x, -0.15, -7.4)
 	car._walk_path.pop_front()   # skip the leg from the car to the aisle
+
+
+## Testing (--getout): someone's just pulled into the bay, and gets out.
+func debug_getout(idx := 0) -> void:
+	started = true
+	var car = VisitorCar.new()
+	car.setup(world, ARRIVALS[idx], Vector3(-4.55, -0.15, -11.9))
+	world.add_child(car)
+	car.state = "entering"
+	car._target = car._curve.get_baked_length()
+	car._dist = car._target - 0.3
 
 
 ## Testing (--shiftend, with --time=6.98): the 07:00 hand-over, clocking out by itself after a few seconds.

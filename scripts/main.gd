@@ -251,6 +251,8 @@ func _ready() -> void:
 		_walk_test()
 	if _args.has("walker"):
 		story.debug_walker(int(_args.walker) if str(_args.walker) != "true" else 0)
+	elif _args.has("getout"):   # testing: --getout[=N] visitor N has just parked
+		story.debug_getout(int(_args.getout) if str(_args.getout) != "true" else 0)
 	if _args.has("cctv"):
 		_cctv_grid()
 	if _args.has("hospcam"):

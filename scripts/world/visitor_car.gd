@@ -226,12 +226,17 @@ func _park() -> void:
 	await get_tree().create_timer(0.7).timeout
 	if world:
 		world.ambience.play_at("car_door_open", global_position + global_basis * Vector3(-0.9, 1.0, 0), -10.0 + Settings.mix_db("cars"), "Outside", 6.0)
-	await get_tree().create_timer(1.1).timeout
-	if world:
-		world.ambience.play_at("car_door", global_position + global_basis * Vector3(-0.9, 1.0, 0), -10.0 + Settings.mix_db("cars"), "Outside", 6.0)
+	_model.open_door()
+	await get_tree().create_timer(0.55).timeout
+	_climb_out()
+	await get_tree().create_timer(CLIMB).timeout
 	_start_walk()
 	_settled = true
 	parked.emit()
+	await get_tree().create_timer(0.75).timeout      # (they're clear of it)
+	await _model.close_door()
+	if world:
+		world.ambience.play_at("car_door", global_position + global_basis * Vector3(-0.9, 1.0, 0), -10.0 + Settings.mix_db("cars"), "Outside", 6.0)
 
 
 ## Nothing more to wait for: parked up with the driver on their way, or driven off.
@@ -331,6 +336,8 @@ func _update_lights() -> void:
 	var braking := on and (state == "waiting" or sense.held or (_speed < 1.5 and state in ["approach", "entering"]))
 	_tail_mat.emission_energy_multiplier = (3.5 if braking else 1.2) if on else 0.0
 	var dome_want := 0.12 if state == "waiting" else 0.0   # just enough for a faint outline
+	if _model.door_open():
+		dome_want = 0.55       # (the inside light comes on with the door)
 	_dome.light_energy = move_toward(_dome.light_energy, dome_want, get_process_delta_time() * 0.8)
 
 
@@ -420,9 +427,11 @@ func _build_interacts() -> void:
 
 
 # ------------------------------------------------------------------ getting out
-func _start_walk() -> void:
+const CLIMB := 0.8           ## seconds to get out
+
+## The driver gets out on the right side.
+func _climb_out() -> void:
 	plate_interact.enabled = false
-	# The driver gets out on the right side and walks off west along the aisle to the A&E doors.
 	# A full standing figure takes over from the seated one in the cabin; if it is raining
 	# they have an umbrella, which stays furled until they have stepped out of the car.
 	_walker = Node3D.new()
@@ -436,6 +445,17 @@ func _start_walk() -> void:
 	_walker.add_child(_person)
 	if raining:
 		PersonModel.open_umbrella(_person, 0.9)   # a moment after they are out of the door
+	# Up out of the seat and sideways through the door, already looking where they're going.
+	_walker.rotation.y = global_rotation.y - PI * 0.5
+	var tw := _walker.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	var in_seat := global_transform * Vector3(-_model.half_width * 0.72, 0.0, _model.seat.z)
+	tw.tween_property(_walker, "global_position", Vector3(out.x, G, out.z), CLIMB).from(Vector3(in_seat.x, G - 0.42, in_seat.z))
+	tw.tween_property(_person, "rotation:x", 0.0, CLIMB).from(0.3)
+
+
+## ...and walks off west along the aisle to the A&E doors.
+func _start_walk() -> void:
+	var out := _walker.global_position
 	_walk_path = [Vector3(out.x, G, -7.4), Vector3(-67.2, G, -7.4)]
 
 
@@ -447,6 +467,8 @@ const Gait := preload("res://scripts/world/gait.gd")
 
 
 func _walk(delta: float) -> void:
+	if not _settled:
+		return             # (still getting out)
 	if _walk_path.is_empty():
 		_walker.queue_free()
 		_walker = null

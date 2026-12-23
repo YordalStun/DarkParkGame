@@ -221,7 +221,7 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] Co-op guards: walk with the new cycle; sitting has bent knees and forearms on the desk.
 - [x] Visitor and leaving cars: wheels turn as they roll; the body dips under braking and rocks back when it stops.
 - [x] First person: the head dips as each foot lands (footstep sound in time) and sways a little side to side.
-- [ ] Doors on visitors' cars when the driver gets out (they climb out through a closed door at the moment).
+- [x] Doors on visitors' cars: the driver's door swings open, the inside light comes on, they climb out and it shuts behind them. All ten car shapes (`tools/car_studio.gd -- --doors`), and the supervisor's van.
 
 ## The old hut (solo and co-op)
 

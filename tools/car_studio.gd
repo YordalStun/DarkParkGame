@@ -1,6 +1,6 @@
 extends SceneTree
 ## Renders the car model from a few angles under plain light, to judge its shape.
-## godot --path . -s tools/car_studio.gd -- --out=dir [--style=hatch] [--night]
+## godot --path . -s tools/car_studio.gd -- --out=dir [--style=hatch] [--night] [--doors]
 
 func _init() -> void:
 	var args := {}
@@ -54,6 +54,27 @@ func _init() -> void:
 				await process_frame
 			await RenderingServer.frame_post_draw
 			get_root().get_texture().get_image().save_png("%s/%s.png" % [out, v[0]])
+		quit()
+		return
+	if args.has("doors"):   # --doors: every style with the driver's door open, one picture each
+		var cam4 := Camera3D.new()
+		cam4.fov = 42
+		root.add_child(cam4)
+		for st in CarModel.STYLES:
+			var c4 := CarModel.new()
+			c4.paint = Color(0.55, 0.06, 0.05)
+			c4.style = st
+			c4.driver_window_open = st != "van"
+			c4.build()
+			root.add_child(c4)
+			c4.open_door(0.05)
+			cam4.look_at_from_position(Vector3(-4.6, 1.75, -2.2), Vector3(-0.5, 0.75, 0.1))
+			for k in 14:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			get_root().get_texture().get_image().save_png("%s/door_%s.png" % [out, st])
+			c4.queue_free()
+			await process_frame
 		quit()
 		return
 	if args.has("anim"):   # --anim=style: frames of the boot opening, a look inside, then closing (for clips)

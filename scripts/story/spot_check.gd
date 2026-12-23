@@ -85,7 +85,6 @@ func visit(now := false) -> void:
 	await _walk(back + [van.door()])
 	man.queue_free()
 	man = null
-	world.ambience.play_at("car_door", van.door(), -6.0, "Outside", 6.0)
 	await van.leave()
 	van = null
 	state = ""
@@ -257,6 +256,7 @@ static func outside_tree() -> Dictionary:
 
 # ------------------------------------------------------------------ the man himself
 func _appear() -> void:
+	van.step_out()
 	man = Node3D.new()
 	man.name = "Supervisor"
 	man.add_to_group("splashers")
