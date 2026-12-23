@@ -14,7 +14,7 @@ const PIXEL_HEIGHTS := [360, 480, 720, 0]
 const FPS_CAPS := [0, 30, 60, 120, 144]
 var graphics := {
 	"pixels": 0, "fullscreen": false, "vsync": true, "fps_cap": 0,
-	"mist": true, "reflections": true, "ao": true, "glow": true,
+	"mist": true, "reflections": true, "ao": true, "bounce": true, "glow": true,
 	"retro_colour": true, "grain": true, "shadows": true, "show_fps": false,
 	"motion": 0,   ## camera motion: 0 full, 1 reduced, 2 minimal
 }

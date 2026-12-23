@@ -178,9 +178,9 @@ func _build_logbook() -> void:
 	lb.rotation_degrees = Vector3(0, 9, 0)
 	add_child(lb)
 	MK.box(lb, Vector3(0.24, 0.006, 0.33), Vector3(0, 0.003, 0), MK.mat(Color(0.45, 0.32, 0.2), "wood_desk", 0.7, 0.3))
-	var paper := MK.quad(lb, Vector2(0.21, 0.28), Vector3(0, 0.0065, 0.015), MK.picture("paper_log", 0.9), Vector3(-90, 0, 0))
+	var paper := MK.quad(lb, Vector2(0.21, 0.28), Vector3(0, 0.0075, 0.015), MK.picture("paper_log", 0.9), Vector3(-90, 0, 0))
 	paper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	MK.box(lb, Vector3(0.1, 0.014, 0.03), Vector3(0, 0.01, -0.15), MK.mat(Color(0.7, 0.7, 0.68), "", 0.25, 1.0, 1.0))
+	MK.box(lb, Vector3(0.1, 0.014, 0.03), Vector3(0, 0.01, -0.153), MK.mat(Color(0.7, 0.7, 0.68), "", 0.25, 1.0, 1.0))
 	# Pen.
 	MK.cyl(self, 0.004, 0.004, 0.14, Vector3(-0.44, DESK_Y + 0.005, -0.55), MK.mat(Color(0.1, 0.15, 0.5), "", 0.3), 6, Vector3(90, 0, 70))
 	logbook_interact = Interactable.new()
@@ -197,7 +197,7 @@ func _build_notepad() -> void:
 	pad.rotation_degrees = Vector3(0, -14, 0)
 	add_child(pad)
 	MK.box(pad, Vector3(0.15, 0.012, 0.22), Vector3(0, 0.006, 0), MK.mat(Color(0.95, 0.88, 0.42), "", 0.85))
-	MK.box(pad, Vector3(0.15, 0.014, 0.025), Vector3(0, 0.007, -0.1), MK.mat(Color(0.7, 0.15, 0.12), "", 0.6))
+	MK.box(pad, Vector3(0.153, 0.014, 0.025), Vector3(0, 0.007, -0.1), MK.mat(Color(0.7, 0.15, 0.12), "", 0.6))
 	for i in 5:
 		MK.box(pad, Vector3(0.11, 0.0005, 0.004), Vector3(0.005, 0.0125, -0.06 + i * 0.03), MK.mat(Color(0.3, 0.35, 0.6), "", 0.8))
 	MK.cyl(pad, 0.004, 0.004, 0.15, Vector3(0.1, 0.006, 0.02), MK.mat(Color(0.85, 0.7, 0.2), "", 0.5), 6, Vector3(90, 20, 0))

@@ -11,6 +11,15 @@ static func tex(name: String) -> Texture2D:
 	return _tex_cache[name]
 
 
+## The relief map that goes with a surface texture (bumps, and how shiny each spot is), or null.
+static func relief(name: String) -> Texture2D:
+	var key := name + "_n"
+	if not _tex_cache.has(key):
+		var path := "res://assets/textures/%s.png" % key
+		_tex_cache[key] = load(path) if ResourceLoader.exists(path) else null
+	return _tex_cache[key]
+
+
 ## Standard lit material. With a texture it uses world-space triplanar mapping,
 ## so texel density stays consistent across every box. `tile` = metres per texture repeat.
 static func mat(color: Color, texture := "", roughness := 0.8, tile := 1.0, metallic := 0.0) -> StandardMaterial3D:
@@ -24,6 +33,14 @@ static func mat(color: Color, texture := "", roughness := 0.8, tile := 1.0, meta
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	if texture != "":
 		m.albedo_texture = tex(texture)
+		var rel := relief(texture)
+		if rel:
+			m.normal_enabled = true
+			m.normal_texture = rel
+			# Blue says how much rougher or smoother than the rest a spot is; 0.75 is "as asked for".
+			m.roughness_texture = rel
+			m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+			m.roughness = minf(roughness / 0.75, 1.0)
 		m.uv1_triplanar = true
 		m.uv1_world_triplanar = true
 		m.uv1_scale = Vector3.ONE / tile

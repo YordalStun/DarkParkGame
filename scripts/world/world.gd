@@ -79,6 +79,10 @@ func build() -> void:
 	camera.add_to_group("splashers")
 	await _step(0.62, "Warming up the CRT")
 
+## The light of the night sky on everything (dawn.gd fades it up to morning from here).
+const NIGHT_AMBIENT := Color(0.24, 0.205, 0.195)
+const NIGHT_AMBIENT_ENERGY := 1.9
+
 
 func _step(fraction: float, text: String) -> void:
 	progress.emit(fraction, text)
@@ -98,10 +102,11 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 
-	# Almost no ambient light: the lot must be dark except where lamps reach.
+	# The town's lights come back off low cloud: a dim, slightly warm glow from everywhere, just
+	# enough that walls and trees away from the lamps are dark shapes and not black holes.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.03, 0.034, 0.045)
-	env.ambient_light_energy = 0.35
+	env.ambient_light_color = NIGHT_AMBIENT
+	env.ambient_light_energy = NIGHT_AMBIENT_ENERGY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -149,6 +154,13 @@ func _build_environment() -> void:
 	env.ssao_radius = 0.6
 	env.ssao_intensity = 1.6
 
+	# Bounced light: a bright surface lights up what's next to it, in its own colour (lamplit tarmac on
+	# the side of a car, the monitor on the desk). Worked out from what's on screen, so it's cheap.
+	env.ssil_enabled = true
+	env.ssil_radius = 3.0
+	env.ssil_intensity = 1.4
+	env.ssil_normal_rejection = 1.0
+
 	environment = env
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -158,7 +170,7 @@ func _build_environment() -> void:
 	var moon := DirectionalLight3D.new()
 	moon.name = "SkyFill"
 	moon.light_color = Color(0.45, 0.55, 0.8)
-	moon.light_energy = 0.025
+	moon.light_energy = 0.11
 	moon.light_volumetric_fog_energy = 0.0
 	moon.rotation_degrees = Vector3(-50, 30, 0)
 	moon.shadow_enabled = false

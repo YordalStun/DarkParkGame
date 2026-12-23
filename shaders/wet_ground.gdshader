@@ -1,8 +1,11 @@
 shader_type spatial;
-// Asphalt / concrete that gets wet: darker, glossier, with puddles that reflect
-// the street lamp and show expanding raindrop ripples.
+// Asphalt / concrete / grass that gets wet: darker and glossier, with puddles that mirror the
+// sky and the lamps and show expanding raindrop ripples. Nothing here gives off light of its
+// own: the ground is only ever as bright as what shines on it or is reflected in it.
 
-uniform sampler2D albedo_tex : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D albedo_tex : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
+uniform sampler2D relief_tex : filter_nearest_mipmap_anisotropic, repeat_enable;   // the texture's _n.png (bumps, roughness in blue)
+uniform float relief = 1.0;            // how bumpy (0 = flat)
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float tex_scale = 0.25;        // texture repeats per metre
 uniform float puddle_amount = 0.5;     // 0 = none, 1 = lots
@@ -58,12 +61,24 @@ void vertex() {
 
 void fragment() {
 	vec2 p = wpos.xz;
-	vec3 base = texture(albedo_tex, p * tex_scale).rgb * tint;
+	// Two copies of the texture, swapped over in big soft patches, so the repeat doesn't show.
+	vec2 uv1 = p * tex_scale;
+	vec2 uv2 = p.yx * tex_scale * 0.87 + vec2(0.37, 0.61);
+	float swap = smoothstep(0.42, 0.58, noise(p * tex_scale * 0.9 + 11.0));
+	vec3 base = mix(texture(albedo_tex, uv1).rgb, texture(albedo_tex, uv2).rgb, swap) * tint;
+	vec3 r1 = texture(relief_tex, uv1).rgb;
+	vec3 r2 = texture(relief_tex, uv2).rgb;
+	// Red/green are the slope along the picture (green points up it); uv2 has x and z changed over.
+	vec2 bump = mix((r1.rg * 2.0 - 1.0) * vec2(1.0, -1.0), (r2.gr * 2.0 - 1.0) * vec2(-1.0, 1.0), swap) * relief;
+	float coarse = mix(r1.b, r2.b, swap) - 0.75;
 	float wet = clamp(wetness, 0.0, 1.0);
 
-	float pn = fbm(p * puddle_scale) + fbm(p * puddle_scale * 4.0) * 0.25;
-	float puddle = smoothstep(0.72 - puddle_amount * 0.2, 0.76 - puddle_amount * 0.2, pn) * wet;
-	float damp = smoothstep(0.45, 0.7, pn) * wet;
+	// Rain lies in the dips: about a tenth of the tarmac is standing water, more of it is just damp.
+	float pn = fbm(p * puddle_scale) + fbm(p * puddle_scale * 4.0) * 0.25 + coarse * 0.05;
+	float level = 0.88 - puddle_amount * 0.18;
+	float some = step(0.01, puddle_amount);
+	float puddle = smoothstep(level, level + 0.035, pn) * wet * some;
+	float damp = smoothstep(level - 0.22, level, pn) * wet * some;
 
 	// The big puddles: ragged edges, still there (smaller) when it's dry.
 	float spot = 0.0;
@@ -77,13 +92,14 @@ void fragment() {
 	puddle = max(puddle, spot);
 	damp = max(damp, smoothstep(0.0, 0.6, spot));
 
-	ALBEDO = base * mix(1.0, 0.5, wet) * mix(1.0, 0.45, puddle);
-	ROUGHNESS = mix(dry_roughness, mix(0.45, 0.25, damp), wet);
-	ROUGHNESS = mix(ROUGHNESS, 0.02, puddle);
+	ALBEDO = base * mix(1.0, mix(0.62, 0.5, damp), wet) * mix(1.0, 0.4, puddle);
+	ROUGHNESS = clamp(dry_roughness + coarse, 0.1, 1.0);
+	ROUGHNESS = mix(ROUGHNESS, clamp(mix(0.5, 0.3, damp) + coarse * 0.6, 0.12, 1.0), wet);
+	ROUGHNESS = mix(ROUGHNESS, 0.03, puddle);
 	SPECULAR = 0.5;
 
-	// Ripples only on puddles and only while it rains.
-	vec2 rip = ripples(p, TIME, 0.25 + rain_amount * 0.7) * puddle * clamp(rain_amount * 1.5, 0.0, 1.0);
+	// Ripples on the puddles while it rains, and little splashes on the wet ground between them.
+	vec2 rip = ripples(p, TIME, 0.25 + rain_amount * 0.7) * mix(0.25 * wet * some, 0.8, puddle) * clamp(rain_amount * 1.5, 0.0, 1.0);
 	// Rings spreading out from where someone (or a car) went through.
 	for (int i = 0; i < 16; i++) {
 		vec4 s = splashes[i];
@@ -98,9 +114,7 @@ void fragment() {
 			rip += normalize(dv + 0.0001) * ring * fade * (1.0 - float(k) * 0.3) * spot * 1.6;
 		}
 	}
-	vec3 n_world = normalize(vec3(rip.x * 0.6, 1.0, rip.y * 0.6));
+	vec2 slope = rip * 0.6 + bump * (1.0 - puddle) * mix(1.0, 0.7, damp);
+	vec3 n_world = normalize(vec3(slope.x, 1.0, slope.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
-	// Standing water catches the light: a sodium sheen at low angles, and the ripples glint.
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = puddle * (vec3(0.05, 0.034, 0.018) * (0.3 + fres * 2.5) + vec3(0.32, 0.22, 0.12) * clamp(length(rip), 0.0, 1.2) * 0.6);
 }

@@ -45,6 +45,7 @@ func _wet(texture: String, tex_scale: float, puddles: float, tint := Color(1, 1,
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/wet_ground.gdshader")
 	m.set_shader_parameter("albedo_tex", MK.tex(texture))
+	m.set_shader_parameter("relief_tex", MK.relief(texture))
 	m.set_shader_parameter("tex_scale", tex_scale)
 	m.set_shader_parameter("puddle_amount", puddles)
 	m.set_shader_parameter("tint", tint)

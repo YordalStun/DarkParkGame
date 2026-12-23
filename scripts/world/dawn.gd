@@ -37,8 +37,8 @@ func _process(_delta: float) -> void:
 func apply(d: float) -> void:
 	var env: Environment = world.environment
 	world.sky_material.set_shader_parameter("dawn", d)
-	env.ambient_light_color = Color(0.03, 0.034, 0.045).lerp(Color(0.34, 0.37, 0.42), d)
-	env.ambient_light_energy = lerpf(0.35, 1.0, d)
+	env.ambient_light_color = (world.NIGHT_AMBIENT as Color).lerp(Color(0.34, 0.37, 0.42), d)
+	env.ambient_light_energy = lerpf(world.NIGHT_AMBIENT_ENERGY, 1.5, d)
 	env.fog_light_color = Color(0.016, 0.017, 0.022).lerp(Color(0.26, 0.28, 0.32), d)
 	env.tonemap_exposure = lerpf(1.1, 1.05, d)
 	# The volumetric mist (GPU/Forward+ only) otherwise stays near-black and hides the whole

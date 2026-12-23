@@ -81,7 +81,7 @@ func _process(delta: float) -> void:
 		_scan_t = 0.5
 		_who = get_tree().get_nodes_in_group("splashers")
 	for n in _who:
-		if not is_instance_valid(n) or not (n is Node3D) or not n.is_visible_in_tree():
+		if not is_instance_valid(n) or not (n is Node3D) or not n.is_inside_tree() or not n.is_visible_in_tree():
 			continue
 		# The player's camera only counts when they're out in the car park.
 		if n is Camera3D and not bool(n.get("outside")):

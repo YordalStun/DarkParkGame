@@ -89,7 +89,10 @@ func setup(p_story) -> void:
 	_torch.spot_range = 16.0
 	_torch.spot_angle = 24.0
 	_torch.spot_attenuation = 0.8
-	_torch.shadow_enabled = false
+	_torch.shadow_enabled = true   # (set once, here, and in the shadow map that's there from the start: never toggled mid-game)
+	_torch.shadow_bias = 0.05
+	_torch.shadow_normal_bias = 1.0
+	_torch.shadow_blur = 1.2
 	_torch.position = Vector3(0.18, -0.25, 0)
 	_torch.visible = false
 	camera.add_child(_torch)

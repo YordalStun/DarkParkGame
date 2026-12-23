@@ -2,10 +2,10 @@ shader_type sky;
 // Overcast night: low clouds drifting with the wind, a faint sodium-orange
 // city glow along the horizon, and lightning that lights the clouds from within.
 
-uniform vec3 zenith : source_color = vec3(0.004, 0.005, 0.009);
-uniform vec3 horizon : source_color = vec3(0.03, 0.026, 0.028);
-uniform vec3 city_glow : source_color = vec3(0.13, 0.065, 0.028);
-uniform vec3 cloud_col : source_color = vec3(0.03, 0.028, 0.032);
+uniform vec3 zenith : source_color = vec3(0.012, 0.012, 0.018);
+uniform vec3 horizon : source_color = vec3(0.075, 0.058, 0.055);
+uniform vec3 city_glow : source_color = vec3(0.2, 0.1, 0.045);
+uniform vec3 cloud_col : source_color = vec3(0.075, 0.066, 0.068);
 uniform float glow_strength = 1.0;
 uniform float dawn = 0.0;   // 0 = night, 1 = full grey morning (05:00 -> 07:00)
 uniform vec3 sunrise_col : source_color = vec3(0.95, 0.5, 0.24);

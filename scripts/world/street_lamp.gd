@@ -6,6 +6,7 @@ extends Node3D
 signal sputtered
 
 const SODIUM := Color(1.0, 0.6, 0.26)
+const BOUNCE := 0.55       ## light coming back off the ground under it
 
 @export var pole_height := 6.2
 @export var arm_length := 2.2
@@ -15,6 +16,7 @@ const SODIUM := Color(1.0, 0.6, 0.26)
 var spot: SpotLight3D
 var bulb_mat: StandardMaterial3D
 var halo_mat: ShaderMaterial
+var bounce: OmniLight3D
 var level := 1.0          ## 0..1 overall brightness (story can turn it off)
 var _sputter := 0.0
 var _sputter_timer := 0.0
@@ -72,6 +74,19 @@ func _ready() -> void:
 	spot.light_size = 0.2
 	add_child(spot)
 
+	# What the lit tarmac throws back up: the undersides of the trees, the sides of the cars.
+	bounce = OmniLight3D.new()
+	bounce.name = "TarmacBounce"
+	bounce.position = head_position * Vector3(1, 0, 1) + Vector3(0, 0.7, 0)
+	bounce.light_color = Color(1.0, 0.62, 0.32)
+	bounce.light_energy = BOUNCE
+	bounce.omni_range = 11.0
+	bounce.omni_attenuation = 1.0
+	bounce.light_specular = 0.0
+	bounce.light_volumetric_fog_energy = 0.0
+	bounce.shadow_enabled = false
+	add_child(bounce)
+
 	_sputter_timer = randf_range(30.0, 80.0)
 
 
@@ -101,5 +116,6 @@ func _process(delta: float) -> void:
 	k *= 1.0 + 0.012 * sin(_t * 31.0) * sin(_t * 3.1)
 	k *= level
 	spot.light_energy = energy * k
+	bounce.light_energy = BOUNCE * k
 	bulb_mat.emission_energy_multiplier = 9.0 * k
 	halo_mat.set_shader_parameter("flicker", k)

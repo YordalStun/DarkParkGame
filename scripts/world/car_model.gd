@@ -672,7 +672,7 @@ func _van_doors() -> void:
 	MK.box(self, Vector3(w * 1.9, 0.02, depth), Vector3(0, top, r + depth * 0.5), ply)
 	MK.box(self, Vector3(w * 1.9, top - boot_floor, 0.02), Vector3(0, (top + boot_floor) * 0.5, r + depth), ply)
 	for sx in [-1.0, 1.0]:
-		MK.box(self, Vector3(0.02, top - boot_floor, depth), Vector3(sx * (w - 0.05), (top + boot_floor) * 0.5, r + depth * 0.5), ply)
+		MK.box(self, Vector3(0.02, top - boot_floor, depth), Vector3(sx * (w - 0.056), (top + boot_floor) * 0.5, r + depth * 0.5), ply)
 	MK.box(self, Vector3(w * 2.0, boot_floor - S.get("sill", 0.36), 0.04), Vector3(0, (boot_floor + S.get("sill", 0.36)) * 0.5, r), body_mat)   # the rear sill under the doors
 	var door_mat := body_mat.duplicate() as StandardMaterial3D
 	door_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -685,7 +685,7 @@ func _van_doors() -> void:
 		add_child(pv)
 		MK.box(pv, Vector3(w - 0.006, h, 0.03), Vector3(-side * w * 0.5, boot_floor + h * 0.5 - 0.03, 0), door_mat)
 		MK.box(pv, Vector3(0.03, 0.12, 0.02), Vector3(-side * (w - 0.08), boot_floor + h * 0.45, -0.025), _chrome)   # handle
-		MK.box(pv, Vector3(0.006, h, 0.01), Vector3(-side * (w - 0.006), boot_floor + h * 0.5 - 0.03, -0.018), line)
+		MK.box(pv, Vector3(0.006, h, 0.01), Vector3(-side * (w - 0.007), boot_floor + h * 0.5 - 0.03, -0.018), line)
 		_doors.append(pv)
 
 
@@ -825,7 +825,7 @@ func _interior() -> void:
 		MK.box(self, Vector3(0.26, 0.16, 0.08), Vector3(sx, 1.2 + lift, seat.z - 0.28), fabric)
 	if seat.z - 0.8 > S.g0 + 0.2:
 		MK.box(self, Vector3(w * 1.75, 0.5, 0.5), Vector3(0, 0.62 + lift, seat.z - 0.78), fabric)
-	MK.box(self, Vector3(w * 1.75, 0.3, 0.9), Vector3(0, 0.45 + lift, seat.z + 0.2), dark)
+	MK.box(self, Vector3(w * 1.75, 0.3, 0.9), Vector3(0, 0.45 + lift, seat.z + 0.207), dark)
 	var wheel := MK.cyl(self, 0.19, 0.19, 0.025, Vector3(seat.x, S.belt + 0.02 - S.get("seat_drop", 0.0) * 0.6, seat.z + 0.44), dark, 14, Vector3(65, 0, 0))
 	wheel.name = "SteeringWheel"
 	var span := _roof_span()

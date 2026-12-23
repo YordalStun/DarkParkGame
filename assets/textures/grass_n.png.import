@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dcgrgx47723ew"
-path="res://.godot/imported/store_interior.png-d7d6b4c702f29da6bfc43e12cba75d31.ctex"
+uid="uid://npg6ye6m7vo0"
+path="res://.godot/imported/grass_n.png-762462ebdb5dad7992b716ee1df3a0eb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/store_interior.png"
-dest_files=["res://.godot/imported/store_interior.png-d7d6b4c702f29da6bfc43e12cba75d31.ctex"]
+source_file="res://assets/textures/grass_n.png"
+dest_files=["res://.godot/imported/grass_n.png-762462ebdb5dad7992b716ee1df3a0eb.ctex"]
 
 [params]
 
@@ -21,9 +21,9 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
