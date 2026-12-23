@@ -894,9 +894,19 @@ func _apply_args() -> void:
 	if _args.has("masttest") and story.events:   # testing (co-op): --masttest=booth|hut puts that mast up; with --watch it's another guard doing it
 		_mast_test(str(_args.masttest), _args.has("watch"))
 	if _args.has("inspecttest"):   # testing: the supervisor drops in with the crate out
-		SaveGame.set_stash(["guitar", "newsletter"])
+		SaveGame.set_stash(["guitar", "newsletter"])      # (--inspecttest=out: you're stood out the back)
 		world.booth.show_crate(SaveGame.stash())
+		await story.roam.get_up()
+		if str(_args.inspecttest) == "out":
+			story.roam._set_outside(true)
 		story._run_inspection(true)
+		if str(_args.inspecttest) == "still":             # (a picture of him and the van: --inspecttest=still --cam=...)
+			var sc = story.spot_check
+			sc.van._parked = true
+			sc.van._put(sc.van.PARKED.z)
+			sc._appear()
+			sc.man.global_position = Vector3(-1.4, -0.15, 6.8)
+			sc.man.rotation.y = -1.6
 	if _args.has("buyertest"):   # testing: the buyer's deal
 		SaveGame.set_stash(["guitar", "radio", "newsletter", "cigs"])
 		get_tree().create_timer(1.0).timeout.connect(func(): story._stash_ui.sale(SaveGame.stash()))

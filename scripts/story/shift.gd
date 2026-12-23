@@ -129,6 +129,7 @@ signal test_requested(id: String, from: int)   ## co-op: a guest pressed a testi
 const ScreenShare := preload("res://scripts/net/screen_share.gd")
 const Journal := preload("res://scripts/story/journal.gd")
 const Gazette := preload("res://scripts/story/gazette.gd")
+const SpotCheck := preload("res://scripts/story/spot_check.gd")
 const JournalUI := preload("res://scripts/ui/journal_ui.gd")
 var journal: Node            ## the journal's data (J): jobs, visitors, guards, mechanics
 var journal_ui: CanvasLayer  ## the book on screen
@@ -2560,69 +2561,21 @@ func _take_the_goods(h) -> int:
 	return h.price
 
 
-## Some nights the area supervisor pops in. His van pulls up first: hide the crate.
+## Some nights the area supervisor pops in (spot_check.gd). His van pulls up first: hide the crate.
+var spot_check: Node
+
 func _run_inspection(now := false) -> void:
 	if night < 4 and not now or Net.active() or (randf() > 0.6 and not now):
 		return
-	await _wait(1.0 if now else randf_range(260.0, 520.0))
-	if ending:
-		return
-	world.ambience.play_at("van_arrive", world.booth.door.global_position + Vector3(0, 0, 4), -4.0, "Outside", 8.0)
-	hud.notify("Headlights behind the hut: the area supervisor's van. He'll be in in a minute.", 7.0)
-	hud.tip("inspection", "The area supervisor checks the hut now and then. If the storage crate's out in the open with stolen things in it, he'll find them. Hide it under the desk (open the crate).")
-	await _wait(2.0 if now else 22.0)
-	if ending:
-		return
-	world.ambience.play_at("door_open_close", world.booth.door.global_position, -6.0, "Interior", 3.0)
-	var sup := PersonModel.build({"coat": "long", "top": Color(0.12, 0.13, 0.18), "trousers": Color(0.1, 0.1, 0.12),
-		"skin": Color(0.88, 0.72, 0.62), "hair": Color(0.25, 0.22, 0.2), "hair_style": "cap", "cap": Color(0.08, 0.09, 0.12)}, "")
-	sup.name = "Supervisor"
-	world.add_child(sup)
-	sup.global_position = world.booth.global_position + Vector3(0.9, 0.0, 1.2)
-	sup.rotation.y = PI
-	var in_hut: bool = roam == null or not roam.outside   # (he can't search your pockets if you're out in the lot)
-	if in_hut:
-		await hud.say("Supervisor", "Evening. Area supervisor. Just a spot check, don't mind me.", 3.5)
-	else:
-		hud.notify("The area supervisor's let himself into the hut while you're out here.", 5.0)
-		await _wait(8.0)
-	var stash: Array = SaveGame.stash()
-	var hot := []
-	for id in stash:   # hidden under the desk, only the big things still show
-		if not BootItems.is_story(id) and (not world.booth.crate_hidden or BootItems.is_big(id)):
-			hot.append(id)
-	if in_hut:
-		for id in carrying:
-			if not BootItems.is_story(id):
-				hot.append(id)
-	if hot.is_empty():
-		if in_hut:
-			await hud.say("Supervisor", "All in order. Carry on.", 2.5)
-		else:
-			hud.notify("He's had a look round, left the light on and gone.", 5.0)
-	else:
-		if in_hut:
-			await hud.say("Supervisor", "...Hang on. What's all this? A %s? That's been reported stolen." % _bare(str(BootItems.info(hot[0])[0])), 4.5)
-			await hud.say("Supervisor", "I'm taking it. And Dale's hearing about this first thing.", 3.5)
-		else:
-			hud.notify("He's come out with a %s under his arm. He'll be ringing Dale." % _bare(str(BootItems.info(hot[0])[0])), 6.0)
-		var keep := []
-		for id in stash:
-			if BootItems.is_story(id) or (world.booth.crate_hidden and not BootItems.is_big(id)):
-				keep.append(id)
-		SaveGame.set_stash(keep)
-		world.booth.show_crate(keep)
-		var kept_hands := []
-		for id in carrying:
-			if BootItems.is_story(id) or not in_hut:
-				kept_hands.append(id)
-		carrying = kept_hands
-		_update_carry()
-		add_risk(60)
-		add_report("The area supervisor found stolen goods in the hut.")
-		add_report("He's told Dale.")
-	world.ambience.play_at("door_open_close", world.booth.door.global_position, -6.0, "Interior", 3.0)
-	sup.queue_free()
+	if spot_check == null:
+		spot_check = SpotCheck.new()
+		spot_check.name = "SpotCheck"
+		add_child(spot_check)
+		spot_check.setup(self)
+	if not now:
+		await _wait(randf_range(260.0, 520.0))
+	if not ending and not _shift_done:
+		spot_check.visit(now)
 
 
 ## Single player: the HUD's survival meters, reports and risk.

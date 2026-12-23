@@ -290,7 +290,7 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] Buyer: different moods on different nights (nervous, greedy, desperate), changing his prices.
 - [x] Co-op: the guards share one crate (the host's).
 - [ ] Co-op: supervisor spot checks are single player only for now; decide how they work with several guards.
-- [ ] Spot checks (night 4 on): let the player stop him at the door with a dialog (stall him while someone hides the crate).
+- [x] Spot checks (night 4 on): his van really pulls up behind the hut, he walks round and knocks. Say "give us a minute" (once) and hide the crate, or say there's a car waiting (there'd better be). Outside, you can send him off to look at Row C (scripts/story/spot_check.gd; TESTS, SUPERVISOR'S SPOT CHECK).
 - [ ] Play-test: walk out to the buyer and sell to him, and watch the crate slide under the desk (both panels and the spot check were tested with test switches, not played through).
 
 ## Bugs

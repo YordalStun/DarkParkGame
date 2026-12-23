@@ -669,10 +669,10 @@ func _van_doors() -> void:
 	var top := 1.96
 	var depth := 1.5
 	MK.box(self, Vector3(w * 1.9, 0.02, depth), Vector3(0, boot_floor, r + depth * 0.5), MK.mat(Color(0.16, 0.15, 0.14), "", 1.0))
-	MK.box(self, Vector3(w * 1.9, 0.02, depth), Vector3(0, top, r + depth * 0.5), ply)
-	MK.box(self, Vector3(w * 1.9, top - boot_floor, 0.02), Vector3(0, (top + boot_floor) * 0.5, r + depth), ply)
+	MK.box(self, Vector3(w * 1.84, 0.02, depth), Vector3(0, top, r + depth * 0.5), ply)   # (all of it well inside the side panels: it used to poke out through them)
+	MK.box(self, Vector3(w * 1.84, top - boot_floor, 0.02), Vector3(0, (top + boot_floor) * 0.5, r + depth), ply)
 	for sx in [-1.0, 1.0]:
-		MK.box(self, Vector3(0.02, top - boot_floor, depth), Vector3(sx * (w - 0.056), (top + boot_floor) * 0.5, r + depth * 0.5), ply)
+		MK.box(self, Vector3(0.02, top - boot_floor, depth), Vector3(sx * (w - 0.092), (top + boot_floor) * 0.5, r + depth * 0.5), ply)
 	MK.box(self, Vector3(w * 2.0, boot_floor - S.get("sill", 0.36), 0.04), Vector3(0, (boot_floor + S.get("sill", 0.36)) * 0.5, r), body_mat)   # the rear sill under the doors
 	var door_mat := body_mat.duplicate() as StandardMaterial3D
 	door_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
