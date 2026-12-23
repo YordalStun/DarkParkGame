@@ -151,6 +151,18 @@ func _window() -> void:
 	var on_lot: int = story._cars_on_lot()
 	check("the terminal counts the cars on the lot", on_lot == world.lot.cars.size() + story._leavers.size() + 4, on_lot)
 
+	# The barrier was already up when they came: the card's handed back, and there's nothing to wait for.
+	await until(func(): return not gate.is_open, 10.0)
+	story._on_raise()
+	done = []
+	car = await pull_up(who("Kevin Platt"), done)
+	await until(func(): return car.card_out, 40.0)
+	check("barrier already up: they still wait to be checked", gate.is_open and car.state == "waiting")
+	story._on_card(car, car.person, car.get_meta("res"))
+	await process_frame
+	story.inspect.close("ok")
+	check("...and drive in once their card's handed back", await until(func(): return not done.is_empty()) and story.results[-1].decided == "admitted", story.results[-1])
+
 	# The 3am car, waved through before he's finished.
 	done = []
 	var before := get_nodes_in_group("splashers").size()
