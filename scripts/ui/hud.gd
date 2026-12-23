@@ -542,6 +542,7 @@ const TESTS := [
 	["END OF NIGHT", [["Go to clock-out", "clockout"], ["Get up and leave", "leave"], ["End screen", "report"]]],
 	["WEATHER", [["Clear", "w_clear"], ["Rain", "w_rain"], ["Storm", "w_storm"], ["Fog", "w_fog"], ["Lightning", "w_flash"]]],
 	["BOOTH", [["Night 1 look", "booth_a"], ["Night 2 look", "booth_b"], ["Light flicker", "flicker"], ["Barrier", "gate"]]],
+	["OUTSIDE", [["Ambulance on a call", "ambulance"], ["A fox", "fox"]]],
 	["JUMP TO NIGHT", [["Night 1", "night_1"], ["Night 2", "night_2"], ["Night 3", "night_3"], ["Night 4", "night_4"], ["Night 5", "night_5"], ["Night 6", "night_6"]]],
 	["NIGHT THREE ON", [["Unlock second hut + PC", "hut"], ["Car alarm", "alarm"], ["Police walk-round", "police"], ["Somebody back to their car", "owner"], ["Supervisor's spot check", "check"], ["Baxter at the back fence", "baxter"], ["Things in the crate", "crate"], ["Buy pick lock (free)", "picklock"], ["Boot wedge (free)", "wedge"], ["BootScan (free)", "scanner"]]],
 	["BAXTER TONIGHT", [["Steady", "bx_steady"], ["Greedy", "bx_greedy"], ["Jumpy", "bx_jumpy"], ["Desperate", "bx_desperate"], ["Rough", "bx_rough"], ["Wants the ghetto blaster", "bx_want"]]],

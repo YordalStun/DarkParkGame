@@ -213,7 +213,8 @@ Story (in progress, see docs/design/night-three-lore.md):
 - [x] A night bus (N29) now and then, a railway viaduct with a lit train every few minutes (none 01:30 to 05:00), a floodlit church spire, a tower crane with red lights, and the town's glow on the cloud (v0.8.11).
 - [x] People on the pavements: someone home from the pub, a dog walker, someone under an umbrella (v0.8.11).
 - [x] Passing cars rebuilt: tapered bonnets, bumpers, plates and turning wheels (v0.8.11).
-- [ ] Ideas: a fox, an ambulance with its lights going past to A&E.
+- [x] An ambulance now and then: blue lights along the far road, the traffic pulls over, and it turns in to A&E (scripts/world/ambulance.gd).
+- [x] A fox, some nights after midnight: it crosses the car park, tries the bin by the hut, and runs if you get near (scripts/world/fox.gd).
 
 ## Animations (v0.8.11)
 

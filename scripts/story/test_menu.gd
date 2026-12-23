@@ -10,12 +10,12 @@ extends Node
 const Booth := preload("res://scripts/world/booth.gd")
 
 ## Buttons that only change this machine (in co-op everything else runs on the host, for everyone).
-const LOCAL := ["readout", "flicker", "booth_a", "booth_b"]
+const LOCAL := ["readout", "flicker", "booth_a", "booth_b", "ambulance"]
 ## The ones that touch your progress.
 const KEEPS := ["coins", "reset", "hut", "crate", "picklock", "wedge", "scanner", "clockout", "leave", "report",
 	"masts", "link", "radio_kit"]
 ## Things that only exist from night three on.
-const NIGHT_THREE := ["hut", "alarm", "police", "owner", "check", "baxter", "crate", "picklock", "wedge", "scanner", "radio_kit", "masts", "link"]
+const NIGHT_THREE := ["hut", "alarm", "police", "owner", "check", "fox", "baxter", "crate", "picklock", "wedge", "scanner", "radio_kit", "masts", "link"]
 ## Things that make no sense once it's gone 07:00.
 const BEFORE_SEVEN := ["time_1", "time_455", "time_658", "next_car", "car_now", "leaver", "alarm", "police", "owner", "check", "baxter"]
 ## (the back room, br_, and Baxter's moods, bx_, are both of those things)
@@ -102,6 +102,9 @@ func _no(id: String) -> String:
 		"police":
 			if is_instance_valid(story.events.police):
 				return "There's an officer out there already."
+		"fox":
+			if is_instance_valid(story.events.fox):
+				return "The fox is out there already. Keep still."
 		"check":
 			if Net.active():
 				return "Spot checks are single player only (for now)."
@@ -165,6 +168,14 @@ func _do(id: String, from: int) -> String:
 		"readout": hud.toggle_debug()
 		"alarm": story.events.start_alarm()
 		"police": story.events.police_walk()
+		"ambulance":
+			if is_instance_valid(world.lot.city._ambulance):
+				return "There's an ambulance out already: look towards A&E."
+			world.lot.city.send_ambulance(60.0)
+			return "Blue lights on the far road, from the right. It'll turn in to A&E."
+		"fox":
+			story.events.send_fox(0, false)
+			return "It's coming in from the left, along the front row. Don't go near it."
 		"check": story._run_inspection(true)
 		"owner": story.events.owners.come()
 		"baxter": story.events.baxter_outside(SaveGame.story("baxter_deal"), 300.0)

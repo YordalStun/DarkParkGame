@@ -789,13 +789,23 @@ func _apply_args() -> void:
 			print("HOST boot_open=", m.boot_open, " items=", story._boot_ids(m), " pending=", m.get_meta("pending", -1)))
 	if _args.has("journal") and story.journal:   # testing: a well-thumbed journal, opened after --journal_at seconds
 		_journal_test()
-	if _args.has("towntest"):   # testing: --towntest=train|walkers|bus
+	if _args.has("fox") and story.events:   # testing: --fox[=way]
+		get_tree().create_timer(float(_args.get("fox_at", 0.0))).timeout.connect(func():
+			story.events.send_fox(int(_args.fox) if str(_args.fox) != "true" else 0, false)
+			if _args.has("fox_x"):
+				var fx = story.events.fox
+				fx.position = Vector3(float(_args.fox_x), -0.15, float(_args.get("fox_z", -7.0)))
+				fx.tame = true
+				fx.state = str(_args.get("fox_do", "look")))
+	if _args.has("towntest"):   # testing: --towntest=train|walkers|bus|ambulance (--amb_at=metres along its way)
 		var tt := str(_args.towntest)
 		var c = world.lot.city
 		if tt == "train":
 			c.test_train()
 		elif tt == "walkers":
 			c.test_walkers()
+		elif tt == "ambulance":
+			c.send_ambulance(float(_args.get("amb_at", 150.0)))
 		elif tt == "bus":
 			get_tree().create_timer(float(_args.get("traffic_at", 0.0))).timeout.connect(func():
 				var b: Node3D = c._make_bus()

@@ -627,6 +627,43 @@ func _baxter_cb(who: int) -> void:
 	story._tell(who, "A CB radio and aerial (-%d, +%d%% risk: it's stolen). One goes on the back of the booth, one on the side of the old hut." % [RADIO_BAXTER_COST, RADIO_BAXTER_RISK], 6.0)
 
 
+const Fox := preload("res://scripts/world/fox.gd")
+var fox: Node3D
+
+## Some nights, once it's gone midnight and it isn't tipping down, a fox comes through. (Host.)
+func run_fox() -> void:
+	if randf() < 0.35:
+		return
+	await story._wait(randf_range(90.0, 420.0))
+	while not story.ending and not story._shift_done:
+		var h := NightClock.hours_f()
+		if h < 5.5 and Weather.rain < 0.6 and _quiet():
+			send_fox(randi() % Fox.WAYS.size(), randf() < 0.5)
+			return
+		await story._wait(8.0)
+
+
+## Nobody driving in or out.
+func _quiet() -> bool:
+	for c in get_tree().get_nodes_in_group("splash_car"):
+		if c.get("state") in ["approach", "entering", "leaving", "moving"]:
+			return false
+	return true
+
+
+func send_fox(way: int, backwards: bool) -> void:
+	if is_instance_valid(fox):
+		return
+	Net.send("fox", [way, backwards])
+	_fox_here(way, backwards)
+
+
+func _fox_here(way: int, backwards: bool) -> void:
+	fox = Fox.new()
+	world.add_child(fox)
+	fox.setup(story, clampi(way, 0, Fox.WAYS.size() - 1), backwards)
+
+
 const Owners := preload("res://scripts/story/owners.gd")
 var owners: Node          ## people coming back to their cars (night four on)
 
@@ -1714,6 +1751,8 @@ func guest_event(what: String, a: Array) -> bool:
 	if owners.guest_event(what, a):
 		return true
 	match what:
+		"fox":
+			_fox_here(int(a[0]), bool(a[1]))
 		"n3_alarm":
 			_alarm_go(int(a[0]))
 		"n3_alarm_off":

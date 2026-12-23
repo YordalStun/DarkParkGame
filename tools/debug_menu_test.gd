@@ -455,7 +455,7 @@ func _jumps() -> void:
 
 # ------------------------------------------------------------------ anything, any time
 const ANY := ["time_1", "time_455", "time_658", "next_car", "car_now", "next_car", "car_now", "leaver", "w_clear", "w_rain", "w_storm", "w_fog",
-	"w_flash", "booth_a", "booth_b", "flicker", "gate", "gate", "hut", "alarm", "police", "owner", "check", "baxter", "crate", "picklock", "wedge", "scanner", "coins", "readout",
+	"w_flash", "booth_a", "booth_b", "flicker", "gate", "gate", "hut", "alarm", "police", "owner", "check", "fox", "ambulance", "baxter", "crate", "picklock", "wedge", "scanner", "coins", "readout",
 	"br_in", "br_file", "br_keith", "br_trace", "br_police", "bx_greedy", "bx_jumpy", "bx_want", "radio_kit", "link"]
 
 

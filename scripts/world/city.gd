@@ -215,6 +215,7 @@ func _build_roads() -> void:
 	var paint := MK.mat(Color(0.75, 0.73, 0.65), "", 0.6)
 	var pole := MK.mat(Color(0.1, 0.1, 0.1), "", 0.8)
 	var glow := load("res://shaders/glow_sprite.gdshader")
+	Ambulance.lane(self, road)
 	for z in [NEAR_ROAD_Z, FAR_ROAD_Z]:
 		_plane(Vector2(420, 8.0), Vector3(0, G - 0.012, z), road)
 		var x := -200.0
@@ -397,6 +398,7 @@ func _process(delta: float) -> void:
 	for b in _blinkers:
 		var on := fmod(_t + float(b[1]), 1.6) < 0.25
 		(b[0] as Node3D).visible = on
+	_ambulance_frame(delta)
 	_traffic(delta)
 	_shops_frame(delta)
 	_train_frame(delta)
@@ -427,9 +429,14 @@ func _traffic(delta: float) -> void:
 			_spawn(road == "near")
 	for c in _cars.duplicate():
 		var n: Node3D = c.node
-		n.position.x += c.dir * c.speed * delta
+		# An ambulance behind (or coming at) them: over to the kerb, and slow right down.
+		var over: bool = is_instance_valid(_ambulance) and not c.near and _ambulance.bearing_down(n.position.x)
+		c.over = move_toward(c.over, 1.0 if over else 0.0, delta * 0.8)
+		n.position.z = c.z + c.dir * 1.0 * smoothstep(0.0, 1.0, c.over)
+		var v: float = c.speed * (1.0 - 0.8 * c.over)
+		n.position.x += c.dir * v * delta
 		for w in n.get_meta("wheels", []):
-			(w as Node3D).rotation.x += c.speed * delta / 0.32
+			(w as Node3D).rotation.x += v * delta / 0.32
 		if absf(n.position.x) > 210.0:
 			n.queue_free()
 			_cars.erase(c)
@@ -445,7 +452,32 @@ func _spawn(near: bool, at_x := NAN, dir := 0.0) -> void:
 	car.position = Vector3(-205.0 * dir if is_nan(at_x) else at_x, G, z)
 	car.rotation.y = PI * 0.5 if dir > 0 else -PI * 0.5
 	add_child(car)
-	_cars.append({"node": car, "dir": dir, "speed": _rng.randf_range(CAR_SPEED.x, CAR_SPEED.y) * (0.75 if bus else 1.0)})
+	_cars.append({"node": car, "dir": dir, "near": near, "z": z, "over": 0.0, "speed": _rng.randf_range(CAR_SPEED.x, CAR_SPEED.y) * (0.75 if bus else 1.0)})
+
+
+# ------------------------------------------------------------------ ambulances
+const Ambulance := preload("res://scripts/world/ambulance.gd")
+var _ambulance: Node3D
+var _amb_wait := 0.0
+
+
+## Once or twice a night: blue lights along the far road, and in to A&E.
+func _ambulance_frame(delta: float) -> void:
+	if is_instance_valid(_ambulance):
+		return
+	if _amb_wait <= 0.0:
+		_amb_wait = _rng.randf_range(150.0, 420.0)
+	_amb_wait -= delta
+	if _amb_wait <= 0.0:
+		send_ambulance()
+
+
+func send_ambulance(at := 0.0) -> void:
+	if is_instance_valid(_ambulance):
+		return
+	_ambulance = Ambulance.new()
+	add_child(_ambulance)
+	_ambulance.setup(_rng.randf_range(90.0, 160.0), at)
 
 
 ## A plain car shape facing +Z, with headlights and tail lights. Near-road cars get real beams

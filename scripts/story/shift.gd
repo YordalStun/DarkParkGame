@@ -500,6 +500,7 @@ func start() -> void:
 	_run_inspection()
 	if events:
 		events.owners.run()
+		events.run_fox()
 	var police_after := randi_range(2, 3)   # night three on: the police walk-round, after the 2nd or 3rd car
 	var baxter_queued: bool = not (night >= 3 and not SaveGame.story("baxter_met"))
 	var i := -1
