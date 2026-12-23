@@ -990,6 +990,8 @@ func _run_action(m: Dictionary) -> void:
 			res = await _act_pc_click(int(args.get("x", 0)), int(args.get("y", 0)), bool(args.get("double", false)), bool(args.get("right", false)))
 		"wait":
 			res = await _act_wait(clampf(float(args.get("seconds", 3.0)), 0.1, 900.0), bool(args.get("until", false)), float(args.get("speed", 0.0)))
+	if not is_inside_tree():
+		return
 	var after := _signature()
 	res.changed = before != after
 	await get_tree().process_frame   # let _watch_text pick up a notice shown on the last frame
@@ -1059,6 +1061,8 @@ func _settle(seconds: float) -> void:
 	var t := 0.0
 	var real := 0.0
 	while t < seconds and real < seconds + 5.0:
+		if not is_inside_tree():   # (that button loaded the scene afresh)
+			return
 		await get_tree().process_frame
 		var d := get_process_delta_time()
 		t += d

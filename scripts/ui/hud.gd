@@ -619,7 +619,13 @@ func _say_babble(wav: AudioStreamWAV, id: int) -> void:
 ## A short notice at the top of the screen ("A car has pulled up at the barrier").
 func notify(text: String, seconds := 4.0) -> void:
 	_relay("notify", [text, seconds])
+	# Under the coins and left of the objectives, over as many lines as it takes: long ones used to run
+	# through the coins and off the edge of a small window.
+	var half := clampf(get_viewport().get_visible_rect().size.x / 2.0 - 316.0, 200.0, 460.0)
+	_note.offset_left = -half
+	_note.offset_right = half
 	_note.text = text
+	_note.offset_bottom = _note.offset_top + 36.0   # (it grows down from here to fit)
 	_note_id += 1
 	var id := _note_id
 	var tw := create_tween()
@@ -757,9 +763,10 @@ func choose(title: String, text: String, options: Array) -> int:
 	b.text = text
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.custom_minimum_size = Vector2(520, 0)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
+	# One under the other: side by side, the Nite Stop's ran off both edges of a small window.
+	var row := VBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
 	var picked := [-1]
 	for i in options.size():
@@ -1286,10 +1293,11 @@ func _build_story_ui() -> void:
 
 	_note = _label(30, Color(0.95, 0.85, 0.55))
 	_note.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_note.offset_top = 44
-	_note.offset_bottom = 80
-	_note.offset_left = -400
-	_note.offset_right = 400
+	_note.offset_top = 78
+	_note.offset_bottom = 114
+	_note.offset_left = -324
+	_note.offset_right = 324
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.modulate.a = 0.0
 
 	_build_choices()
