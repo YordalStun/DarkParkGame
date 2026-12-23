@@ -122,8 +122,8 @@ var events: Node              ## night three on: the alarm car, the police, Baxt
 var spent_tonight := 0        ## coins spent during the night (the Nite Stop)
 var _in_call := false
 var _talk_car = null          ## the car whose driver the conversation is with (null: anyone else)
-signal pc_added(station: Node)
-signal test_requested(id: String)   ## co-op: a guest pressed a testing-menu button (main.gd runs it)   ## another computer appeared (the second hut's); main.gd drives it like the booth's
+signal pc_added(station: Node)   ## another computer appeared (the second hut's); main.gd drives it like the booth's
+signal test_requested(id: String, from: int)   ## co-op: a guest pressed a testing-menu button (main.gd runs it)
 const ScreenShare := preload("res://scripts/net/screen_share.gd")
 const Journal := preload("res://scripts/story/journal.gd")
 const JournalUI := preload("res://scripts/ui/journal_ui.gd")
@@ -210,6 +210,7 @@ func setup(p_world, p_hud, p_inspect) -> void:
 	if world.props.notepad_interact:
 		world.props.notepad_interact.activated.connect(open_notes)
 	world.props.logbook_interact.activated.connect(_on_logbook)
+	NightClock.shift_ended.connect(_on_seven)
 	hud.set_money(money, false)
 	hud.set_night(night, "", false)
 	if guest:
@@ -378,11 +379,11 @@ func _spawn_leavers() -> void:
 ## Everyone from the evening shift has gone home (sends any stragglers off now).
 func _all_leavers_gone() -> void:
 	for c in _leavers:
-		if is_instance_valid(c) and c.state == "parked":
+		if is_instance_valid(c) and c.state == "parked" and _to_end == "":
 			await _leaver_go(c)
 			await _wait(6.0)   # one behind the other, not all at once
 	for c in _leavers:
-		while is_instance_valid(c):
+		while is_instance_valid(c) and _to_end == "":
 			await _wait(0.5)
 
 
@@ -486,8 +487,10 @@ func start() -> void:
 	var police_after := randi_range(2, 3)   # night three on: the police walk-round, after the 2nd or 3rd car
 	var baxter_queued: bool = not (night >= 3 and not SaveGame.story("baxter_met"))
 	var i := -1
-	while i + 1 < _order.size():
+	_cars_on = true
+	while i + 1 < _order.size() and _to_end == "":
 		i += 1
+		_order_i = i
 		var p: Dictionary = _order[i]
 		if night >= 3 and i > 0 and not p.get("ward_call", false):
 			var cars_done := 0
@@ -506,19 +509,152 @@ func start() -> void:
 			arrivals.append(bx)
 			_order.insert(maxi(i + 1, 5), bx)
 		if p.get("ward_call", false):
-			await _wait(randf_range(12.0, 20.0))
-			await _ward_call()
+			await _gap(randf_range(12.0, 20.0))
+			if _to_end == "":
+				await _ward_call()
 			continue
 		if p.get("ghost", false):
 			await _all_leavers_gone()
-		await _wait(p.delay if p.get("ghost", false) else (14.0 if i == 0 else randf_range(18.0, 36.0)))
-		await _visitor(p)
-	await _wait(10.0)
-	await _phone_call(_kessler_call())
-	await _wait(3.0)
+		await _gap(p.delay if p.get("ghost", false) else (14.0 if i == 0 else randf_range(18.0, 36.0)))
+		if _to_end == "":
+			await _visitor(p)
+	_order_i = _order.size()
+	await _gap(10.0)
+	if _to_end == "":
+		await _phone_call(_kessler_call())
+		await _wait(3.0)
 	night_flow_done = true   # every car and call is done: all that's left is waiting for 07:00
 	await _shift_over()
 	_summary()
+
+
+## 07:00 with people still to see: the clock waits, and so do they.
+func _on_seven() -> void:
+	if started and not guest and not night_flow_done and _to_end == "" and not ending:
+		hud.notify("07:00, but there's still someone to come. See them through, then you can clock out.", 7.0)
+
+
+# ------------------------------------------------------------------ hurrying the night along (the testing menu)
+## The testing menu never runs a second copy of anything. It cuts short the wait for the next car or call, or
+## calls off what's left of tonight, and the one night that's going on carries on from there.
+var _cars_on := false          ## the opening call's over: cars are turning up
+var _order_i := -1             ## whose turn it is in _order
+var _hurry := false            ## don't wait for the next car (or call)
+var _to_end := ""              ## "" or how far to go: "clockout" / "leave" / "report"
+var _auto_going := false
+
+
+## The gap before the next car or call.
+func _gap(sec: float) -> void:
+	var left := sec
+	while left > 0.0 and not _hurry and _to_end == "":
+		await _frame()
+		if not get_tree().paused:
+			left -= get_process_delta_time()
+	_hurry = false
+
+
+## The next car now: driving up, or (at_window) already there. Returns what to tell whoever asked.
+func hurry_next(at_window := false) -> String:
+	if _phone_ringing:
+		return "Answer the phone first: the next car comes after the call."
+	if _in_call:
+		return "Finish the phone call first: the next car comes after it."
+	if not _cars_on:
+		return "The night's only just started. The first car comes after Dale's call."
+	if is_instance_valid(current):
+		return "There's already a car at the window. See to them first." if current.state in ["approach", "waiting"] \
+			else "The last car's still on the move. Give it a moment."
+	if night_flow_done:
+		return "Everyone's been. All that's left is 07:00."
+	_hurry = true
+	if _order_i >= _order.size():
+		return "That was the last car. The phone's about to ring."
+	if _order[_order_i].get("ward_call", false):
+		return "The ward rings before the next car. Answer the phone."
+	_debug_skip = at_window
+	if _order[_order_i].get("ghost", false):
+		return "The last car comes once the evening staff have gone home."
+	return "TEST: the next car's %s." % ("at the window" if at_window else "on its way")
+
+
+## Call off the rest of tonight and go to the end of it. Returns why not, or "".
+func hurry_to_end(how: String) -> String:
+	if ending:
+		return "The night's already over."
+	if not started:
+		return "The night hasn't started yet."
+	if how == "leave" and roam and roam.outside:
+		return "You're out in the car park. Go back in through the door first."
+	if _shift_done:
+		if how == "clockout":
+			return "It's already 07:00: turn off the PC, sign the logbook, switch the light off and leave."
+		if roam and roam.outside:
+			return "You're out in the car park. Go back in through the door first."
+		_auto_leave()
+		return ""
+	var first := _to_end == ""
+	_to_end = how
+	if first:
+		NightClock.skip_to(6, 59)
+		if _in_call and _phone_answered:   # put the phone down
+			if dialog.active and _talk_car == null:
+				dialog.stop()
+			hud.skip_line()
+		_call_off(current)
+	if how == "leave":
+		_auto_leave()
+	return ""
+
+
+## Whoever's at the window turns round and goes, as if they'd never come (it isn't marked for or against you).
+func _call_off(car) -> void:
+	if not is_instance_valid(car) or not car.state in ["approach", "waiting"] or car.has_meta("told"):
+		return
+	car.set_meta("told", "off")
+	results.erase(car.get_meta("res"))
+	if _talk_car == car:
+		dialog.stop()
+	hud.clear_lines()
+	Net.send("close_inspect")
+	if inspect.is_open:
+		inspect.close("off")
+	if car.card_with_guard:
+		_car(car, "return_card")
+	_car(car, "retract_card")
+	while is_instance_valid(car) and car.state == "approach":
+		await _frame()
+	_car(car, "reverse_out")
+
+
+## Clocks out by itself, from wherever you've got to: PC, logbook, up, light, door.
+func _auto_leave() -> void:
+	if _auto_going:
+		return
+	_auto_going = true
+	while not _shift_done:
+		await _frame()
+	inspect.close()
+	var desk = world.props.desktop
+	while desk.is_on():
+		desk.shut_down("shutdown")
+		await _frame()
+	while not _pc_off:
+		await _frame()
+	await _wait(0.5)
+	_on_logbook()
+	var booth = world.booth
+	while not ending:
+		await _wait(0.6)
+		for c in hud.get_children():
+			if c is Button and c.text == "GET UP" and not c.is_queued_for_deletion():
+				c.pressed.emit()
+		if not _leaving or camera.state != camera.State.WALK:
+			continue
+		if booth.light_on:
+			booth.light_switch.activate()
+		elif booth.door_interact.enabled:
+			booth.door_interact.key_used.emit()
 
 
 func _watch_hack() -> void:
@@ -588,9 +724,6 @@ func debug_shift_end() -> void:
 	debug_report()
 
 
-var _skip := false
-
-
 ## Night two: the ward rings mid-shift with changes to the list. The printed list doesn't change,
 ## so the player has to remember them, or (better) write them down.
 func _ward_call() -> void:
@@ -599,6 +732,8 @@ func _ward_call() -> void:
 	hud.add_objective("ward", "Answer the phone: the ward is ringing")
 	await _phone_call(NightThree.ward_call(night) if night >= 3 else NightTwo.ward_call())
 	hud.complete_objective("ward")
+	if _to_end != "":   # (testing: cut off before they'd said who)
+		return
 	if events:
 		events.task_done("t_calls")
 	_call_done = true
@@ -622,6 +757,7 @@ func _watch_notes(before: String) -> void:
 
 var _notes_opened_since_call := false
 var ending := false             ## the end-of-night screen is up (the mouse must be free to click it)
+var _leaving := false           ## up from the desk, clocked out: only the light and the door are left
 var night_flow_done := false   ## the cars and phone calls are over; only 07:00 is left (used by the autoplay watchdog)
 
 
@@ -644,27 +780,15 @@ func open_notes() -> void:
 	inspect.show_notes(notes, func(t): notes = t)
 
 
-## Testing menu: cut the current wait short (the next car comes now).
-func skip_wait() -> void:
-	_skip = true
-
-
-## Testing menu: send one of the evening cars home now.
-func debug_send_leaver() -> void:
+## Testing menu: send one of the evening cars home now. Returns what to tell whoever asked.
+func send_leaver() -> String:
 	for c in _leavers:
-		if is_instance_valid(c) and c.state == "parked":
+		if is_instance_valid(c) and c.state == "parked" and not c.has_meta("going"):
+			if is_instance_valid(current) and current.state == "entering":
+				return "Someone's driving in. Wait until they've parked."
 			_leaver_go(c)
-			return
-	hud.notify("No evening cars left to go home.", 3.0)
-
-
-## Testing menu: jump straight to 07:00's clock-out (turn off the PC, sign the logbook, leave).
-func debug_shift_end_now() -> void:
-	if _shift_done:
-		return
-	started = true
-	await _shift_over()
-	_summary()
+			return "TEST: one of the evening staff is off home."
+	return "The evening staff have all gone home."
 
 
 ## Testing (--leave_booth): skip to clocking out, then get up, switch off and leave by itself.
@@ -692,23 +816,11 @@ func debug_report() -> void:
 	var plan := ["admitted", "admitted", "admitted", "refused", "admitted", "refused", "refused"]
 	for i in arrivals.size():
 		var p: Dictionary = arrivals[i]
-		results.append({"name": p.name, "reg": p.reg, "admit": p.admit, "decided": plan[i], "checked": i != 1, "why": p.get("why", "")})
+		results.append({"name": p.name, "reg": p.reg, "admit": p.admit, "decided": plan[i % plan.size()], "checked": i != 1, "why": p.get("why", "")})
 	log_entry("e412ktv", "PIKE, Sandra")
 	log_entry("C771PMF", "ADEYEMI, Michael")
 	log_entry("F23 HLM", "MARSH, Dr Helen")
 	_summary()
-
-
-## Testing: run just one arrival (index into ARRIVALS), starting at the window.
-func debug_visitor(i: int, offer := true) -> void:
-	started = true
-	var p: Dictionary = arrivals[i]
-	_debug_skip = true
-	_visitor(p)
-	if offer:
-		await _wait(0.8)
-		if current:
-			_car(current, "offer_card")
 
 
 signal _never   ## never emitted: a coroutine waiting on it is parked for good
@@ -726,12 +838,8 @@ func _frame() -> void:
 
 func _wait(sec: float) -> void:
 	var left := sec
-	_skip = false
 	while left > 0.0:
 		await _frame()
-		if _skip:
-			_skip = false
-			return
 		if not get_tree().paused:
 			left -= get_process_delta_time()
 
@@ -932,6 +1040,8 @@ func _shift_over() -> void:
 	world.props.logbook_interact.prompt = "Logbook (clock out)"
 	hud.notify("07:00. Your shift is over. Turn off the PC and clock out.", 9.0)
 	hud.say("", "(07:00. The shift is over. Turn off the PC, then clock out in the logbook.)", 6.0)
+	if _to_end == "report":   # (testing: straight to the end screen)
+		return
 	var desk = world.props.desktop
 	while desk.is_on():
 		await _frame()
@@ -979,6 +1089,7 @@ func _leave_booth() -> void:
 		world.ambience.play_at("light_switch", booth.light_switch.global_position, -4.0)
 		if not booth.light_on:
 			hud.complete_objective("light"))
+	_leaving = true
 	while true:
 		await booth.door_interact.key_used
 		if booth.light_on:
@@ -1093,7 +1204,7 @@ func _dale_call() -> Array:
 func _phone_call(lines: Array) -> void:
 	while _in_call and not ending:   # one call at a time
 		await _wait(1.0)
-	if ending:
+	if ending or _to_end != "":
 		return
 	_in_call = true
 	_phone_ringing = true
@@ -1101,11 +1212,11 @@ func _phone_call(lines: Array) -> void:
 	_ring.play()
 	Net.send("ring", [true])
 	hud.notify("The phone is ringing.", 4.0)
-	while not _phone_answered and not ending:
+	while not _phone_answered and not ending and _to_end == "":
 		await _frame()
 	_ring.stop()
 	Net.send("ring", [false])
-	if ending:   # the night's over: it can ring all it likes
+	if not _phone_answered:   # the night's over: it can ring all it likes
 		_phone_ringing = false
 		_in_call = false
 		return
@@ -1114,6 +1225,8 @@ func _phone_call(lines: Array) -> void:
 	world.ambience.play_ui("handset_up", -9.0)
 	_lift_handset(true)
 	for l in lines:
+		if _to_end != "":
+			break
 		if l is Dictionary:   # a conversation with replies: the person who answered the phone answers
 			await talk(l, _phone_owner)
 		else:
@@ -1493,8 +1606,13 @@ const NIGHT_WORDS := ["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EI
 
 
 func _summary() -> void:
+	if ending:   # (caught in the last minute: that's already starting the night again)
+		return
 	ending = true
 	hud.clear_lines()
+	inspect.close()
+	if journal_ui and journal_ui.is_open:
+		journal_ui.close()
 	var ev := evaluate()
 	_stash_carried()
 	if sales_tonight > 0:
@@ -1545,7 +1663,7 @@ func _summary() -> void:
 			_restart()
 			return
 		if not Net.active() and SaveGame.slot != 0:
-			SaveGame.new_game(SaveGame.slot)   # a fresh start: meters, reports and risk reset
+			SaveGame.new_game(SaveGame.slot, false)   # a fresh start: meters, reports and risk reset
 		SaveGame.set_progress(START_MONEY, 1)
 		if Net.active():   # night one isn't a co-op night: everyone else goes back to the title screen
 			Net.send("ended", ["The host started again from night one."])
@@ -2043,6 +2161,25 @@ func _open_crate() -> void:
 	await _use_box(false)
 
 
+## Someone's got the crate open, or Baxter's going through what's in it.
+func crate_in_use() -> bool:
+	return _crate_busy or (events != null and events._baxter_busy)
+
+
+## Testing menu: puts things in the crate, on top of whatever's there. Returns the names of what went in.
+func fill_crate(ids: Array) -> Array:
+	var stash: Array = SaveGame.stash().duplicate()
+	var put := []
+	for id in ids:
+		if not stash.has(id) and _slots(stash) + _slots([id]) <= SaveGame.CRATE_SIZE:
+			stash.append(id)
+			put.append(_bare(str(BootItems.info(id)[0])))
+	SaveGame.set_stash(stash)
+	world.booth.show_crate(stash)
+	crate_sync()
+	return put
+
+
 ## The old hut's box (from the car park, once you're in the hut).
 func open_hut_box() -> void:
 	if roam == null or not roam.outside:
@@ -2343,9 +2480,8 @@ func _save_progress(coins: int, next_night: int) -> void:
 
 ## Start the next night from the top (only night one's story exists so far).
 func _restart() -> void:
-	NightClock.set_time(23, 4)
-	NightClock.shift_over = false
-	NightClock.running = true
+	Weather.set_profile("rain_mist", 0.0)   # every night starts the same way, whatever tonight turned into
+	NightClock.reset()
 	Settings.set_fade(0.0)
 	get_tree().paused = false
 	SaveGame.skip_title = true
@@ -2381,7 +2517,7 @@ func remote_action(from: int, what: String, args: Array) -> void:
 		"boot_caught":
 			lose_night("CAUGHT AT A CAR BOOT", "The officer walked round the car while %s had their head in a boot. The night starts again." % Net.label(from))
 		"test":
-			test_requested.emit(str(args[0]))
+			test_requested.emit(str(args[0]), from)
 		"crate_set":   # a guest used the crate: it's the team's, so everyone gets the new contents
 			_crate_in(args[0], bool(args[1]))
 			crate_sync()
@@ -2814,9 +2950,7 @@ func leave_to_title(why: String) -> void:
 	SaveGame.guest = false
 	SaveGame.slot = 0
 	SaveGame.skip_title = false
-	NightClock.set_time(23, 4)
-	NightClock.shift_over = false
-	NightClock.running = true
+	NightClock.reset()
 	Weather.set_profile("rain_mist", 0.0)   # a guest's weather was the host's
 	Settings.set_fade(0.0)
 	get_tree().paused = false

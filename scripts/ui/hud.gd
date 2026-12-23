@@ -199,6 +199,8 @@ func set_zoomed(z: bool) -> void:
 func set_paused(p: bool) -> void:
 	paused = p
 	_pause.visible = p
+	if p:
+		_refresh_put_back()
 	get_tree().paused = p and not Net.active()   # co-op: the night goes on for everyone else
 
 
@@ -403,7 +405,8 @@ func _build_graphics(page: Control) -> void:
 	_caption(page, "EFFECTS  (turn off for speed)")
 	_toggle_row(page, "Mist and light beams", "mist", "  (biggest cost)")
 	_toggle_row(page, "Wet reflections", "reflections")
-	_toggle_row(page, "Ambient occlusion", "ao")
+	_toggle_row(page, "Corner shading", "ao")
+	_toggle_row(page, "Bounced light", "bounce")
 	_toggle_row(page, "Glow", "glow")
 	_toggle_row(page, "Shadows", "shadows", "  (applies after a restart)")
 	_caption(page, "RETRO LOOK")
@@ -414,13 +417,13 @@ func _build_graphics(page: Control) -> void:
 ## Buttons for trying things out without playing a whole night. main.gd does the work.
 const TESTS := [
 	["TIME", [["01:00", "time_1"], ["04:55 sunrise", "time_455"], ["06:58 shift end", "time_658"]]],
-	["CARS", [["Next car now", "next_car"], ["Car at the window", "car_now"], ["Send a car home", "leaver"]]],
+	["CARS", [["Next car now", "next_car"], ["Next car, at the window", "car_now"], ["Send a car home", "leaver"]]],
 	["END OF NIGHT", [["Go to clock-out", "clockout"], ["Get up and leave", "leave"], ["End screen", "report"]]],
 	["WEATHER", [["Clear", "w_clear"], ["Rain", "w_rain"], ["Storm", "w_storm"], ["Fog", "w_fog"], ["Lightning", "w_flash"]]],
 	["BOOTH", [["Night 1 look", "booth_a"], ["Night 2 look", "booth_b"], ["Light flicker", "flicker"], ["Barrier", "gate"]]],
-	["JUMP TO NIGHT", [["Night 1", "night_1"], ["Night 2", "night_2"], ["Night 3", "night_3"], ["Night 4", "night_4"]]],
-	["NIGHT THREE ON", [["Unlock second hut + PC", "hut"], ["Car alarm", "alarm"], ["Police walk-round", "police"], ["Baxter at the payphone", "baxter"], ["Fill the crate", "crate"], ["Buy pick lock (free)", "picklock"], ["Boot wedge (free)", "wedge"], ["BootScan (free)", "scanner"]]],
-	["SAVE", [["+5 coins", "coins"], ["Reset to night 1", "reset"], ["Weather readout", "readout"]]],
+	["JUMP TO NIGHT", [["Night 1", "night_1"], ["Night 2", "night_2"], ["Night 3", "night_3"], ["Night 4", "night_4"], ["Night 5", "night_5"], ["Night 6", "night_6"]]],
+	["NIGHT THREE ON", [["Unlock second hut + PC", "hut"], ["Car alarm", "alarm"], ["Police walk-round", "police"], ["Baxter at the back fence", "baxter"], ["Things in the crate", "crate"], ["Buy pick lock (free)", "picklock"], ["Boot wedge (free)", "wedge"], ["BootScan (free)", "scanner"]]],
+	["SAVE", [["+5 coins", "coins"], ["Put my save back", "put_back"], ["Reset to night 1", "reset"], ["Weather readout", "readout"]]],
 ]
 
 
@@ -434,8 +437,38 @@ func _build_testing(page: Control) -> void:
 		for t in group[1]:
 			var b := _menu_button(t[0], 22)
 			var id: String = t[1]
-			b.pressed.connect(func(): test_action.emit(id))
+			b.pressed.connect(func():
+				if id in TESTS_SURE and not b.has_meta("sure"):
+					_ask_sure(b, t[0])
+				else:
+					test_action.emit(id))
 			row.add_child(b)
+			if id == "put_back":
+				_put_back_btn = b
+	_caption(page, "Nothing here can lose your progress: your save is put to one side the first time a button changes it.")
+
+
+## These start the night again, so they want a second click.
+const TESTS_SURE := ["reset", "put_back", "night_1", "night_2", "night_3", "night_4", "night_5", "night_6"]
+var _put_back_btn: Button
+
+
+func _ask_sure(b: Button, text: String) -> void:
+	b.set_meta("sure", true)
+	b.text = "Sure? Click again"
+	await get_tree().create_timer(3.0).timeout   # (runs while paused)
+	if is_instance_valid(b):
+		b.remove_meta("sure")
+		b.text = text
+		_refresh_put_back()
+
+
+## "Put my save back" says what it would put back, and is only there when there's something to.
+func _refresh_put_back() -> void:
+	var d := SaveGame.copy_kept()
+	_put_back_btn.visible = not d.is_empty()
+	if not d.is_empty() and not _put_back_btn.has_meta("sure"):
+		_put_back_btn.text = "Put my save back (night %d, %d coins)" % [int(d.get("night", 1)), int(d.get("coins", 0))]
 
 
 func _build_mixer(box: Control) -> void:

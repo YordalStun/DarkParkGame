@@ -8,7 +8,7 @@ const FIRST_NIGHT := {"year": 1989, "month": 10, "day": 13, "hour": 12}   ## nig
 
 ## Game minutes that pass per real second. 0.5 = an 8 hour shift takes 16 minutes.
 @export var time_scale := 0.5
-var running := true
+var running := false   ## stopped until the night starts (not on the title screen or while loading)
 var shift_over := false
 const SHIFT_END := 7.0 * 60.0
 
@@ -34,8 +34,30 @@ func _process(delta: float) -> void:
 		minute_changed.emit(hour(), minute())
 
 
+## The start of a night: 23:04, and stopped. main.gd sets it going once you're in the booth.
+func reset() -> void:
+	set_time(23, 4)
+	shift_over = false
+	running = false
+
+
 func set_time(h: int, m: int) -> void:
 	_minutes = h * 60.0 + m
+
+
+## Testing menu: jump on to a time later tonight. The clock never goes back (half the night has already
+## happened by then) and never starts again once the shift's over. False if it's already past that.
+func skip_to(h: int, m: int) -> bool:
+	var want := h * 60.0 + m
+	if shift_over or _into(want) <= _into(_minutes):
+		return false
+	_minutes = want
+	return true
+
+
+## Minutes since midday, so that 23:04 comes before 07:00.
+func _into(minutes: float) -> float:
+	return fposmod(minutes - 12.0 * 60.0, 24.0 * 60.0)
 
 
 func hour() -> int:

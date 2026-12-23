@@ -48,8 +48,12 @@ func _blank() -> Dictionary:
 
 ## What's in a slot (or {} if it's empty), for the title screen.
 func peek(n: int) -> Dictionary:
+	return _read(_path(n))
+
+
+func _read(path: String) -> Dictionary:
 	var cfg := ConfigFile.new()
-	if cfg.load(_path(n)) != OK:
+	if cfg.load(path) != OK:
 		return {}
 	var d := _blank()
 	for k in d:
@@ -78,12 +82,16 @@ func latest() -> int:
 	return best
 
 
-func new_game(n: int) -> void:
+## `fresh`: picked on the title screen, so nothing of the slot's old game is wanted. (After being evicted or
+## fired it isn't: if that happened while testing, your own save can still be put back.)
+func new_game(n: int, fresh := true) -> void:
 	guest = false
 	_dusk = {}
 	slot = n
 	data = _blank()
 	_write()
+	if fresh:
+		_drop_copy(n)
 
 
 ## MULTIPLAYER on the title screen for someone who hasn't unlocked co-op yet: a fresh game that starts
@@ -133,6 +141,7 @@ func load_slot(n: int) -> bool:
 func delete_slot(n: int) -> void:
 	if exists(n):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(_path(n)))
+	_drop_copy(n)
 
 
 ## No slot picked (testing runs, screenshots): play in slot 1 without touching other slots.
@@ -315,6 +324,84 @@ func set_progress(coins_: int, night_: int) -> void:
 	_write()
 
 
+# ------------------------------------------------------------------ the testing menu
+## The testing menu can jump between nights, hand out items and end the night early. Before it does any of
+## that for the first time, the save as it was at the start of tonight is put to one side
+## (user://save_N_before_testing.cfg), and "Put my save back" brings it back whenever you've finished.
+func _copy_path(n: int) -> String:
+	return "user://save_%d_before_testing.cfg" % n
+
+
+func _drop_copy(n: int) -> void:
+	if FileAccess.file_exists(_copy_path(n)):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_copy_path(n)))
+
+
+func keep_copy() -> void:
+	if guest or slot == 0 or FileAccess.file_exists(_copy_path(slot)):
+		return   # (already testing: the first copy is the one worth having)
+	_save_as(_copy_path(slot), data if _dusk.is_empty() else _as_it_was())
+
+
+## The save put aside by keep_copy(), or {} if there isn't one.
+func copy_kept() -> Dictionary:
+	if guest or slot == 0:
+		return {}
+	return _read(_copy_path(slot))
+
+
+## Everything back to how it was before testing. False if nothing was put aside.
+func put_copy_back() -> bool:
+	var d := copy_kept()
+	if d.is_empty():
+		return false
+	data = d
+	_dusk = {}
+	_write()
+	_drop_copy(slot)
+	return true
+
+
+## Go to night `n` and leave the save making sense there. Forwards: you take what you've got with you (and
+## `coins_`). Back (or tonight again): tonight never happened, nor did any night from `n` on. Everything the
+## story keeps (Baxter, the old hut, what's in the crate...) starts on night three, so going back that far or
+## further clears it all away.
+func jump_to(n: int, coins_: int) -> void:
+	ensure_slot()
+	if n <= night():
+		var was: Dictionary = data if _dusk.is_empty() else _as_it_was()
+		coins_ = int(was.get("coins", coins_))
+		data = was.duplicate(true)
+	if n < night():
+		data["history"] = (data.get("history", []) as Array).filter(func(h): return int(h.get("night", 0)) < n)
+		if n <= COOP_NIGHT:
+			var kept := {}
+			for u in ["vehicle_log", "boot_wedge"]:   # (sold on the end-of-night screen, so you can have them from night two)
+				if n > 1 and has_upgrade(u):
+					kept[u] = true
+			data["upgrades"] = kept
+			for k in ["story", "stash", "hut_stash", "crate_hidden"]:
+				data.erase(k)
+			data["risk"] = 0
+			data["reports"] = 0
+		elif int(story("pick_lock_night", 0)) >= n:
+			(data["story"] as Dictionary)["pick_lock_night"] = n - 1
+	_dusk = {}
+	data.coins = coins_
+	data.night = n
+	_write()
+
+
+## Back to a brand new night one (co-op stays unlocked if it was).
+func start_over() -> void:
+	ensure_slot()
+	var had := bool(data.get("coop_unlocked", false)) or night() >= COOP_NIGHT
+	_dusk = {}
+	data = _blank()
+	data.coop_unlocked = had
+	_write()
+
+
 func _process(delta: float) -> void:
 	if slot != 0 and not get_tree().paused:
 		data["playtime"] = float(data.get("playtime", 0.0)) + delta
@@ -324,11 +411,14 @@ func _write() -> void:
 	if guest or slot == 0:
 		return
 	data.saved = Time.get_datetime_string_from_system(false, true)
-	var out: Dictionary = data if _dusk.is_empty() else _as_it_was()
+	_save_as(_path(slot), data if _dusk.is_empty() else _as_it_was())
+
+
+func _save_as(path: String, what: Dictionary) -> void:
 	var cfg := ConfigFile.new()
-	for k in out:
-		cfg.set_value("save", k, out[k])
-	cfg.save(_path(slot))
+	for k in what:
+		cfg.set_value("save", k, what[k])
+	cfg.save(path)
 
 
 func _migrate_old_progress() -> void:

@@ -21,6 +21,7 @@ const Hud := preload("res://scripts/ui/hud.gd")
 const LoadingScreen := preload("res://scripts/ui/loading_screen.gd")
 const Inspect := preload("res://scripts/ui/inspect.gd")
 const Shift := preload("res://scripts/story/shift.gd")
+const TestMenu := preload("res://scripts/story/test_menu.gd")
 const Coop := preload("res://scripts/net/coop.gd")
 const TARGET_HEIGHT := 360.0   ## internal render height in pixels
 
@@ -30,6 +31,7 @@ var world: Node3D
 var hud: CanvasLayer
 var inspect: CanvasLayer
 var story: Node
+var tests: Node              ## what the testing menu's buttons do (scripts/story/test_menu.gd)
 var coop: Node              ## co-op sync (scripts/net/coop.gd), only in a co-op game
 var post: ShaderMaterial
 
@@ -173,6 +175,10 @@ func _ready() -> void:
 	_apply_args()
 	_apply_graphics()
 	Settings.graphics_changed.connect(_apply_graphics)
+	tests = TestMenu.new()
+	tests.name = "TestMenu"
+	add_child(tests)
+	tests.setup(story, world, hud)
 	hud.test_action.connect(_on_test)
 	hud.title_pressed.connect(story.quit_to_title)
 	story.test_requested.connect(_on_test)   # co-op: a guest pressed a testing-menu button
@@ -182,14 +188,13 @@ func _ready() -> void:
 	var quick := _shot_path != ""
 	await _loading.finish(0.01 if quick else 0.6)
 	_loaded = true
+	if coop == null or not Net.is_host():   # (co-op: once everyone's here)
+		NightClock.running = true
 	world.ambience.fade_in(0.01 if quick else 4.0)
 	if _args.has("jumptest") and SaveGame.night() != int(_args.jumptest):   # testing: --jumptest=3 presses "Night 3" 12 s into the shift
 		get_tree().create_timer(12.0).timeout.connect(func(): _on_test("night_%s" % _args.jumptest))
 	if _args.has("test"):   # testing: --test=id,id (testing-menu buttons, one a second)
-		for id in str(_args.test).split(","):
-			await get_tree().create_timer(1.0).timeout
-			print("TEST ", id)
-			_on_test(id)
+		_press_tests(str(_args.test).split(","))
 	if _args.has("carstyle"):   # testing: --carstyle=sports (any CarModel.STYLES) at the window with its driver
 		story.debug_car(str(_args.carstyle))
 	elif _args.has("dialog"):
@@ -207,6 +212,7 @@ func _ready() -> void:
 			for id in Net.ids():
 				if id != 1:
 					story.send_state_to(id)
+			NightClock.running = true
 			story.start()
 		else:
 			Net.request("ready")
@@ -324,6 +330,8 @@ func _apply_graphics(key := "") -> void:
 		env.ssr_enabled = g.reflections
 	if key in ["", "ao"]:
 		env.ssao_enabled = g.ao
+	if key in ["", "bounce"]:
+		env.ssil_enabled = g.bounce
 	if key in ["", "glow"]:
 		env.glow_enabled = g.glow
 	if key in ["", "retro_colour"]:
@@ -340,98 +348,16 @@ func _apply_graphics(key := "") -> void:
 
 
 # ------------------------------------------------------------------ testing menu
-## Testing-menu buttons that only change this machine (everything else runs on the host in co-op).
-const LOCAL_TESTS := ["readout", "flicker", "booth_a", "booth_b"]
+func _press_tests(ids: PackedStringArray) -> void:
+	for id in ids:
+		await get_tree().create_timer(1.0).timeout
+		print("TEST ", id)
+		_on_test(id)
 
 
-func _on_test(id: String) -> void:
-	var resume := true
-	# Co-op: the host runs the night, so a guest's button is done there and everyone sees the result.
-	if Net.active() and story.guest and not id in LOCAL_TESTS:
-		Net.request("test", [id])
-		hud.notify_local("TEST: asked the host to do that.", 2.5)
-		if hud.paused:
-			hud.set_paused(false)
-		return
-	if Net.active() and id in ["night_1", "night_2", "reset", "booth_a", "booth_b"]:
-		hud.notify_local("Co-op nights start at night three.", 3.0)
-		return
-	if id in ["hut", "alarm", "police", "baxter", "crate", "picklock"] and story.events == null:
-		hud.notify_local("That's from night three on. Jump to night 3 first.", 3.5)
-		return
-	match id:
-		"scanner":
-			SaveGame.add_upgrade("boot_scanner")
-			story.send_upgrades()
-			hud.notify("TEST: you've got a BootScan. Boots you open show what's worth what.", 4.0)
-		"wedge":
-			SaveGame.add_upgrade("boot_wedge")
-			story.send_upgrades()
-			hud.notify("TEST: you've got a boot wedge. Go out and click the back of a car to open its boot.", 5.0)
-		"hut": story.events.debug_unlock_hut()
-		"alarm":
-			if story.events.alarm_car == null:
-				story.events.start_alarm()
-		"police": story.events.police_walk()
-		"baxter": story.events.baxter_outside(true, 300.0)
-		"crate":
-			SaveGame.set_stash(["guitar", "radio", "camera", "cigs", "newsletter"])
-			world.booth.show_crate(SaveGame.stash())
-			story.crate_sync()
-			hud.notify("TEST: the crate has a guitar, a radio, a camera bag and cigarettes in it.", 4.0)
-		"picklock":
-			SaveGame.add_upgrade("pick_lock")
-			SaveGame.set_story("pick_lock_night", 0)
-			story.events._have_lock()
-			Net.send("n3_lock")
-			hud.notify("TEST: you've got a pick lock (usable tonight).", 4.0)
-		"time_1": NightClock.set_time(1, 0)
-		"time_455": NightClock.set_time(4, 55)
-		"time_658": NightClock.set_time(6, 58)
-		"next_car": story.skip_wait()
-		"car_now":
-			if story.current == null:
-				story.debug_visitor(randi() % (story.arrivals.size() - 1))
-			else:
-				hud.notify("There's already a car at the window.", 3.0)
-		"leaver": story.debug_send_leaver()
-		"clockout":
-			NightClock.set_time(6, 59)
-			story.debug_shift_end_now()
-		"leave": story.debug_leave()
-		"report": story.debug_report()
-		"w_clear": Weather.set_profile("clear", 4.0)
-		"w_rain": Weather.set_profile("rain_mist", 4.0)
-		"w_storm": Weather.set_profile("storm", 4.0)
-		"w_fog": Weather.set_profile("fog", 4.0)
-		"w_flash": Weather.strike_lightning(1.0)
-		"night_1", "night_2", "night_3", "night_4":   # jump straight to that night (keeps your coins, restarts the shift)
-			story._save_progress(story.money, int(id.substr(6)))
-			if Net.active():   # everyone goes to that night
-				Net.ready_ids = {1: true}
-				Net.send("next_night", [story.money, int(id.substr(6))])
-			story._restart()
-		"booth_a", "booth_b":
-			story._save_progress(story.money, 1 if id == "booth_a" else 2)
-			story._restart()
-		"flicker": world.booth.force_flicker()
-		"gate":
-			if world.lot.gate.is_open:
-				world.lot.gate.close()
-			else:
-				world.lot.gate.open()
-		"coins":
-			story.money += 5
-			hud.set_money(story.money)
-			resume = false
-		"reset":
-			story._save_progress(story.START_MONEY, 1)
-			story._restart()
-		"readout":
-			hud.toggle_debug()
-	if resume and hud.paused:
-		hud.set_paused(false)
-
+## What each button does (and when it won't) is in scripts/story/test_menu.gd.
+func _on_test(id: String, from := 0) -> void:
+	tests.press(id, from)
 
 
 func _process(_delta: float) -> void:
@@ -609,6 +535,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if hud.waiting_click and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 			hud.skip_line()
 			return
+		if story.ending and event.keycode != KEY_F11:
+			return   # the end-of-night screen has its own buttons, and nothing behind it should answer
 		# The weather, lights and barrier keys are the host's: a guest's would only change their own copy.
 		if story.guest and event.keycode >= KEY_F1 and event.keycode <= KEY_F8:
 			return
@@ -634,10 +562,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F7:
 				world.booth.force_flicker()
 			KEY_F8:
-				if world.lot.gate.is_open:
-					world.lot.gate.close()
-				else:
-					world.lot.gate.open()
+				_on_test("gate")
 			KEY_F9:
 				hud.toggle_debug()
 			KEY_F10, KEY_P:
@@ -1044,6 +969,7 @@ func _strip_visuals() -> void:
 	env.volumetric_fog_enabled = false
 	env.ssr_enabled = false
 	env.ssao_enabled = false
+	env.ssil_enabled = false
 	env.glow_enabled = false
 	for l in world.find_children("*", "Light3D", true, false):
 		(l as Light3D).shadow_enabled = false
