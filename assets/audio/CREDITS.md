@@ -41,7 +41,6 @@ Recorded by **Joseph Sardin** ([BigSoundBank.com](https://bigsoundbank.com), eve
 | `crate_slide.ogg` | [canvas bag on floor](https://bigsoundbank.com/canvas-bag-on-floor-s0576.html), [chair](https://bigsoundbank.com/chair-s0666.html) |
 | `item_take.ogg` | [canvas bag on floor](https://bigsoundbank.com/canvas-bag-on-floor-s0576.html), [pack of chips manipulation 1](https://bigsoundbank.com/pack-of-chips-manipulation-1-s1433.html) |
 | `item_drop.ogg` | [canvas bag on floor](https://bigsoundbank.com/canvas-bag-on-floor-s0576.html), [pack of chips manipulation 1](https://bigsoundbank.com/pack-of-chips-manipulation-1-s1433.html) |
-| `phone_ring.ogg` | [socotel loud ringtones 1](https://bigsoundbank.com/socotel-loud-ringtones-1-s3302.html) |
 | `handset_up.ogg` | [paper](https://bigsoundbank.com/paper-s0785.html), [phone picked up 1](https://bigsoundbank.com/phone-picked-up-1-s3350.html) |
 | `handset_down.ogg` | [phone hung up 2](https://bigsoundbank.com/phone-hung-up-2-s3354.html) |
 | `paper.ogg` | [paper](https://bigsoundbank.com/paper-s0785.html) |
@@ -54,7 +53,6 @@ Recorded by **Joseph Sardin** ([BigSoundBank.com](https://bigsoundbank.com), eve
 | `type_bell.ogg` | [typewriter bell](https://bigsoundbank.com/typewriter-bell-s2844.html) |
 | `car_door_1..3.ogg` | [car door 1](https://bigsoundbank.com/car-door-1-s0971.html), [car door 2](https://bigsoundbank.com/car-door-2-s1276.html), [car door 4](https://bigsoundbank.com/car-door-4-s1526.html) |
 | `car_door_open.ogg` | [car door 2](https://bigsoundbank.com/car-door-2-s1276.html) |
-| `boot_open.ogg` | [car trunk 2](https://bigsoundbank.com/car-trunk-2-s1525.html) |
 | `boot_close.ogg` | [car trunk 2](https://bigsoundbank.com/car-trunk-2-s1525.html) |
 | `engine_petrol.ogg` | [small gasoline engine](https://bigsoundbank.com/small-gasoline-engine-s0966.html) |
 | `engine_tired.ogg` | [car difficult start](https://bigsoundbank.com/car-difficult-start-s0872.html) |
@@ -105,6 +103,8 @@ Played through a "transistor radio" filter in `tools/build_audio.py`.
 - `tools/gen_journal_sfx.py`: `journal_open.ogg`, `journal_close.ogg`, `journal_page.ogg`, `journal_flick.ogg`,
   `journal_out.ogg`, `journal_pin.ogg`, `journal_tap.ogg`, `journal_write.ogg`
 - `tools/build_foley.py`: `heartbeat.ogg`
+- `phone_ring.ogg`, `boot_open.ogg`: the ones from v0.8.18, put back because they were liked better. No script here
+  makes them any more (it was `tools/build_story_audio.py`, in that version).
 - The voices (`scripts/ui/babble.gd`) are made as people speak: there are no files for them.
 
 ## Rebuilding

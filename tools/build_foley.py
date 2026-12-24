@@ -155,10 +155,10 @@ LEVEL = {
     "barrier_button": -30, "barrier_up": -28, "barrier_down": -27, "window_open": -28, "window_close": -27,
     "chair_roll": -29, "light_switch": -31, "knock": -29, "door_open_close": -29, "shed_door": -28,
     "padlock_pick": -29, "pick_snap": -28, "crate_slide": -30, "item_take": -33, "item_drop": -32,
-    "phone_ring": -22, "handset_up": -30, "handset_down": -29,
+    "handset_up": -30, "handset_down": -29,
     "paper": -33, "clipboard": -33, "book_open": -31, "newspaper": -32, "pen_sign": -32, "id_card": -33,
     "type_key": -34, "type_bell": -28,
-    "car_door": -29, "car_door_open": -31, "boot_open": -30, "boot_close": -29,
+    "car_door": -29, "car_door_open": -31, "boot_close": -29,
     "engine_petrol": -31, "engine_tired": -31, "engine_diesel": -31, "engine_van": -31, "engine_breath": -31,
     "engine_start": -28, "tyres_wet": -28, "road_car": -28, "van_arrive": -27, "car_alarm": -20, "car_horn": -21,
     "step_floor": -34, "step_wet": -33, "puddle_step": -27, "puddle_car": -23,
@@ -345,26 +345,6 @@ def item_drop():
 
 # ---------------------------------------------------------------- the phone
 @sound
-def phone_ring():
-    """A real bell telephone, rung the British way: ring-ring... ring-ring... (a 3 s loop)."""
-    raw = rec("3302", 0.16, 4.2)
-    body, tail = raw[: int(0.4 * SR)], raw[int(1.27 * SR):]
-    ring = np.concatenate([body, silence(1.9)])
-    # The bells ring on after the hammer stops, but the case damps them a good deal quicker than the recording's.
-    k = int(0.02 * SR)
-    t = tail[: len(ring) - len(body) + k] * np.exp(-np.arange(len(ring) - len(body) + k) / (0.34 * SR))
-    edge = np.linspace(0, 1, k)
-    ring[len(body) - k: len(body)] *= 1 - edge
-    t[:k] *= edge
-    ring[len(body) - k:] += t[: len(ring) - len(body) + k]
-    ring = fade(ring, 0.004, 0.2)
-    x = mix((ring, 0, 0), (ring, 0.6, 0), dur=3.0)
-    # The steel-on-brass edge comes off: it's a small room and it's three in the morning.
-    x = lp(hp(x, 250), 5200)
-    save("phone_ring", fade(x, 0.002, 0.05))
-
-
-@sound
 def handset_up():
     a = norm(trim(rec("3350", 0.05, 0.6)))
     cord = norm(hp(rec("0785", 5.43, 5.64), 700))
@@ -455,13 +435,6 @@ def car_door():
 @sound
 def car_door_open():
     save("car_door_open", fade(room(norm(trim(rec("1276", 0.29, 1.3))), 0.3, 0.12, 1800), 0.001, 0.2))
-
-
-@sound
-def boot_open():
-    """The lock, the lid letting go, the struts."""
-    x = trim(rec("1525", 0.32, 1.9))
-    save("boot_open", fade(room(norm(soften(norm(x), -9)), 0.3, 0.12, 1800), 0.001, 0.5))
 
 
 @sound

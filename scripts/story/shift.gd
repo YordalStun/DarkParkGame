@@ -257,7 +257,7 @@ func setup(p_world, p_hud, p_inspect) -> void:
 	_ring.bus = "Interior"
 	_ring.unit_size = 1.5
 	_ring.max_db = 0.0
-	_ring.volume_db = -3.0
+	_ring.volume_db = -11.0   # (an electronic ring: it carries, so it needn't be loud)
 	world.props.add_child(_ring)
 	_ring.global_position = world.props.phone_interact.global_position
 	# Tonight's order: everyone but the 3am car, shuffled. On night two the ward's call comes
@@ -2064,7 +2064,7 @@ func _host_open_boot(model: CarModel, who: int) -> void:
 ## Everyone: the lid goes up (and the first time, the things inside are laid out, the same on every
 ## machine).
 func _show_boot_open(model: CarModel, ids: Array, first: bool) -> void:
-	world.ambience.play_at("boot_open", model.global_position, -7.0, "Outside", 4.0)
+	world.ambience.play_at("boot_open", model.global_position, -8.0, "Outside", 4.0)
 	model.open_boot_lid()
 	model.boot_interact.zoom_marker = model.boot_view   # click it again to look in
 	model.boot_interact.prompt = ("Look in the back" if model.is_van() else "Look in the boot") + "   (E: close it)"
