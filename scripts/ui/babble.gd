@@ -52,6 +52,25 @@ static func voice(speaker: String) -> Dictionary:
 		"breath": 0.08 + float((h / 7) % 100) / 100.0 * 0.15, "swing": 0.12 + float((h / 13) % 100) / 100.0 * 0.12, "rough": 0.15}
 
 
+static var _busy: Array = []   ## the voices being made right now (worker thread tasks)
+
+
+## Makes it on a worker thread, and calls done(wav) with it.
+static func ask(text: String, speaker: String, done: Callable) -> void:
+	for id in _busy.duplicate():
+		if WorkerThreadPool.is_task_completed(id):
+			WorkerThreadPool.wait_for_task_completion(id)   # (lets go of it)
+			_busy.erase(id)
+	_busy.append(WorkerThreadPool.add_task(work.bind(text, speaker, done)))
+
+
+## Before the game closes: a voice still being made when the engine shuts down would crash it.
+static func finish() -> void:
+	for id in _busy:
+		WorkerThreadPool.wait_for_task_completion(id)
+	_busy.clear()
+
+
 ## On a worker thread: make it, then hand it back to the main one (if whoever asked is still there).
 static func work(text: String, speaker: String, done: Callable) -> void:
 	var wav := make(text, speaker)

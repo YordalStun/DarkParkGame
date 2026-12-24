@@ -183,7 +183,11 @@ func hear(who: int, text: String, bad: float) -> void:
 	world.ambience.play_ui("radio_static", lerpf(-26.0, -10.0, bad))
 	_call_n += 1
 	_voice.volume_db = hud.VOICE_DB + 2.0 - 5.0 * bad + Settings.mix_db("voices")
-	WorkerThreadPool.add_task(Babble.work.bind(text.replace("...", ","), "Guard %d" % (g + 1), _speak.bind(_call_n)))
+	Babble.ask(text.replace("...", ","), "Guard %d" % (g + 1), _speak.bind(_call_n))
+
+
+func _exit_tree() -> void:
+	Babble.finish()
 
 
 func _speak(wav: AudioStreamWAV, n: int) -> void:

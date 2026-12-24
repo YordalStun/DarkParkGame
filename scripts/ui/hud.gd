@@ -733,7 +733,11 @@ func _speak(speaker: String, text: String) -> void:
 	_voice_id += 1
 	if speaker == "":   # a narrated line: nobody is talking
 		return
-	WorkerThreadPool.add_task(Babble.work.bind(text, speaker, _say_babble.bind(_voice_id)))   # (a tenth of a second's work)
+	Babble.ask(text, speaker, _say_babble.bind(_voice_id))   # (a tenth of a second's work)
+
+
+func _exit_tree() -> void:
+	Babble.finish()
 
 
 ## Somebody talking whose words are already on the screen (the haggling panel): just the voice.

@@ -107,5 +107,10 @@ func _initialize() -> void:
 	for i in range(0, w.data.size() - 1, 2):
 		peak = maxi(peak, absi(w.data.decode_s16(i)))
 	check(peak < 24000 and peak > 3000, "and not a loud one (peak %d)" % peak)
+	# (Closing the game while a voice was still being made used to crash it.)
+	B.ask("Evening. The hospital says somebody on this line's been in their computer.", "Officer", func(_w): pass)
+	B.finish()
+	check(B._busy.is_empty(), "a voice that's still being made is finished before the game closes")
+	check(load("res://scripts/ui/hud.gd").source_code.contains("func _exit_tree() -> void:\n\tBabble.finish()"), "and the game asks for that when it closes")
 	print("RESULT: ", "PASS" if fails == 0 else "FAIL (%d)" % fails)
 	quit(0 if fails == 0 else 1)
